@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
-import { useMenuFocusVisible } from "@/shared/hooks/useMenuFocusVisible";
+import { useMenuFocus } from "@/shared/hooks/useMenuFocus";
 import { Button } from "@/components/common/Button";
 import { VOLUME_STEPS, type SoundSettings } from "@/features/sound/api/soundApi";
 import type { PauseAction, PauseMenuState, PauseRow } from "@/features/pause/types/pause.types";
@@ -86,7 +86,8 @@ const volumeLabel = (volume: number): string => String(Math.round(volume * VOLUM
  * player preferences — match settings stay in the lobby.
  */
 export const PauseMenu = ({ menu, focusedRow: focused, sound, onAction }: PauseMenuProps) => {
-  const focusVisible = useMenuFocusVisible();
+  // Shows the focus mark after key / pad input and keeps the cursor row in view.
+  const { menuRef, menuFocus } = useMenuFocus<HTMLDivElement>(menu.open ? focused : "");
   if (!menu.open) return null;
   const activate = (row: PauseRow) => () => onAction({ type: "activate", row });
   const action = (row: PauseRow, label: string, variant: "default" | "outline" = "outline") => (
@@ -97,8 +98,9 @@ export const PauseMenu = ({ menu, focusedRow: focused, sound, onAction }: PauseM
 
   return (
     <div
+      ref={menuRef}
       className="group/menu absolute inset-0 flex items-center justify-center bg-background/70"
-      data-menu-focus={focusVisible ? "on" : "off"}
+      data-menu-focus={menuFocus}
       data-testid="pause-menu"
       role="dialog"
       aria-modal="true"

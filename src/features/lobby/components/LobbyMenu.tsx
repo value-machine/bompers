@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
-import { useMenuFocusVisible } from "@/shared/hooks/useMenuFocusVisible";
+import { useMenuFocus } from "@/shared/hooks/useMenuFocus";
 import { Button } from "@/components/common/Button";
 import {
   LevelImportControl,
@@ -148,13 +148,15 @@ export const LobbyMenu = ({
 }: LobbyMenuProps) => {
   const { selectedLevel, view } = lobby;
   const { focusedRow, players, startable } = view;
-  const focusVisible = useMenuFocusVisible();
+  // Shows the focus mark after key / pad input and keeps the cursor row in view.
+  const { menuRef, menuFocus } = useMenuFocus<HTMLDivElement>(focusedRow);
 
   return (
     <div
+      ref={menuRef}
       className="group/menu flex flex-col gap-1"
       data-testid="lobby-menu"
-      data-menu-focus={focusVisible ? "on" : "off"}
+      data-menu-focus={menuFocus}
     >
       <Row row="level" label="Level" focused={focusedRow === "level"}>
         {selectedLevel ? (
