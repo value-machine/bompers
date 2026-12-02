@@ -557,14 +557,22 @@ function readFeel(
   return { frozen, offset };
 }
 
+/** One rendered frame. `nowMs` and `camera` are for scripted capture (the trailer director). */
+export interface RenderFrame {
+  state: GameState;
+  app: Application;
+  dt: number;
+  /** Animation clock, ms; the wall clock when left out. */
+  nowMs?: number;
+  /** A fixed view instead of framing the players in play. */
+  camera?: CameraView;
+}
+
 /** Draws the latest state (no interpolation, lap D6). Call once per rendered frame. */
-export function renderGame(
-  renderer: GameRenderer,
-  frame: { state: GameState; app: Application; dt: number }
-): void {
+export function renderGame(renderer: GameRenderer, frame: RenderFrame): void {
   const { state, app, dt } = frame;
   const viewport = { width: app.screen.width, height: app.screen.height };
-  const nowMs = performance.now();
+  const nowMs = frame.nowMs ?? performance.now();
   const { frozen, offset } = readFeel(renderer, { state, nowMs });
 
   if (frozen && renderer.camera) {
@@ -574,7 +582,8 @@ export function renderGame(
   }
 
   const inPlay = playersInPlay(state);
-  const camera = frameCamera(renderer, { state, inPlay, viewport, dt });
+  const camera = frame.camera ?? frameCamera(renderer, { state, inPlay, viewport, dt });
+  renderer.camera = camera;
   const worldHeight = state.arena.level.worldSize.h;
   syncBackdropView(renderer.backdrop, { viewport, camera, worldHeight, nowMs });
   syncWorldLayers(renderer, state, {

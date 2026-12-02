@@ -41,3 +41,4 @@ Seams for later work:
 - `barrelPopScale` is the shared `springBackPose` (`shared/utils/easing.ts`, pickup-juice D5); the eases come from there too.
 - Hurt eyes (owner, hurt-feedback D1, 2026-11-20): a pose overlay's `eyesShut` swaps each eye's white and pupil for an ink chevron (`drawShutEye`), the hurt "ouch"; the eyes keep their size like every squash (squish-eyes).
 - **Shared ink style (ball-outline lap):** the blob ink pass draws with the shared `inkStroke(width, "blobs")` from `src/shared/utils/outlineWidth.ts` (twice the visible width under the fill, ink, round joins); physics objects use the same. No change in how blobs look.
+- **Shut eyes point at the nose (trailer lap, owner report 2026-12-02):** the squeezed-shut eye read `<>` (points outward), against hurt-feedback D1's "chevron pointing at the nose"; `drawShutEye` now draws `><`. Checked by `services/blobShapes.test.ts`.

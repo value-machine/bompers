@@ -21,6 +21,7 @@ export {
   type SoundHost,
 } from "@/features/sound/services/audioEngine";
 export {
+  DEFAULT_SOUND_SETTINGS,
   VOLUME_STEPS,
   isChannelEnabled,
   withChannelEnabled,
