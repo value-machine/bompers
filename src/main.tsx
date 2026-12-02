@@ -6,8 +6,16 @@ import "./index.css";
 
 installDebugBatch();
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
-);
+const root = document.getElementById("root")!;
+// Dev-only trailer capture (`?director=trailer`): its own page, loaded only with the flag.
+if (import.meta.env.DEV && new URLSearchParams(window.location.search).has("director")) {
+  void import("@/features/director/api/directorApi").then(({ startDirector }) =>
+    startDirector(root)
+  );
+} else {
+  createRoot(root).render(
+    <StrictMode>
+      <App />
+    </StrictMode>
+  );
+}

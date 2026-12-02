@@ -287,11 +287,14 @@ export function drawEye(u: number): { white: Graphics; pupil: Graphics } {
 export function drawShutEye(u: number, side: -1 | 1): Graphics {
   const w = 4.5 * u;
   const h = 5 * u;
-  return new Graphics()
-    .moveTo(-side * w, -h)
-    .lineTo(side * w * 0.8, 0)
-    .lineTo(-side * w, h)
-    .stroke({ width: 2.4 * u, color: GAME_PALETTE.ink, cap: "round", join: "round" });
+  return (
+    new Graphics()
+      // Open ends on the outer side, the point toward the nose: the left eye reads ">", the right "<".
+      .moveTo(side * w, -h)
+      .lineTo(-side * w * 0.8, 0)
+      .lineTo(side * w, h)
+      .stroke({ width: 2.4 * u, color: GAME_PALETTE.ink, cap: "round", join: "round" })
+  );
 }
 
 /**
