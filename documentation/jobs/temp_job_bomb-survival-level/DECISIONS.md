@@ -13,7 +13,6 @@ Updated: 2026-12-03
 | D5 | bomb roster in lap 1 | closed | one plain bomb on combat's `explode` (rocket-sized blast); fire / frost / cluster reuse torch and freeze-ray effects in lap 2 | loop-refine | clear-winner: the owner's "we already have items" is honoured by reusing the rocket blast now and the torch / freeze-ray effects next; keeps lap 1 at M |
 | D6 | difficulty ramp | closed | bomb rate rises over the round (waves vs smooth curve picked on the options page) | loop-refine | clear-winner that it ramps; the shape is a visible choice → options page |
 | D7 | level-prompt rule vs deferral | closed | the level file carries the survival attrs and `LEVEL_FORMAT.md` documents them this lap; level kit / prompt / builder teaching is a follow-up lap | loop-refine | conflict with vision § Levels "every object is level-placeable … taught in the prompt"; resolved by the owner's explicit deferral ("later also becomes available in the level builder") |
-
 | D1 | first world | closed | meadow (default sunny theme of Start Arena); plain bombs stay theme-neutral | loop-refine | owner, 2026-12-03; snowy peaks / lava cave fit frost / fire bombs in later laps |
 
 ## Open
