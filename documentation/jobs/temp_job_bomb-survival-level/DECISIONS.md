@@ -1,0 +1,29 @@
+# Decisions — bomb-survival-level
+
+Job: `temp_job_bomb-survival-level`
+Updated: 2026-12-03
+
+## Closed
+
+| id | topic | status | choice | source | notes |
+|----|-------|--------|--------|--------|-------|
+| D2 | co-op or competitive | closed | competitive | loop-refine | owner, 2026-12-03 |
+| D3 | lap shape | closed | one lap, one built-in level | loop-refine | owner, 2026-12-03 |
+| D4 | lives and winner | closed | per-player stocks, out for the round when spent; last blob standing ends the round; score = seconds survived, ranks the result | loop-refine | clear-winner from D2 + owner concept (score rises with time). Rejected: shared pool (co-op, contradicts D2); timed round with kill scoring (that is versus) |
+| D5 | bomb roster in lap 1 | closed | one plain bomb on combat's `explode` (rocket-sized blast); fire / frost / cluster reuse torch and freeze-ray effects in lap 2 | loop-refine | clear-winner: the owner's "we already have items" is honoured by reusing the rocket blast now and the torch / freeze-ray effects next; keeps lap 1 at M |
+| D6 | difficulty ramp | closed | bomb rate rises over the round (waves vs smooth curve picked on the options page) | loop-refine | clear-winner that it ramps; the shape is a visible choice → options page |
+| D7 | level-prompt rule vs deferral | closed | the level file carries the survival attrs and `LEVEL_FORMAT.md` documents them this lap; level kit / prompt / builder teaching is a follow-up lap | loop-refine | conflict with vision § Levels "every object is level-placeable … taught in the prompt"; resolved by the owner's explicit deferral ("later also becomes available in the level builder") |
+
+## Open
+
+| id | topic | status | options briefly | blocked phase |
+|----|-------|--------|-----------------|---------------|
+| D1 | which world is the first world | open | meadow / snowy peaks / lava cave / city rooftops | refine |
+| D8 | do players still fight (weapon crates, rockets, dive) in survival | open | bombs only + dive / full versus kit / … | refine |
+| D9 | bomb look, tell, ramp shape, lives HUD | open | options page | build |
+
+## Log
+
+- 2026-12-03 — D2, D3 closed via loop-refine (asked, owner message)
+- 2026-12-03 — D4, D5, D6 closed via loop-refine (clear-winner)
+- 2026-12-03 — D7 closed via loop-refine (conflict resolved by owner instruction)
