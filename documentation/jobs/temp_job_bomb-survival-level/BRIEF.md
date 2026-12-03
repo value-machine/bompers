@@ -9,7 +9,7 @@ Players have only the timed versus round; the owner wants a competitive bomb-sur
 On the survival level, bombs start falling at round start and fall faster over time; each blast craters the terrain and knocks a chunk off a blob it hits; a player who loses all lives is out for the rest of the round; the round ends when one player (or none) is left, and the result banner ranks players by time survived.
 
 ## In scope
-- One built-in survival level file in `public/levels/` for the first world (D1), mostly breakable layers over a small unbreakable core.
+- One built-in survival level file in `public/levels/` for the meadow world (`data-theme` meadow, D1), mostly breakable layers over a small unbreakable core.
 - Survival round rules, switched on by the level file (root attribute, documented in `LEVEL_FORMAT.md`): per-player lives (stocks), out for the round when spent, last blob standing ends the round, score = seconds survived (D2–D4).
 - Falling bombs: spawned from a sky band, falling under gravity, exploding on contact with terrain, a blob or a physics object through combat's existing `explode` (rocket-sized blast), with a landing tell (D5).
 - A ramp: the bomb rate rises over the round (D6).
