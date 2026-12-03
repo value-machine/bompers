@@ -9,6 +9,7 @@ import {
   LEVEL_FORMAT_VERSION,
   type LevelMeta,
   type LevelSettings,
+  type RoundRule,
 } from "@/features/level/api/levelApi";
 import { parsePlainNumber } from "@/features/level-file/services/levelFileGeometry";
 import {
@@ -229,7 +230,10 @@ const SETTING_SPECS = {
     fallback: `the match setting (${DEFAULT_GAME_TUNABLES.match.durationSeconds} s)`,
     valid: (v: number) => v > 0,
   },
-} satisfies Record<Exclude<keyof LevelSettings, "weaponIds" | "themeId">, SettingSpec>;
+} satisfies Record<
+  Exclude<keyof LevelSettings, "weaponIds" | "themeId" | "roundRule">,
+  SettingSpec
+>;
 
 const NO_WEAPONS = "none";
 const AUTO_WEAPONS = "auto";
@@ -269,6 +273,22 @@ export function readThemeSetting(root: Element, log: LevelIssueLog): string | un
   return undefined;
 }
 
+const ROUND_RULES: readonly RoundRule[] = ["versus", "survival"];
+const isRoundRule = (value: string): value is RoundRule =>
+  (ROUND_RULES as readonly string[]).includes(value);
+
+/**
+ * `data-mode`: the round rule (bomb-survival-level D2). Left out or `versus` = the timed versus
+ * round. W25: an unknown mode plays versus.
+ */
+export function readRoundRule(root: Element, log: LevelIssueLog): RoundRule | undefined {
+  const raw = root.getAttribute("data-mode")?.trim();
+  if (raw === undefined || raw === "" || raw === "versus") return undefined;
+  if (isRoundRule(raw)) return raw;
+  addWarning(log, "W25", `data-mode "${raw}" is not a round rule; using "versus".`);
+  return undefined;
+}
+
 /** W8: a setting out of range falls back to its default. */
 function readSetting(root: Element, spec: SettingSpec, log: LevelIssueLog): number | undefined {
   const raw = root.getAttribute(spec.attr);
@@ -287,11 +307,13 @@ export function readLevelSettings(root: Element, log: LevelIssueLog): LevelSetti
   const matchDurationS = readSetting(root, SETTING_SPECS.matchDurationS, log);
   const weaponIds = readWeaponsSetting(root, log);
   const themeId = readThemeSetting(root, log);
+  const roundRule = readRoundRule(root, log);
   return {
     cellSize: cellSize ?? DEFAULT_LEVEL_SETTINGS.cellSize,
     gravity: gravity ?? DEFAULT_LEVEL_SETTINGS.gravity,
     ...(matchDurationS !== undefined && { matchDurationS }),
     ...(weaponIds !== undefined && { weaponIds }),
     ...(themeId !== undefined && { themeId }),
+    ...(roundRule !== undefined && { roundRule }),
   };
 }
