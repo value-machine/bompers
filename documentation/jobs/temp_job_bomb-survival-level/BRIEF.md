@@ -12,6 +12,7 @@ On the survival level, bombs start falling at round start and fall faster over t
 - One built-in survival level file in `public/levels/` for the meadow world (`data-theme` meadow, D1), mostly breakable layers over a small unbreakable core.
 - Survival round rules, switched on by the level file (root attribute, documented in `LEVEL_FORMAT.md`): per-player lives (stocks), out for the round when spent, last blob standing ends the round, score = seconds survived (D2–D4).
 - Falling bombs: spawned from a sky band, falling under gravity, exploding on contact with terrain, a blob or a physics object through combat's existing `explode` (rocket-sized blast), with a landing tell (D5).
+- Weapons as in versus: crates from the level's drop points, limited by its `data-weapons` (D8); 3 lives of 4 chunks each (D10).
 - A ramp: the bomb rate rises over the round (D6).
 - HUD: lives per player instead of the round timer on this level.
 - Bomb look, tell and blast juice per the options-page pick (refine step 6) and `GAME_JUICE.md` tiers.
@@ -40,4 +41,4 @@ M — one new feature (bombs), a mode branch through match rules and HUD, an imp
 Cut into laps: lap 2 "Bomb survival: element bombs (fire, frost, cluster)"; lap 3 "Bomb survival in the level prompt and builder"; later "Bomb survival levels for the other worlds". Added to the backlog by the orchestrator.
 
 ## Decisions
-DECISIONS.md D1–D8.
+DECISIONS.md D1–D10.

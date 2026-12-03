@@ -14,17 +14,19 @@ Updated: 2026-12-03
 | D6 | difficulty ramp | closed | bomb rate rises over the round (waves vs smooth curve picked on the options page) | loop-refine | clear-winner that it ramps; the shape is a visible choice → options page |
 | D7 | level-prompt rule vs deferral | closed | the level file carries the survival attrs and `LEVEL_FORMAT.md` documents them this lap; level kit / prompt / builder teaching is a follow-up lap | loop-refine | conflict with vision § Levels "every object is level-placeable … taught in the prompt"; resolved by the owner's explicit deferral ("later also becomes available in the level builder") |
 | D1 | first world | closed | meadow (default sunny theme of Start Arena); plain bombs stay theme-neutral | loop-refine | owner, 2026-12-03; snowy peaks / lava cave fit frost / fire bombs in later laps |
+| D8 | fighting in survival | closed | full versus kit: weapon crates, rockets, torch, freeze ray and headbutt stay on; which weapons fall is the level's existing `data-weapons` (and its drop points); the meadow survival level keeps the default (every weapon) | loop-refine | owner, 2026-12-03; no new rule, reuses level-direction D6 |
+| D10 | lives per player | closed | 3 lives (stocks), each a full 4-chunk health bar; a tunable in the match section | loop-refine | clear-winner (Smash-style stock default); rejected 1 life (too short with rockets on), 5 (runs drag) |
 
 ## Open
 
 | id | topic | status | options briefly | blocked phase |
 |----|-------|--------|-----------------|---------------|
-| D8 | do players still fight (weapon crates, rockets, dive) in survival | open | bombs only + dive / full versus kit / … | refine |
 | D9 | bomb look, tell, ramp shape, lives HUD | open | options page | build |
 
 ## Log
 
 - 2026-12-03 — D2, D3 closed via loop-refine (asked, owner message)
 - 2026-12-03 — D1 closed via loop-refine (asked: meadow)
+- 2026-12-03 — D8 closed via loop-refine (asked: full versus kit, level decides weapons); D10 clear-winner
 - 2026-12-03 — D4, D5, D6 closed via loop-refine (clear-winner)
 - 2026-12-03 — D7 closed via loop-refine (conflict resolved by owner instruction)
