@@ -53,6 +53,7 @@ The level root is the **first `<svg>` element with a `data-level-format` attribu
 | `data-match-duration` | no | integer seconds > 0 | Overrides the match length for this level. Default: the match setting. |
 | `data-weapons` | no | space-separated weapon item IDs, or `none` | Limits the weapons the sky crates hold on this level, in turn; `none` = no weapon crates. Left out (or `auto`): the match setting, which defaults to every weapon the game has (level-direction D6). Non-weapon IDs are left out (W4). |
 | `data-theme` | no | theme ID (§ 6 catalog, kind `theme`) | The backdrop: sky, sun or moon, distant scenery and ambient particles (level-themes D1). Left out: `meadow`, the sunny default. An unknown ID uses `meadow` (W24). Looks only; nothing in play changes. |
+| `data-mode` | no | `versus` or `survival` | The round rule (bomb-survival-level D2). Left out or `versus`: the timed round on points. `survival`: bombs fall in waves from above `bounds` across its width and blast the terrain (rocket-sized), every player has 3 lives, a player out of lives stays out, the last blob standing wins, ranked by seconds survived; no clock, kills and orbs don't score, weapon crates still drop per `data-weapons`. Build mostly breakable layers (cardboard, earth) over a small unbreakable core. An unknown value plays versus (W25). The level kit and the level prompt learn this attribute in a later lap (bomb-survival-level D7). |
 
 Per-level settings are the GDD's "per map" settings (§ 7 of the GDD: match duration, gravity, weapons). They are optional defaults in the family of the match settings (level-direction D7); the precedence against the lobby's choice belongs to the settings module, not the file.
 
@@ -235,6 +236,7 @@ The importer produces **errors** (level rejected, readable message naming the el
 | W22 | An `object` with no `data-kind`, or a kind the game doesn't know. | Element ignored (a misspelled kind never turns into another object). |
 | W23 | An `object` corrected: unknown `data-variant`, height outside the kind's range or width outside the variant's range, `data-seed` not a whole number. | The kind's default variant; the size clamped on the same bottom centre; the default seed. |
 | W24 | `data-theme` names no theme the game knows. | The default theme (`meadow`). |
+| W25 | `data-mode` names no round rule the game knows. | `versus`. |
 
 The preview kit runs a subset of these checks in the browser and lists them under the legend.
 

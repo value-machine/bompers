@@ -79,13 +79,13 @@ describe("gameSim — bomb survival (bomb-survival-level)", () => {
 
 | Phase | Goal | Gate | Status |
 |-------|------|------|--------|
-| 1 | Combat: ownerless blasts (`explode` public, nullable owner, source `bomb`) | combat tests incl. new ownerless-blast test; tooling pass | Pending |
-| 2 | Level + tunables: `data-mode="survival"` → `LevelSettings.roundRule`; `match.survival`, `bombs` tunables | parser tests (valid, unknown → warning); tunables tests | Pending |
-| 3 | `survival` feature: lives, out-for-round, seconds survived, last-standing end | `survivalRound.test.ts` | Pending |
-| 4 | `bombs` feature: waves, deterministic spawns above the bounds, fall, contact, detonations; renderer (candy bomb + shrinking ring) | `bombsSim.test.ts` | Pending |
-| 5 | Match wiring: state slices, step order, scoring / respawn gate, round end, HUD (×N badge, seconds, no timer, wave banner), sound cue | acceptance test green; gameSim + matchRules + matchSound tests | Pending |
-| 6 | The level: `public/levels/bomb-meadow.html` + library list | built-in level parse test; one headless smoke run (console clean, bombs logged) | Pending |
-| 7 | Docs + decision fold | READMEs, `LEVEL_FORMAT.md`, `GAME_JUICE.md` ledger, `ARCHITECTURE.md`; full tooling pass | Pending |
+| 1 | Combat: ownerless blasts (`explode` public, nullable owner, source `bomb`) | combat tests incl. new ownerless-blast test; tooling pass | Done |
+| 2 | Level + tunables: `data-mode="survival"` → `LevelSettings.roundRule`; `match.survival`, `bombs` tunables | parser tests (valid, unknown → warning); tunables tests | Done |
+| 3 | `survival` feature: lives, out-for-round, seconds survived, last-standing end | `survivalRound.test.ts` | Done |
+| 4 | `bombs` feature: waves, deterministic spawns above the bounds, fall, contact, detonations; renderer (candy bomb + shrinking ring) | `bombsSim.test.ts` | Done |
+| 5 | Match wiring: state slices, step order, scoring / respawn gate, round end, HUD (×N badge, seconds, no timer, wave banner), sound cue | acceptance test green; gameSim + matchRules + matchSound tests | Done |
+| 6 | The level: `public/levels/bomb-meadow.html` + library list | built-in level parse test; one headless smoke run (console clean, bombs logged) | Done (sim probe; browser smoke in loop-check) |
+| 7 | Docs + decision fold | READMEs, `LEVEL_FORMAT.md`, `GAME_JUICE.md` ledger, `ARCHITECTURE.md`; full tooling pass | Done |
 
 ## Conflict & compliance
 
@@ -246,7 +246,19 @@ Advisory from plan review (not promoted):
 - Rebel: keep the lives rule and the bomb hazard independent later (bombs from level content, `data-bombs` / a `bomb-sky` rect; a generic stock rule usable in versus). This lap switches both with `data-mode="survival"`; the hooks object in Phase 5 is the seam for splitting them in lap 3.
 - Performance: measure blasts per step in the Phase 6 smoke run (cap 4 per step).
 
+Build notes:
+- Acceptance test 1 first read combat's event log after 12 s; combat prunes the log (`combatSim.ts:57`), so the test was wrong, not the code: it now collects event types while stepping (testing rule § Test Authority). The bombs cap test placed bombs 8 units above the floor; fixed to rest on it.
+- Headless sim probe of `bomb-meadow.html` (4 idle players, 150 s, no inputs): imports with no warnings, 106 bombs went off by wave 5, the two hill players lost 2 lives each, the ledge players none, round still running. Bomb density and the hill's life are tuning for the owner on the preview.
+- No new test for the `stepMatchRules` hooks on their own: the acceptance test covers `canRespawn: false` and `scoreEvents: false` through the sim. No test for `musicRoundOf` (music track choice, render-side).
+- Pre-existing lint warnings untouched: `renderGame` statements (gameRenderer), `matchSound` arrow complexity.
+- Process: the owner asked to stop editing through shell commands (each needs a permission tap); edits from phase 7 on use the file tools.
+
 ## Decisions made
 
 | # | Topic | Choice | Precedent? |
 |---|-------|--------|------------|
+| 1 | Home of the shared drop helpers | `src/shared/utils/dropMotion.ts` instead of `fallingBody.ts` (that file is the render-side circle body; mixing would blur it) | — |
+| 2 | Pure generator step | `nextRandom(state)` added to `seededRandom.ts`; `seededRandom` now uses it (one copy of mulberry32) | — |
+| 3 | Player out of lives | waits with `respawnAt = Infinity`: out of play, not drawn or framed, never respawns; no new "out" path in match | — |
+| 4 | Survival final music | final piece once the standing players have ≤ 2 lives left between them (D15 made concrete: works for 2 and 4 players) | — |
+| 5 | Wave cue | `round-start` take reused (D12) | — |

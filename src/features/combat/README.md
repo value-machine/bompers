@@ -42,7 +42,7 @@ Seams for later work:
 
 ## Decisions
 
-- A blast may have no owner (`ownerSlot` / `ownerId` null, source `bomb`): it spares nobody, the explosion event's `byPlayerSlot` is null and nobody gets kill credit (owner, v0.45.0, bomb-survival-level D5).
+- A blast may have no owner (`ownerSlot` / `ownerId` null, source `bomb`): it spares nobody, the explosion event's `byPlayerSlot` is null and nobody gets kill credit (owner, v0.45.0, bomb-survival-level D5). Tested in `combatSim.test.ts` › "combat — blasts with no owner".
 
 - Combat state is a `GameState.combat` slice keyed by player id; `PlayerState` only carries motion (combat D1).
 - The fire cooldown only holds a weapon's own next shot: once the last rocket has left, an unarmed press goes to the `unarmedAttack` hook at once (dash-feel lap; it was dropped for up to 0.7 s).
