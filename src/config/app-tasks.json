@@ -48,5 +48,10 @@
     "title": "Physics objects (whole-object state)",
     "description": "Owner rule (#125, level-objects README): terrain objects (trees) are partially destructible but never move; physics objects move and fall but burn/freeze/damage apply to the whole object, never per sample. Build the first physics objects (e.g. crate, ball, log) as rigid bodies with whole-object state. Feasibility numbers from the tree-physics check are in the README. Size M. Later. Owner: start with a ball, a car later. Every object must be placeable from a level file and taught in the level prompt (vision § Levels). In progress (thread: physics-objects).",
     "status": "in-progress"
+  },
+  {
+    "title": "Concept (not ready for dev): bomb survival mode",
+    "description": "Owner concept, from their own LittleBigPlanet bomb-survival levels. A co-op survival mode: different kinds of bombs fall from the sky; the score rises with time survived; players share a limited number of lives and the run ends when everyone is out; the level is destructible, so the falling bombs break it down as the run goes on. Fits what bompers already has: destructible terrain, rockets and blast craters, sky drops (crate drop points), lives and respawn, physics objects. Open questions before refining: bomb kinds and their tells, difficulty ramp, scoring (time, combos, near misses), shared vs per-player lives, whether it is a match setting or its own mode, which levels suit it, and how it is taught in the level prompt. Status: concept only; refine with the owner before any build.",
+    "status": "to-do"
   }
 ]
