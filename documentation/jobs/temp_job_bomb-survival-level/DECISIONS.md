@@ -17,6 +17,8 @@ Updated: 2026-12-03
 | D8 | fighting in survival | closed | full versus kit: weapon crates, rockets, torch, freeze ray and headbutt stay on; which weapons fall is the level's existing `data-weapons` (and its drop points); the meadow survival level keeps the default (every weapon) | loop-refine | owner, 2026-12-03; no new rule, reuses level-direction D6 |
 | D10 | lives per player | closed | 3 lives (stocks), each a full 4-chunk health bar; a tunable in the match section | loop-refine | clear-winner (Smash-style stock default); rejected 1 life (too short with rockets on), 5 (runs drag) |
 | D9 | look: bomb, tell, ramp, lives HUD | closed | 1A candy bomb (ink outline, sparking fuse) + dashed landing ring that shrinks onto the landing spot; 2A waves: every 30 s a "Wave N!" banner, more bombs, 3 s calm between waves; 3B lives as a "×N" number badge by the player emblem, seconds survived replace the score | loop-refine | owner, options page 2026-12-03 |
+| D11 | where bombs come from | closed | above the level bounds top, uniform over the bounds width, seeded by the level id; they explode on terrain and blobs (not on physics objects) | loop-plan | clear-winner for lap 1: no new level role (a `bomb-sky` rect is level-builder work, D7); rejected: drop points (crates use them), a new role now |
+| D12 | wave-start sound | closed | reuse an existing round & UI cue; a dedicated sound and the bomb whistle go on a later sounds options page | loop-plan | clear-winner: GAME_JUICE § 1 needs a sound, DESIGN_LANGUAGE § 8 needs an owner listen before new files |
 
 ## Open
 

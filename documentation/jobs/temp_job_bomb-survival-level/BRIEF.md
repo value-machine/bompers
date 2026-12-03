@@ -11,7 +11,7 @@ On the survival level, bombs start falling at round start and fall faster over t
 ## In scope
 - One built-in survival level file in `public/levels/` for the meadow world (`data-theme` meadow, D1), mostly breakable layers over a small unbreakable core.
 - Survival round rules, switched on by the level file (root attribute, documented in `LEVEL_FORMAT.md`): per-player lives (stocks), out for the round when spent, last blob standing ends the round, score = seconds survived (D2–D4).
-- Falling bombs: spawned from a sky band, falling under gravity, exploding on contact with terrain, a blob or a physics object through combat's existing `explode` (rocket-sized blast), with a landing tell (D5).
+- Falling bombs: spawned above the level bounds across their width (D11), falling under gravity, exploding on contact with terrain or a blob through combat's existing `explode` (rocket-sized blast), with a landing tell (D5).
 - Weapons as in versus: crates from the level's drop points, limited by its `data-weapons` (D8); 3 lives of 4 chunks each (D10).
 - A ramp in waves: every 30 s a "Wave N!" banner and a higher bomb rate, 3 s calm between waves (D6, D9).
 - HUD: a "×N" lives badge by each player emblem and seconds survived in place of the score; no round timer on this level (D9).
@@ -27,12 +27,15 @@ On the survival level, bombs start falling at round start and fall faster over t
 | Feature area | Loop today | Hook point | Ride / new |
 |---|---|---|---|
 | level-file / level | importer reads root attrs (`data-theme`, `data-weapons`) into `LevelDefinition` | new root attrs for the round rule and bomb sky | ride |
-| match | `stepMatchRules` respawn queue, `roundTimer`, `roundWinners`, HUD timer card | survival rules: lives, out-for-good, last-standing end, time score; HUD lives | ride (largest change) |
-| combat | `explode(ctx, blast)` damages, pushes, craters | bombs call it with a blast | ride |
-| hazards (bombs) | Not found | new bounded concept: bomb spawner, fall, contact, tell; step slot next to collectibles | new |
+| match | `stepMatchRules` respawn queue, `roundTimer`, `roundWinners`, HUD timer card | wires survival + bombs; `canRespawn` hook; round end branch; HUD lives badge, seconds, wave banner | ride (largest change) |
+| survival | Not found | new bounded concept: lives, out, seconds survived, last standing | new |
+| combat | `explode(ctx, blast)` damages, pushes, craters (internal) | export `explode`; nullable blast owner, source `bomb` | ride |
+| bombs | Not found | new bounded concept: waves, spawns, fall, contact, landing ring; step 3i after combat | new |
+| shared config / types | tunables, shared types | `match.survival`, `bombs` tunables; `RoundRule` type | ride |
+| effects | reads explosion events | `byPlayerSlot` may be null | ride |
 | collectibles | sky crates fall from drop points | pattern to mirror for falling bodies (not shared code unless a 2nd/3rd copy appears, code-style F2) | ride (read only) |
-| sound / effects | blast sound + juice exist | bomb whistle + tell per pick | ride |
-| public/levels | 10 levels | + 1 survival level | new file |
+| sound | explosion cue from events | null blast owner; wave-start cue reuses a sound (D12) | ride |
+| level-file built-in list + public/levels | 10 levels | + `bomb-meadow.html` | new file |
 
 Overrun rule (skill-loop D51): a diff that touches a feature area **not** in this table stops the lap.
 
@@ -41,4 +44,4 @@ M — one new feature (bombs), a mode branch through match rules and HUD, an imp
 Cut into laps: lap 2 "Bomb survival: element bombs (fire, frost, cluster)"; lap 3 "Bomb survival in the level prompt and builder"; later "Bomb survival levels for the other worlds". Added to the backlog by the orchestrator.
 
 ## Decisions
-DECISIONS.md D1–D10.
+DECISIONS.md D1–D12. Plan: DEVELOPMENT_PLAN.md.
