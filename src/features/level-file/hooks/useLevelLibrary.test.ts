@@ -68,6 +68,7 @@ describe("useLevelLibrary", () => {
       ["/levels/tree-grove.html", "Tree Grove", "Bompers team"],
       ["/levels/beach-court.html", "Beach Court", "Bompers team"],
       ["/levels/ball-playground.html", "Ball Playground", "Bompers team"],
+      ["/levels/bomb-meadow.html", "Bomb Meadow", "Bompers team"],
     ]);
   });
 });

@@ -22,6 +22,7 @@ export const BUILT_IN_LEVEL_FILES = [
   "tree-grove.html",
   "beach-court.html",
   "ball-playground.html",
+  "bomb-meadow.html",
 ] as const;
 
 /** Served URL of a built-in level file. */

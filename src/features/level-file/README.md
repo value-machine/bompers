@@ -37,6 +37,8 @@ Messages name the element: `terrain "main-core"` (id or `data-label`), else `spa
 
 ## Decisions
 
+- Built-in `bomb-meadow.html` (Bomb Meadow, `meadow` theme, `data-mode="survival"`): the first survival level — a cardboard-topped earth hill over a small stone core, two floating cardboard ledges and an earth perch, weapon crates on (owner, v0.45.0, bomb-survival-level D1, D8).
+
 - Built-in levels are real level files in `public/levels/*.html`, fetched at start (game-orchestration D4). Their drop points carry no items: crates hold the match's weapons setting, so new weapons reach them without an edit (level-direction D6). The root `data-weapons` (weapon IDs or `none`; `readWeaponsSetting` in `levelFileRoot.ts`) is the only place a level limits weapons; the kit's fire test level uses it (`torch rocket-launcher`). Both also place headbutt resets: collectible points with `data-item="dive-reset"` (start arena 3, floating garden 4; headbutt-reset D1). The importer needs nothing new for them: any `use: collectible` item ID is accepted on the role.
 - Forgiving import (level-direction D3, forgiving-import): a file is rejected only when the game can't run it — no root (E1), a newer or unmigratable format (E2), no world size anywhere (E3), no spawn and no room above the terrain for one (E5), no terrain (E6). Everything else loads with a warning and a fallback (W15–W21; E4, E7, E8 retired, numbers not reused). The report alert copies its issues as plain text for the author's AI.
 - A rejected import adds nothing; an accepted import with a new level id adds an entry, and one with the level id of a remembered import replaces it in place (owner, 2026-11-18, level-file-handle; was "every import is a new entry", lobby D1). Either way it becomes the lobby's level.
