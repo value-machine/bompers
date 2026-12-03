@@ -48,10 +48,15 @@ describe("gameSim — bomb survival (bomb-survival-level)", () => {
   };
 
   it("should drop bombs that blast the ground when a survival round runs", () => {
-    const state = stepFor(newSurvival(), 12);
-    const events = state.combat.events;
-    expect(events.some((event) => event.type === "explosion")).toBe(true);
-    expect(events.some((event) => event.type === "terrainDestroyed")).toBe(true);
+    // Combat prunes its event log, so collect the event types while stepping.
+    const state = newSurvival();
+    const seen = new Set<string>();
+    for (let t = 0; t < 12; t += dt) {
+      stepGame(state, keys(), dt);
+      for (const event of state.combat.events) seen.add(event.type);
+    }
+    expect(seen.has("explosion")).toBe(true);
+    expect(seen.has("terrainDestroyed")).toBe(true);
   });
 
   it("should keep a player out and end the round with the last blob standing when its lives are spent", () => {
