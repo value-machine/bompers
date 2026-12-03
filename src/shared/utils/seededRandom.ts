@@ -1,16 +1,25 @@
 /**
- * Seeded randomness for content built from parameters (level objects): the same seed gives the
- * same sequence on every machine, so a level file always looks the same. Not for gameplay rolls.
+ * Seeded randomness: the same seed gives the same sequence on every machine. `seededRandom` is
+ * for content built from parameters (level objects), so a level file always looks the same.
+ * `nextRandom` is the same generator as a pure step over a plain number, for sim state that must
+ * stay copyable and deterministic (the falling bombs, bomb-survival-level).
  */
+
+/** One mulberry32 step: the next state and a uniform value in [0, 1). */
+export function nextRandom(state: number): { state: number; value: number } {
+  const next = (state + 0x6d2b79f5) >>> 0;
+  let t = Math.imul(next ^ (next >>> 15), 1 | next);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return { state: next, value: ((t ^ (t >>> 14)) >>> 0) / 4294967296 };
+}
 
 /** A uniform generator in [0, 1) for a 32-bit seed (mulberry32). */
 export function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    const step = nextRandom(state);
+    state = step.state;
+    return step.value;
   };
 }
 
