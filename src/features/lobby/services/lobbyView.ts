@@ -2,7 +2,7 @@ import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { INPUT_DEVICES, inputSourceKey } from "@/shared/utils/gameInputMapping";
 import type { LevelDefinition } from "@/features/level/api/levelApi";
 import { VOLUME_STEPS, type SoundSettings } from "@/features/sound/api/soundApi";
-import { canStart, LOBBY_ROWS } from "@/features/lobby/services/lobbyMenu";
+import { canStart, LOBBY_ROWS, selectedWorld } from "@/features/lobby/services/lobbyMenu";
 import {
   deviceKeys,
   deviceLabel,
@@ -65,8 +65,15 @@ export function lobbyView(
 ): LobbyView {
   const effective = level ? effectiveSettings(tunables, state.settings, level.settings) : null;
   const levelGravity = level?.settings.gravity ?? 1;
+  const worldId = selectedWorld(state, context)?.id;
   return {
     players: joinedCount(state.slots),
+    worlds: context.worlds.map(({ id, label, color }) => ({
+      id,
+      label,
+      color,
+      picked: id === worldId,
+    })),
     startable: canStart(state, context),
     focusedRow: LOBBY_ROWS[state.cursor] ?? "start",
     slots: state.slots.map((device, slot) => ({

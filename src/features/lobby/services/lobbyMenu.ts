@@ -7,6 +7,7 @@ import type {
   LobbyEffect,
   LobbyRow,
   LobbyState,
+  LobbyWorld,
   VolumeRow,
 } from "@/features/lobby/types/lobby.types";
 import type { InputSource } from "@/shared/types/gameInput.types";
@@ -31,6 +32,7 @@ import { ALL_WEAPON_ITEM_IDS } from "@/shared/config/weaponItems";
  * volume rows sit below Start: they are player preferences, not match settings.
  */
 export const LOBBY_ROWS: readonly LobbyRow[] = [
+  "world",
   "level",
   "loadFile",
   "duration",
@@ -61,6 +63,7 @@ const START_ROW = LOBBY_ROWS.indexOf("start");
 export const createLobbyState = (tunables: GameTunables): LobbyState => ({
   slots: createLobbySlots(tunables.match.maxPlayers),
   cursor: START_ROW,
+  worldId: null,
   levelId: null,
   settings: defaultMatchSettings(tunables),
   weaponCursor: 0,
@@ -90,11 +93,38 @@ export interface LobbyResult {
   effect: LobbyEffect;
 }
 
-/** The level a round would play: the chosen one while it is playable, else the first. */
+const worldOfLevel = (context: LobbyContext, levelId: string | null): LobbyWorld | undefined =>
+  levelId === null ? undefined : context.worlds.find((world) => world.levelIds.includes(levelId));
+
+/**
+ * The world the strip shows: the chosen one while it has levels, else the chosen level's world,
+ * else the first playable level's world (world-switcher D4).
+ */
+export function selectedWorld(state: LobbyState, context: LobbyContext): LobbyWorld | null {
+  return (
+    context.worlds.find((world) => world.id === state.worldId) ??
+    worldOfLevel(context, state.levelId) ??
+    worldOfLevel(context, context.playableLevelIds[0] ?? null) ??
+    null
+  );
+}
+
+/** The level ids the Level row cycles through: the selected world's levels. */
+const levelIdsInView = (state: LobbyState, context: LobbyContext): readonly string[] =>
+  selectedWorld(state, context)?.levelIds ?? context.playableLevelIds;
+
+/** The level a round would play: the chosen one while it is in the shown world, else the world's first. */
 export function selectedLevelId(state: LobbyState, context: LobbyContext): string | null {
-  const ids = context.playableLevelIds;
+  const ids = levelIdsInView(state, context);
   if (state.levelId !== null && ids.includes(state.levelId)) return state.levelId;
   return ids[0] ?? null;
+}
+
+/** Steps through a list by id, wrapping; the current id missing counts as before the first. */
+function stepId(ids: readonly string[], current: string | null, step: 1 | -1): string | null {
+  if (ids.length === 0) return null;
+  const index = ids.indexOf(current ?? "");
+  return ids[(index + step + ids.length) % ids.length] ?? null;
 }
 
 /** At least one player (1 = test mode, GDD § 1) and a playable level. */
@@ -128,12 +158,14 @@ function cycleRow(state: LobbyState, { row, step, context }: CycleArgs): LobbySt
           gravityScale: cycleOption(GRAVITY_OPTIONS, settings.gravityScale, step),
         },
       };
+    case "world": {
+      const ids = context.worlds.map((world) => world.id);
+      const next = stepId(ids, selectedWorld(state, context)?.id ?? null, step);
+      return next === null ? state : { ...state, worldId: next };
+    }
     case "level": {
-      const ids = context.playableLevelIds;
-      if (ids.length === 0) return state;
-      const index = ids.indexOf(selectedLevelId(state, context) ?? "");
-      const next = ids[(index + step + ids.length) % ids.length] ?? null;
-      return { ...state, levelId: next };
+      const next = stepId(levelIdsInView(state, context), selectedLevelId(state, context), step);
+      return next === null ? state : { ...state, levelId: next };
     }
     default:
       return state;
@@ -206,7 +238,15 @@ export function reduceLobby(
     case "cycle":
       return stepRow(state, { row: action.row, step: action.step, context });
     case "selectLevel":
-      return none({ ...state, levelId: action.levelId });
+      // A level the context does not know yet (a fresh import before the library re-renders):
+      // null lets the world follow the level once it shows up.
+      return none({
+        ...state,
+        levelId: action.levelId,
+        worldId: worldOfLevel(context, action.levelId)?.id ?? null,
+      });
+    case "selectWorld":
+      return none({ ...state, worldId: action.worldId });
     case "toggleWeapon": {
       const onRow = { ...state, cursor: LOBBY_ROWS.indexOf("weapons") };
       return none(toggleWeaponAt(onRow, ALL_WEAPON_ITEM_IDS.indexOf(action.weaponId), context));

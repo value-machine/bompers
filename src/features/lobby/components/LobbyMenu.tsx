@@ -13,6 +13,7 @@ import type { Lobby } from "@/features/lobby/hooks/useLobby";
 import type { LobbyAction, LobbyRow, LobbyView } from "@/features/lobby/types/lobby.types";
 import { WeaponCrateIcon } from "@/features/lobby/components/WeaponCrateIcon";
 import { LevelStrip } from "@/features/lobby/components/LevelStrip";
+import { WorldTabs } from "@/features/lobby/components/WorldTabs";
 import { RememberedLevelActions } from "@/features/lobby/components/RememberedLevelActions";
 
 export interface LobbyMenuProps {
@@ -133,7 +134,7 @@ const startLabel = (players: number): string =>
   players === 1 ? "Start test round (1 player)" : `Start match (${players} players)`;
 
 /**
- * The shared menu: level, load a level file, match length, weapons, gravity, start, then the music and
+ * The shared menu: world, level, load a level file, match length, weapons, gravity, start, then the music and
  * sound volumes (player preferences, below start). Joined players
  * drive it with their own controls (the highlighted row is the cursor); every row also works
  * with the pointer.
@@ -146,7 +147,7 @@ export const LobbyMenu = ({
   onLoad,
   onAction,
 }: LobbyMenuProps) => {
-  const { selectedLevel, view } = lobby;
+  const { selectedLevel, worldEntries, view } = lobby;
   const { focusedRow, players, startable } = view;
   // Shows the focus mark after key / pad input and keeps the cursor row in view.
   const { menuRef, menuFocus } = useMenuFocus<HTMLDivElement>(focusedRow);
@@ -158,10 +159,16 @@ export const LobbyMenu = ({
       data-testid="lobby-menu"
       data-menu-focus={menuFocus}
     >
+      <Row row="world" label="World" focused={focusedRow === "world"}>
+        <WorldTabs
+          worlds={view.worlds}
+          onSelect={(worldId) => onAction({ type: "selectWorld", worldId })}
+        />
+      </Row>
       <Row row="level" label="Level" focused={focusedRow === "level"}>
         {selectedLevel ? (
           <LevelStrip
-            entries={library.entries}
+            entries={worldEntries}
             selectedId={selectedLevel.id}
             onSelect={(levelId) => onAction({ type: "selectLevel", levelId })}
             onLoad={onLoad}

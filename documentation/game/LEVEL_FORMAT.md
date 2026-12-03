@@ -52,7 +52,7 @@ The level root is the **first `<svg>` element with a `data-level-format` attribu
 | `data-gravity` | no | number > 0 | Multiplier of the engine's default gravity. Default `1`. |
 | `data-match-duration` | no | integer seconds > 0 | Overrides the match length for this level. Default: the match setting. |
 | `data-weapons` | no | space-separated weapon item IDs, or `none` | Limits the weapons the sky crates hold on this level, in turn; `none` = no weapon crates. Left out (or `auto`): the match setting, which defaults to every weapon the game has (level-direction D6). Non-weapon IDs are left out (W4). |
-| `data-theme` | no | theme ID (§ 6 catalog, kind `theme`) | The backdrop: sky, sun or moon, distant scenery and ambient particles (level-themes D1). Left out: `meadow`, the sunny default. An unknown ID uses `meadow` (W24). Looks only; nothing in play changes. |
+| `data-theme` | no | theme ID (§ 6 catalog, kind `theme`) | The backdrop: sky, sun or moon, distant scenery and ambient particles (level-themes D1). Left out: `meadow`, the sunny default. An unknown ID uses `meadow` (W24). Looks only; nothing in play changes. The theme also picks the level's world: the lobby's World tabs group levels by theme (world-switcher Q2, themes = worlds). |
 
 Per-level settings are the GDD's "per map" settings (§ 7 of the GDD: match duration, gravity, weapons). They are optional defaults in the family of the match settings (level-direction D7); the precedence against the lobby's choice belongs to the settings module, not the file.
 

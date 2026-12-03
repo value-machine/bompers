@@ -114,7 +114,7 @@ function renderFileContract({ catalog, cell }: PromptContext): string {
     `- \`data-gravity\` — optional number > 0, multiplier on the game's gravity; default \`${CATALOG_DEFAULTS.gravity}\`, \`0.6\` = floaty.`,
     `- \`data-match-duration\` — optional whole seconds, default \`${CATALOG_DEFAULTS.matchDuration}\`.`,
     `- \`data-weapons\` — optional; leave it out so crates hold every weapon (the player's lobby choice). Only to limit a level: space-separated weapons (${codeList(itemIds(catalog, "drop"))}) or \`none\`.`,
-    `- \`data-theme\` — optional background look (sky, distant scenery, particles); default \`${DEFAULT_BACKDROP_THEME_ID}\`. Pick the one that fits the map: ${themeList()}.`,
+    `- \`data-theme\` — optional background look (sky, distant scenery, particles); default \`${DEFAULT_BACKDROP_THEME_ID}\`. Pick the one that fits the map: ${themeList()}. The theme is also the level's world: the lobby groups levels by theme in its World tabs.`,
     "- `data-author`, `data-agent` (your name, e.g. `gemini`), `data-description` — optional metadata.",
     `- The default terrain colour fills are in § 4; e.g. stone \`${materialFill(catalog, CATALOG_DEFAULTS.material)}\`.`,
   ].join("\n");
