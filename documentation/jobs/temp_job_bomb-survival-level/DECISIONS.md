@@ -19,6 +19,9 @@ Updated: 2026-12-03
 | D9 | look: bomb, tell, ramp, lives HUD | closed | 1A candy bomb (ink outline, sparking fuse) + dashed landing ring that shrinks onto the landing spot; 2A waves: every 30 s a "Wave N!" banner, more bombs, 3 s calm between waves; 3B lives as a "×N" number badge by the player emblem, seconds survived replace the score | loop-refine | owner, options page 2026-12-03 |
 | D11 | where bombs come from | closed | above the level bounds top, uniform over the bounds width, seeded by the level id; they explode on terrain and blobs (not on physics objects) | loop-plan | clear-winner for lap 1: no new level role (a `bomb-sky` rect is level-builder work, D7); rejected: drop points (crates use them), a new role now |
 | D12 | wave-start sound | closed | reuse an existing round & UI cue; a dedicated sound and the bomb whistle go on a later sounds options page | loop-plan | clear-winner: GAME_JUICE § 1 needs a sound, DESIGN_LANGUAGE § 8 needs an owner listen before new files |
+| D13 | which deaths cost a life | closed | every elimination, `self` (hold-to-respawn) and `crush` included | loop-plan | clear-winner: `self` already scores like a fall in versus (never dodges a kill); free self-respawns would be an escape with spawn protection |
+| D14 | joining mid-round | closed | a late joiner gets the fewest lives any standing player has | loop-plan | clear-winner: rejected fresh 3 lives (beats worn-down players), joining as out (a joiner can't play at all) |
+| D15 | music in survival | closed | match loop; the final piece starts when two players are left standing | loop-plan | clear-winner: survival has no clock for the timer-keyed final piece |
 
 ## Open
 
@@ -31,5 +34,6 @@ Updated: 2026-12-03
 - 2026-12-03 — D1 closed via loop-refine (asked: meadow)
 - 2026-12-03 — D8 closed via loop-refine (asked: full versus kit, level decides weapons); D10 clear-winner
 - 2026-12-03 — D9 closed via loop-refine (options page: 1A 2A 3B)
+- 2026-12-03 — D11–D15 closed via loop-plan (clear-winner)
 - 2026-12-03 — D4, D5, D6 closed via loop-refine (clear-winner)
 - 2026-12-03 — D7 closed via loop-refine (conflict resolved by owner instruction)
