@@ -16,17 +16,18 @@ Updated: 2026-12-03
 | D1 | first world | closed | meadow (default sunny theme of Start Arena); plain bombs stay theme-neutral | loop-refine | owner, 2026-12-03; snowy peaks / lava cave fit frost / fire bombs in later laps |
 | D8 | fighting in survival | closed | full versus kit: weapon crates, rockets, torch, freeze ray and headbutt stay on; which weapons fall is the level's existing `data-weapons` (and its drop points); the meadow survival level keeps the default (every weapon) | loop-refine | owner, 2026-12-03; no new rule, reuses level-direction D6 |
 | D10 | lives per player | closed | 3 lives (stocks), each a full 4-chunk health bar; a tunable in the match section | loop-refine | clear-winner (Smash-style stock default); rejected 1 life (too short with rockets on), 5 (runs drag) |
+| D9 | look: bomb, tell, ramp, lives HUD | closed | 1A candy bomb (ink outline, sparking fuse) + dashed landing ring that shrinks onto the landing spot; 2A waves: every 30 s a "Wave N!" banner, more bombs, 3 s calm between waves; 3B lives as a "×N" number badge by the player emblem, seconds survived replace the score | loop-refine | owner, options page 2026-12-03 |
 
 ## Open
 
 | id | topic | status | options briefly | blocked phase |
 |----|-------|--------|-----------------|---------------|
-| D9 | bomb look, tell, ramp shape, lives HUD | open | options page | build |
 
 ## Log
 
 - 2026-12-03 — D2, D3 closed via loop-refine (asked, owner message)
 - 2026-12-03 — D1 closed via loop-refine (asked: meadow)
 - 2026-12-03 — D8 closed via loop-refine (asked: full versus kit, level decides weapons); D10 clear-winner
+- 2026-12-03 — D9 closed via loop-refine (options page: 1A 2A 3B)
 - 2026-12-03 — D4, D5, D6 closed via loop-refine (clear-winner)
 - 2026-12-03 — D7 closed via loop-refine (conflict resolved by owner instruction)

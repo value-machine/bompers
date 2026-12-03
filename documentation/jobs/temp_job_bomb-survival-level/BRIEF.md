@@ -13,9 +13,9 @@ On the survival level, bombs start falling at round start and fall faster over t
 - Survival round rules, switched on by the level file (root attribute, documented in `LEVEL_FORMAT.md`): per-player lives (stocks), out for the round when spent, last blob standing ends the round, score = seconds survived (D2–D4).
 - Falling bombs: spawned from a sky band, falling under gravity, exploding on contact with terrain, a blob or a physics object through combat's existing `explode` (rocket-sized blast), with a landing tell (D5).
 - Weapons as in versus: crates from the level's drop points, limited by its `data-weapons` (D8); 3 lives of 4 chunks each (D10).
-- A ramp: the bomb rate rises over the round (D6).
-- HUD: lives per player instead of the round timer on this level.
-- Bomb look, tell and blast juice per the options-page pick (refine step 6) and `GAME_JUICE.md` tiers.
+- A ramp in waves: every 30 s a "Wave N!" banner and a higher bomb rate, 3 s calm between waves (D6, D9).
+- HUD: a "×N" lives badge by each player emblem and seconds survived in place of the score; no round timer on this level (D9).
+- Bomb look: candy bomb (ink outline, sparking fuse) with a dashed landing ring that shrinks onto the landing spot (D9); blast juice per `GAME_JUICE.md` tiers (rocket blast reused). Bomb sounds: whistle needs an owner listen first (DESIGN_LANGUAGE § 8) — reuse the existing blast sound this lap, whistle is a follow-up.
 
 ## Out of scope
 - Will NOT do: fire / frost / cluster bombs (element bombs reusing torch and freeze-ray effects) — deferred to lap 2.
