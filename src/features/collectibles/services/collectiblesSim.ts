@@ -2,7 +2,8 @@ import type { GameTunables } from "@/shared/types/gameTunables.types";
 import type { Rect } from "@/shared/types/gameGeometry.types";
 import type { LevelCollectible } from "@/features/level/api/levelApi";
 import type { PlayerState } from "@/features/player/api/playerApi";
-import { fallSpeed, firstToucher, tickDropTimer } from "@/features/collectibles/services/skyDrops";
+import { fallSpeed, tickDropTimer } from "@/shared/utils/dropMotion";
+import { firstToucher } from "@/features/collectibles/services/skyDrops";
 import { createWeaponCratesState } from "@/features/collectibles/services/weaponCrates";
 import type {
   CollectiblesState,
