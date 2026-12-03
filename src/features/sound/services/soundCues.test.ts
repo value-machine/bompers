@@ -5,6 +5,7 @@ import {
   readSoundCues,
   readSoundLoops,
   CRATE_LAND_SOUND,
+  WAVE_START_SOUND,
   WALL_BONK_SOUND,
   DASH_DENIED_SOUND,
   KART_ENGINE_SOUNDS,
@@ -54,6 +55,7 @@ const world = (patch: Partial<SoundWorldSnapshot> = {}): SoundWorldSnapshot => (
   objectSounds: [],
   kartEngines: [],
   crateLandings: 0,
+  bombWave: 0,
   ...patch,
 });
 
@@ -294,6 +296,13 @@ describe("readSoundCues — weapon crates", () => {
     expect(cuesAfter(frame)).toEqual([
       { soundId: CRATE_LAND_SOUND, slot: null, gain: SOUND_MIX.crouchGain },
     ]);
+  });
+});
+
+describe("readSoundCues — survival waves (bomb-survival-level)", () => {
+  it("should play the unpitched wave cue once when a new wave starts", () => {
+    const frame = snapshot({ world: world({ bombWave: 1 }) });
+    expect(cuesAfter(frame)).toEqual([{ soundId: WAVE_START_SOUND, slot: null, gain: 1 }]);
   });
 });
 

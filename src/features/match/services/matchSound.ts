@@ -1,4 +1,8 @@
-import { FINAL_MUSIC_SECONDS, musicTrackFor } from "@/features/music/api/musicApi";
+import {
+  FINAL_MUSIC_SECONDS,
+  musicTrackFor,
+  type MusicRoundSnapshot,
+} from "@/features/music/api/musicApi";
 import {
   readSoundCues,
   readSoundLoops,
@@ -82,6 +86,7 @@ export function soundWorldOf(state: GameState): SoundWorldSnapshot {
     frozenVersion: frozenVersionOf(state.arena.terrain),
     beamClashes: state.combat.beamClashes.length,
     crateLandings: state.collectibles.crates.landCount,
+    bombWave: state.bombs?.wave.number ?? 0,
     objectMomentCount: state.physicsObjects.momentCount,
     objectSounds: state.physicsObjects.moments.map((moment) => ({
       seq: moment.seq,
@@ -149,6 +154,23 @@ export interface MatchSound {
   dispose(): void;
 }
 
+/**
+ * The round as the music hears it. Survival has no clock (bomb-survival-level D15): the final
+ * piece starts from its top once the standing players have two lives or fewer left between them.
+ */
+export function musicRoundOf(state: GameState): MusicRoundSnapshot {
+  const { round, survival } = state;
+  if (!survival) return round;
+  const livesLeft = state.players
+    .filter((player) => !survival.out.has(player.slot))
+    .reduce((sum, player) => sum + (survival.livesLeft[player.slot] ?? 0), 0);
+  const final = state.players.length > 0 && livesLeft <= 2;
+  return {
+    phase: round.phase,
+    remainingSeconds: final ? FINAL_MUSIC_SECONDS : Number.POSITIVE_INFINITY,
+  };
+}
+
 export function createMatchSound(engine: AudioEngine): MatchSound {
   let cursor: SoundCursor | null = null;
   return {
@@ -159,7 +181,7 @@ export function createMatchSound(engine: AudioEngine): MatchSound {
       heard.cues.forEach(engine.playCue);
       // Held sounds stop with the round; unrefreshed (paused, closed) they fade by themselves.
       engine.setLoops(state.round.phase === "ended" ? [] : readSoundLoops(frame.world));
-      const { round } = state;
+      const round = musicRoundOf(state);
       // The final piece starts in time with the clock, so it lands on the round end.
       const offset = Math.max(0, FINAL_MUSIC_SECONDS - round.remainingSeconds);
       engine.playMusic(musicTrackFor(round), offset);

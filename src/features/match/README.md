@@ -45,6 +45,8 @@ Adding a concept: add its slice to `GameState`, its system call at its number in
 
 ## Decisions
 
+- Survival HUD (owner pick 3B, bomb-survival-level D9): no timer card; a "×N" lives badge under the emblem chip that pops when a life goes and reads "OUT" (the card dims to 40 %) when none are left; the score shows whole seconds survived with the caption `SEC`; "Wave N!" pops in the timer's place for 1.2 s at each wave start. Survival music: the final piece starts once the standing players have two lives or fewer left between them (`musicRoundOf`, bomb-survival-level D15).
+
 - The round rule comes from the level (`data-mode`); survival slices (`survival`, `bombs`) are null on a versus round, so versus is untouched. `stepMatchRules` takes optional `hooks` (`canRespawn`, `scoreEvents`) instead of survival branches; a player out of lives waits with `respawnAt = Infinity`, so it is out of play, not drawn and never respawns (owner, v0.45.0, bomb-survival-level D2–D4).
 
 - Respawn on purpose (owner, never-stuck): scored like a fall — a hitter within `combat.killCreditSeconds` gets the kill, else it costs the player `scoring.fallPenalty`, so it never dodges a kill. Bindings are the menu's back keys, unused in play (Q, Backspace) and the pad's Back (View / Select), held 1 s so a stray press does nothing; it shows the normal knockout (goo, splat, pop).
