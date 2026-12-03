@@ -6,9 +6,62 @@
 - **Why:** the owner's bomb-survival concept (backlog "bomb survival mode"), first slice (D3).
 - **Brief:** `BRIEF.md` (problem, success check, in / out, edges)
 - **Size:** M — two new small features (`bombs`, `survival`), an ownerless-blast seam in combat, a round-rule branch through match (sim, HUD), one importer attribute, one level.
-- **Acceptance test:** `src/features/match/services/gameSim.test.ts` › `gameSim — bomb survival (bomb-survival-level)` (2 tests, failing for the right reason: no bombs, no lives rule).
+- **Acceptance test:** `src/features/match/services/gameSim.test.ts` › `gameSim — bomb survival (bomb-survival-level)` (2 tests; ran red for the right reason on 2026-12-03: no bombs, no lives rule). Kept in § Acceptance test below until Phase 2 adds `LevelSettings.roundRule` and `match.survival` (a red test can't be committed: pre-commit runs type-check and staged tests). **loop-build appends it to `gameSim.test.ts` as its first step.**
 - **Plan review:** see § Amendments / Notes.
 - **Scope / constraints:** deterministic sim (no `Math.random`, combat D6); render-only juice; no new sound files (owner listens first, DESIGN_LANGUAGE § 8).
+
+## Acceptance test
+
+Append to the end of `src/features/match/services/gameSim.test.ts` (uses its `level`, `keys`, `stepFor`, `respawnDelay`, `dt` helpers):
+
+```ts
+/**
+ * Acceptance test of the bomb-survival-level lap (BRIEF.md § Success check): on a survival level
+ * bombs fall from the sky and crater the ground, each player has `match.survival.lives` lives, a
+ * player whose last life is spent stays out, and the last blob standing ends the round on top by
+ * seconds survived (bomb-survival-level D4, D8–D10).
+ */
+describe("gameSim — bomb survival (bomb-survival-level)", () => {
+  const survivalLevel: LevelDefinition = {
+    ...level,
+    settings: { ...level.settings, roundRule: "survival" },
+    terrain: [
+      ...level.terrain,
+      { shape: { type: "rect", x: 0, y: 288, w: 800, h: 32 }, materialId: "earth" },
+    ],
+    spawns: [
+      { x: 100, y: 280 },
+      { x: 600, y: 280 },
+    ],
+  };
+  const newSurvival = () =>
+    createGameState({ level: survivalLevel, tunables: DEFAULT_GAME_TUNABLES });
+  const knockOut = (state: ReturnType<typeof newSurvival>, slot: number) => {
+    state.players.find((player) => player.slot === slot)!.y = 2000;
+    stepFor(state, respawnDelay + 0.1);
+  };
+
+  it("should drop bombs that blast the ground when a survival round runs", () => {
+    const state = stepFor(newSurvival(), 12);
+    const events = state.combat.events;
+    expect(events.some((event) => event.type === "explosion")).toBe(true);
+    expect(events.some((event) => event.type === "terrainDestroyed")).toBe(true);
+  });
+
+  it("should keep a player out and end the round with the last blob standing when its lives are spent", () => {
+    const state = stepGame(newSurvival(), keys(), dt);
+    const { lives } = DEFAULT_GAME_TUNABLES.match.survival;
+    expect(lives).toBe(3);
+    for (let life = 0; life < lives; life += 1) knockOut(state, 1);
+    const out = state.players.find((player) => player.slot === 1)!;
+    expect(out.y).toBeGreaterThan(1000);
+    expect(state.round.phase).toBe("ended");
+    expect(state.round.winners).toEqual([0]);
+    expect(state.rules.scores[0]).toBeGreaterThan(state.rules.scores[1]!);
+  });
+
+});
+```
 
 ## Phase overview
 
