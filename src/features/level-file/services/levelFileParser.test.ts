@@ -464,6 +464,29 @@ describe("parseLevelFile — theme setting", () => {
   });
 });
 
+describe("parseLevelFile — round rule (bomb-survival-level)", () => {
+  const modeOf = (attr: string) => warn(VALID_BODY, `data-level-format="2" data-title="T" ${attr}`);
+
+  it("should read the survival round rule when data-mode is survival", () => {
+    const result = modeOf('data-mode="survival"');
+    expect(result.warnings).toEqual([]);
+    expect(result.level.settings.roundRule).toBe("survival");
+  });
+
+  it("should leave the rule unset when data-mode is missing or versus", () => {
+    expect(modeOf("").level.settings).not.toHaveProperty("roundRule");
+    expect(modeOf('data-mode="versus"').level.settings).not.toHaveProperty("roundRule");
+  });
+
+  it("should warn W25 and play versus when data-mode is unknown", () => {
+    const result = modeOf('data-mode="tag"');
+    expect(result.level.settings).not.toHaveProperty("roundRule");
+    expect(result.warnings).toEqual([
+      { code: "W25", message: 'data-mode "tag" is not a round rule; using "versus".' },
+    ]);
+  });
+});
+
 describe("parseLevelFile — placement, ids and settings warnings", () => {
   it("should ignore points outside bounds or spawns inside terrain with W5", () => {
     const result = warn(

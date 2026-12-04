@@ -25,8 +25,22 @@ import {
   type LevelDefinition,
   type LevelSettings,
 } from "@/features/level/api/levelApi";
+import { hashSeed } from "@/shared/utils/seededRandom";
+import { createBombsState, stepBombs, type BombsState } from "@/features/bombs/api/bombsApi";
+import {
+  canRespawn,
+  countSurvived,
+  createSurvivalState,
+  isLastStanding,
+  joinSurvivor,
+  spendLives,
+  survivalWinners,
+  survivedScores,
+  type SurvivalState,
+} from "@/features/survival/api/survivalApi";
 import {
   applyHit,
+  explode,
   eliminateFighter,
   type EliminateArgs,
   healFighter,
@@ -158,6 +172,9 @@ import {
  *   3d. stepBurningBlobs — fire feature: blobs catch, go out (ice, dive), pass it on (bump) or
  *                        burn down (a chunk through combat's `applyHit`). Before step 2 its
  *                        `panicInputs` runs a burning blob with no move input away from the fire
+ *   3i. stepBombBlasts — bombs feature (survival rule only): bombs fall in waves and go off on
+ *                        terrain or a blob; each detonation is combat's `explode` with no owner
+ *                        (source `bomb`), right after step 3 so 3g pushes physics objects with it
  *   3a. stepWeaponCrates — collectibles feature: weapon crates drop, fall, land and get taken;
  *                        combat's `takeWeaponPickups` arms the collector
  *   3b. stepDives      — dive feature: the unarmed attack; its hits go through combat's `applyHit`
@@ -169,7 +186,9 @@ import {
  *   5. stepMatchRules  — out of the kill zone → elimination; scoring; eliminated players wait
  *                        `respawnDelaySeconds`, then respawn at the spawn farthest from opponents
  *                        with spawn protection and a fresh dive
- *   6. roundTimer      — counts down; at 0 the round ends (winners fixed) and systems 1–5 stop
+ *   6. roundTimer      — counts down; at 0 the round ends (winners fixed) and systems 1–5 stop.
+ *                        The survival rule has no clock: `endWhenLastStanding` ends the round
+ *                        when at most one player is left standing (survival feature)
  *
  * Steps 2–4 receive only the players in play: a player waiting to respawn is not moved, bumped,
  * hit or able to collect.
@@ -228,6 +247,13 @@ export interface GameState {
   /** Scores and the respawn queue. */
   rules: MatchRulesState;
   round: MatchRoundState;
+  /**
+   * Lives, who is out and seconds survived; null on a versus round. Non-null is the survival
+   * rule (`data-mode="survival"`): the one switch every survival branch reads.
+   */
+  survival: SurvivalState | null;
+  /** The falling bombs; null on a versus round. */
+  bombs: BombsState | null;
 }
 
 export interface CreateGameStateArgs {
@@ -282,6 +308,20 @@ export function createGameState({ level, tunables }: CreateGameStateArgs): GameS
       endedAt: null,
       winners: [],
     },
+    ...survivalSlices(normalized.level, matchTunables),
+  };
+}
+
+/** The survival rule's slices (lives, bombs seeded by the level id); null slices for versus. */
+function survivalSlices(
+  level: LevelDefinition,
+  tunables: GameTunables
+): Pick<GameState, "survival" | "bombs"> {
+  if (level.settings.roundRule !== "survival") return { survival: null, bombs: null };
+  const { maxPlayers, survival } = tunables.match;
+  return {
+    survival: createSurvivalState(maxPlayers, survival.lives),
+    bombs: createBombsState(hashSeed(level.meta.levelId)),
   };
 }
 
@@ -296,6 +336,9 @@ function joinSlots(state: GameState, inputs: PlayerInputs): void {
   for (let slot = 0; slot < maxSlots; slot += 1) {
     if (!inputs[slot]?.connected) continue;
     if (state.players.some((player) => player.slot === slot)) continue;
+    if (state.survival && state.timeSeconds > 0) {
+      joinSurvivor(state.survival, slot, joinedSlots(state));
+    }
     state.players.push(createPlayer(slot, spawnPointFor(state, slot), state.tunables));
   }
 }
@@ -307,17 +350,103 @@ export const playersInPlay = (state: GameState): PlayerState[] =>
       isInPlay(state.rules, player) && state.combat.fighters.get(player.id)?.eliminated !== true
   );
 
-function roundTimer(state: GameState, dt: number): void {
+const joinedSlots = (state: GameState): number[] => state.players.map((player) => player.slot);
+
+/** Ends the round: phase, end time, winners; combat stops with it. */
+function endRound(state: GameState, dt: number, winners: number[]): void {
   const { round } = state;
-  round.remainingSeconds = Math.max(0, round.remainingSeconds - dt);
-  if (round.remainingSeconds > 0) return;
   round.phase = "ended";
   round.endedAt = state.timeSeconds + dt;
   // Combat stops with the round, so a clash held at the buzzer would steam and hiss on.
   state.combat.beamClashes = [];
-  const slots = state.players.map((player) => player.slot);
-  round.winners = roundWinners(state.rules.scores, slots);
+  round.winners = winners;
 }
+
+function roundTimer(state: GameState, dt: number): void {
+  const { round } = state;
+  round.remainingSeconds = Math.max(0, round.remainingSeconds - dt);
+  if (round.remainingSeconds > 0) return;
+  endRound(state, dt, roundWinners(state.rules.scores, joinedSlots(state)));
+}
+
+/** Survival's round end (no clock): when at most one player is left standing. */
+function endWhenLastStanding(state: GameState, survival: SurvivalState, dt: number): void {
+  const joined = joinedSlots(state);
+  if (isLastStanding(survival, joined)) endRound(state, dt, survivalWinners(survival, joined));
+}
+
+/**
+ * Step 3i (survival): bombs fall and go off; each detonation is combat's blast with no owner, the
+ * rocket's power and crater (bomb-survival-level D5).
+ */
+function stepBombBlasts(state: GameState, dt: number): void {
+  if (!state.bombs) return;
+  const { tunables, timeSeconds } = state;
+  const players = playersInPlay(state);
+  const detonations = stepBombs({
+    bombs: state.bombs,
+    bounds: state.arena.level.bounds,
+    killZone: state.killZone,
+    terrain: state.arena.terrain,
+    players,
+    tunables,
+    timeSeconds,
+    dt,
+  });
+  for (const detonation of detonations) {
+    explode(
+      {
+        combat: state.combat,
+        players,
+        terrain: state.arena.terrain,
+        bounds: state.killZone,
+        tunables,
+        timeSeconds,
+      },
+      {
+        at: detonation.at,
+        ownerSlot: null,
+        ownerId: null,
+        source: "bomb",
+        power: tunables.bombs.power,
+        craterShape: tunables.combat.rocket.craterShape,
+      }
+    );
+  }
+}
+
+/**
+ * Step 5 under the survival rule: eliminations spend lives (D13), a player out of lives never
+ * respawns, nothing scores but seconds survived; then the round ends on the last blob standing.
+ */
+function stepSurvivalRules(state: GameState, survival: SurvivalState, dt: number): void {
+  // Count lives at the respawn gate: a fall out of bounds is logged inside `stepMatchRules`,
+  // right before it queues respawns, so a fall on the last life must be counted there too.
+  const livesGate = (player: PlayerState): boolean => {
+    spendLives(survival, state.combat.events);
+    return canRespawn(survival, player.slot);
+  };
+  spendLives(survival, state.combat.events);
+  stepMatchRules({
+    ...matchRulesArgs(state),
+    hooks: { canRespawn: livesGate, scoreEvents: false },
+  });
+  countSurvived(survival, joinedSlots(state), dt);
+  state.rules.scores = survivedScores(survival);
+  endWhenLastStanding(state, survival, dt);
+}
+
+const matchRulesArgs = (state: GameState) => ({
+  rules: state.rules,
+  combat: state.combat,
+  dive: state.dive,
+  players: state.players,
+  spawns: openSpawns(state),
+  bounds: state.arena.level.bounds,
+  killZone: state.killZone,
+  tunables: state.tunables,
+  timeSeconds: state.timeSeconds,
+});
 
 /**
  * Step 1b: moving parts take their pose for the end of this step, then carry and push the players
@@ -943,7 +1072,7 @@ function movePlayers(
 
 function stepPlay(state: GameState, rawInputs: PlayerInputs, dt: number): void {
   const { tunables, timeSeconds } = state;
-  const { level, terrain } = state.arena;
+  const { terrain } = state.arena;
   const players = joinAndRideParts(state, rawInputs, dt);
   const iced = iceStepStart(state, players, rawInputs);
   const { own: inputs, contacts } = movePlayers(state, { players, inputs: iced, dt });
@@ -970,31 +1099,33 @@ function stepPlay(state: GameState, rawInputs: PlayerInputs, dt: number): void {
     // neither (spray-recoil D4).
     steadyShooter: (shooter) => seated.has(shooter.id) || isDiving(state, shooter),
   });
+  stepBombBlasts(state, dt);
   // The karts read their drivers' stick and jump (the inputs before the seat took them).
   stepElements(state, { players, contacts, inputs: iced, dt });
   stepCratePickups(state, dt);
   stepDivesAndBlocks(state, { players, contacts, inputs, dt });
   stepFixedPickupTakes(state, dt);
+  stepOrbsAndRules(state, dt);
+}
+
+/** Steps 4–6: point orbs, then the round rule's step 5 and its round end. */
+function stepOrbsAndRules(state: GameState, dt: number): void {
+  const { tunables } = state;
   const collected = stepCollectibles({
     collectibles: state.collectibles,
-    points: level.collectibles,
+    points: state.arena.level.collectibles,
     // Re-read: a player eliminated in step 3 cannot collect in the same step.
     players: playersInPlay(state),
     tunables,
     dt,
   });
+  if (state.survival) {
+    // Survival scores seconds survived only: orbs and kills don't count (bomb-survival-level D4).
+    stepSurvivalRules(state, state.survival, dt);
+    return;
+  }
   awardOrbs(state.rules, collected, tunables.match.scoring);
-  stepMatchRules({
-    rules: state.rules,
-    combat: state.combat,
-    dive: state.dive,
-    players: state.players,
-    spawns: openSpawns(state),
-    bounds: level.bounds,
-    killZone: state.killZone,
-    tunables,
-    timeSeconds,
-  });
+  stepMatchRules(matchRulesArgs(state));
   roundTimer(state, dt);
 }
 

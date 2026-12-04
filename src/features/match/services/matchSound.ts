@@ -1,4 +1,9 @@
-import { FINAL_MUSIC_SECONDS, musicTrackFor } from "@/features/music/api/musicApi";
+import {
+  FINAL_MUSIC_SECONDS,
+  musicTrackFor,
+  type MusicTrackId,
+} from "@/features/music/api/musicApi";
+import { standingLives } from "@/features/survival/api/survivalApi";
 import {
   readSoundCues,
   readSoundLoops,
@@ -82,6 +87,7 @@ export function soundWorldOf(state: GameState): SoundWorldSnapshot {
     frozenVersion: frozenVersionOf(state.arena.terrain),
     beamClashes: state.combat.beamClashes.length,
     crateLandings: state.collectibles.crates.landCount,
+    bombWave: state.bombs?.wave.number ?? 0,
     objectMomentCount: state.physicsObjects.momentCount,
     objectSounds: state.physicsObjects.moments.map((moment) => ({
       seq: moment.seq,
@@ -149,6 +155,32 @@ export interface MatchSound {
   dispose(): void;
 }
 
+/** The music for this frame: which track, and how far into it a newly started track begins. */
+export interface MatchMusic {
+  track: MusicTrackId | null;
+  offsetSeconds: number;
+}
+
+/** Survival lives left between the standing players at which the final piece starts (D15). */
+const SURVIVAL_FINAL_LIVES = 2;
+
+/**
+ * Versus: the round clock picks the track (`musicTrackFor`), and the final piece starts in time
+ * with the clock, so it lands on the round end. Survival has no clock (bomb-survival-level D15):
+ * the final piece starts from its top once the standing players have two lives or fewer left.
+ */
+export function matchMusicOf(state: GameState): MatchMusic {
+  const { round, survival } = state;
+  if (!survival) {
+    const offsetSeconds = Math.max(0, FINAL_MUSIC_SECONDS - round.remainingSeconds);
+    return { track: musicTrackFor(round), offsetSeconds };
+  }
+  if (round.phase === "ended") return { track: null, offsetSeconds: 0 };
+  const joined = state.players.map((player) => player.slot);
+  const final = joined.length > 0 && standingLives(survival, joined) <= SURVIVAL_FINAL_LIVES;
+  return { track: final ? "final" : "match", offsetSeconds: 0 };
+}
+
 export function createMatchSound(engine: AudioEngine): MatchSound {
   let cursor: SoundCursor | null = null;
   return {
@@ -159,10 +191,8 @@ export function createMatchSound(engine: AudioEngine): MatchSound {
       heard.cues.forEach(engine.playCue);
       // Held sounds stop with the round; unrefreshed (paused, closed) they fade by themselves.
       engine.setLoops(state.round.phase === "ended" ? [] : readSoundLoops(frame.world));
-      const { round } = state;
-      // The final piece starts in time with the clock, so it lands on the round end.
-      const offset = Math.max(0, FINAL_MUSIC_SECONDS - round.remainingSeconds);
-      engine.playMusic(musicTrackFor(round), offset);
+      const music = matchMusicOf(state);
+      engine.playMusic(music.track, music.offsetSeconds);
     },
     newRound: () => {
       cursor = null;

@@ -40,6 +40,37 @@ export interface GameTunables {
       /** Subtracted when a player is eliminated with no credited hitter (falling off alone). */
       fallPenalty: number;
     };
+    /** The survival round rule (`data-mode="survival"`, bomb-survival-level D4, D10). */
+    survival: {
+      /** Lives per player; each is a full health bar. At 0 the player is out for the round. */
+      lives: number;
+    };
+  };
+  /**
+   * Falling bombs of the survival round (bomb-survival-level D5, D6, D11): waves of bombs drop
+   * from above the level bounds and explode on terrain or a blob with combat's blast.
+   */
+  bombs: {
+    /** Blast power, 0–100 (the rocket's 50: the same crater and push). */
+    power: number;
+    /** Touch box (square), world units. */
+    size: number;
+    /** Seconds before the first wave. */
+    firstWaveDelaySeconds: number;
+    /** Length of a wave, seconds; a calm of `calmSeconds` follows each. */
+    waveSeconds: number;
+    calmSeconds: number;
+    /** Seconds between drops in the first wave; each later wave shortens it by `intervalStepSeconds`. */
+    firstIntervalSeconds: number;
+    intervalStepSeconds: number;
+    /** The drop interval never goes below this (the floor every later wave stays at). */
+    minIntervalSeconds: number;
+    /** No new drop while this many bombs are falling. */
+    maxActive: number;
+    /** Bombs appear this far above the level bounds' top, world units. */
+    spawnHeightAbove: number;
+    /** At most this many bombs explode in one step; the rest wait a step (crater cost). */
+    maxDetonationsPerStep: number;
   };
   /** Point orbs falling from the sky onto the level's collectible points (GDD § 5). */
   collectibles: {

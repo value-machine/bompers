@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Bomb Meadow — Bompers level</title>
+    <link rel="stylesheet" href="https://bompers.tom-fab.workers.dev/level-kit/v2/preview.css" />
+    <script src="https://bompers.tom-fab.workers.dev/level-kit/v2/preview.js" defer></script>
+  </head>
+  <body>
+    <svg
+      id="level"
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 1920 1440"
+      data-level-format="2"
+      data-level-id="bomb-meadow"
+      data-title="Bomb Meadow"
+      data-author="Bompers team"
+      data-agent="claude"
+      data-description="Bomb survival in the meadow: bombs fall in waves from the sky and blow the meadow apart. Every blob has 3 lives; the last blob standing wins. A thick earth hill with a cardboard top and floating cardboard ledges over a small stone core; weapon crates still drop."
+      data-cell-size="8"
+      data-gravity="1"
+      data-theme="meadow"
+      data-mode="survival"
+      style="display: block; width: 100%; height: auto; background: #cfeaf7"
+    >
+      <title>Bomb Meadow</title>
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#8fd6ff" />
+          <stop offset="1" stop-color="#fff1cf" />
+        </linearGradient>
+      </defs>
+      <!-- Decoration only (no data-role): sky, sun. -->
+      <rect x="0" y="0" width="1920" height="1440" fill="url(#sky)" />
+      <circle cx="320" cy="240" r="96" fill="#fff6a8" />
+
+      <!-- In-bounds area. Bombs (data-mode="survival") fall from just above its top, across its whole width: some miss the hill. -->
+      <rect
+        id="bounds"
+        data-role="bounds"
+        x="32"
+        y="32"
+        width="1856"
+        height="1376"
+        fill="none"
+        stroke="#d24b3a"
+        stroke-width="4"
+        stroke-dasharray="16 8"
+      />
+
+      <!-- Terrain. Cell 8. Almost all of it breaks: a cardboard top over a thick earth hill; only a small stone core is left at the end. -->
+      <g id="terrain" stroke="#2b1d3a" stroke-width="5" stroke-linejoin="round">
+        <rect
+          id="hill-earth"
+          data-role="terrain"
+          data-material="earth"
+          data-label="Earth hill"
+          x="384"
+          y="960"
+          width="1152"
+          height="128"
+          fill="#c4673f"
+        />
+        <polygon
+          id="hill-underside"
+          data-role="terrain"
+          data-material="earth"
+          data-label="Hill underside"
+          points="384,1088 1536,1088 1344,1200 576,1200"
+          fill="#c4673f"
+        />
+        <rect
+          id="hill-top"
+          data-role="terrain"
+          data-material="cardboard"
+          data-color="cardboard"
+          data-label="Cardboard top"
+          x="384"
+          y="928"
+          width="1152"
+          height="32"
+          fill="#c99a62"
+        />
+        <rect
+          id="core"
+          data-role="terrain"
+          data-material="stone"
+          data-label="Stone core"
+          x="848"
+          y="1088"
+          width="224"
+          height="64"
+          fill="#5a3f7a"
+        />
+
+        <!-- Floating cardboard ledges, one jump above the hill, and an earth perch above the middle. -->
+        <rect
+          id="ledge-left"
+          data-role="terrain"
+          data-material="cardboard"
+          data-color="cardboard"
+          data-label="Left ledge"
+          x="512"
+          y="784"
+          width="192"
+          height="16"
+          fill="#c99a62"
+        />
+        <rect
+          id="ledge-right"
+          data-role="terrain"
+          data-material="cardboard"
+          data-color="rose"
+          data-label="Right ledge"
+          x="1216"
+          y="784"
+          width="192"
+          height="16"
+          fill="#c95a86"
+        />
+        <rect
+          id="perch"
+          data-role="terrain"
+          data-material="earth"
+          data-label="Middle perch"
+          x="864"
+          y="656"
+          width="192"
+          height="24"
+          fill="#c4673f"
+        />
+      </g>
+
+      <!-- Spawns: two on the hill above the stone core, one on each ledge (centre 24 above the surface). -->
+      <g id="spawns" stroke="#2b1d3a" stroke-width="3">
+        <circle
+          id="spawn-hill-left"
+          data-role="spawn"
+          data-label="Hill left"
+          cx="896"
+          cy="904"
+          r="14"
+          fill="#3f8f5f"
+        />
+        <circle
+          id="spawn-hill-right"
+          data-role="spawn"
+          data-label="Hill right"
+          cx="1024"
+          cy="904"
+          r="14"
+          fill="#3f8f5f"
+        />
+        <circle
+          id="spawn-ledge-left"
+          data-role="spawn"
+          data-label="Ledge left"
+          cx="608"
+          cy="760"
+          r="14"
+          fill="#3f8f5f"
+        />
+        <circle
+          id="spawn-ledge-right"
+          data-role="spawn"
+          data-label="Ledge right"
+          cx="1312"
+          cy="760"
+          r="14"
+          fill="#3f8f5f"
+        />
+      </g>
+
+      <!-- Weapon crates still drop (the full versus kit, every weapon). -->
+      <g id="drops" stroke="#2b1d3a" stroke-width="3">
+        <circle id="drop-left" data-role="drop" cx="608" cy="160" r="12" fill="#c94f7c" />
+        <circle id="drop-centre" data-role="drop" cx="960" cy="160" r="12" fill="#c94f7c" />
+        <circle id="drop-right" data-role="drop" cx="1312" cy="160" r="12" fill="#c94f7c" />
+      </g>
+    </svg>
+  </body>
+</html>

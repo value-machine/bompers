@@ -8,6 +8,7 @@ export type {
   LevelObject,
   LevelSettings,
   NormalizedLevel,
+  RoundRule,
   TerrainPiece,
   TerrainShape,
 } from "@/features/level/types/levelDefinition.types";

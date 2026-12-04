@@ -2,6 +2,7 @@ import { Container, Graphics, Text } from "pixi.js";
 import { GAME_PALETTE, weaponLook } from "@/shared/config/gamePalette";
 import { traceEmblem } from "@/shared/services/emblemRenderer";
 import { drawInkHeart } from "@/shared/services/heartRenderer";
+import { settlePopScale, type SettlePop } from "@/shared/utils/easing";
 import { GAME_FONT_FAMILY } from "@/shared/utils/gameFont";
 import { playerEmblemShape } from "@/shared/utils/playerEmblem";
 import { pillRow } from "@/shared/utils/pillRow";
@@ -14,6 +15,10 @@ import { roundResultLabel } from "@/features/match/services/matchRules";
  * joined slot (P1–P2 left, P3–P4 right) with emblem chip, health hearts (a lost one pops out, a healed one pops in),
  * the held weapon's ammo pills in its accent colour, and score, and the round-result banner. All colours are fixed canvas colours from the palette,
  * never UI theme tokens: the canvas looks the same in light and dark mode (match-rules D7).
+ * Survival rule (owner, bomb-survival-level D9 pick 3B): no timer card; a "×N" lives badge under
+ * the emblem chip (it pops when a life goes, reads "OUT" when none are left and the card dims),
+ * seconds survived in place of the score (caption `SEC`), and a "Wave N!" banner in the timer's
+ * place when a wave starts.
  * Text is Fredoka; the session waits for the font before creating this view (visual-pass D5).
  */
 export interface HudView {
@@ -21,6 +26,8 @@ export interface HudView {
   timer: { root: Container; text: Text };
   cards: Map<number, PlayerCard>;
   banner: { root: Container; title: Text; hint: Text };
+  /** "Wave N!" in the timer's place for a moment when a survival wave starts. */
+  wave: { root: Container; text: Text };
 }
 
 interface PlayerCard {
@@ -40,6 +47,11 @@ interface PlayerCard {
   ammo: Graphics;
   /** `itemId:ammo:max` last drawn, so pills redraw only on change. */
   ammoShown: string;
+  caption: Text;
+  /** Survival lives badge ("×N" / "OUT"); hidden on a versus round. */
+  lives: Text;
+  livesShown: number;
+  livesChangedAt: number;
 }
 
 const DESIGN_WIDTH = 1280;
@@ -47,13 +59,19 @@ const CARD = { w: 228, h: 86, radius: 18, gap: 12, margin: 16, top: 12, tilt: 0.
 const TIMER = { w: 140, h: 70, radius: 18, warnSeconds: 10 };
 /** Health hearts (health-pickups D2): box, gap, position, pop and ink outline (screen px). */
 const PIP = { w: 22, h: 20, gap: 4, x: 70, y: 40, popSeconds: 0.15, outline: 1.5 };
-/** The score number pops when it goes up: scale 1.35 → 1 over the `squash` window (pickup-juice D1). */
-const SCORE_POP = { seconds: 0.15, scale: 1.35 };
+/**
+ * The HUD's "this changed" pop, scale 1.35 → 1 over the `squash` window: the score going up
+ * (pickup-juice D1), a survival life lost and a wave starting (bomb-survival-level D9).
+ */
+const HUD_POP: SettlePop = { seconds: 0.15, scale: 1.35 };
 /** Ammo row under the health chunks (weapon-visuals D3): same pills, weapon accent, health-row width. */
 const AMMO = { y: 66, h: 10, radius: 5, gap: 3 };
 /** Health row width: `max` chunks of `PIP.w`; the ammo row spans the same width. */
 const healthRowWidth = (max: number): number => max * (PIP.w + PIP.gap) - PIP.gap;
 const BANNER = { w: 560, h: 160, radius: 24 };
+/** Survival lives badge under the emblem chip and the wave banner (bomb-survival-level D9). */
+const LIVES = { x: 35, y: 73, size: 15, outAlpha: 0.4 };
+const WAVE = { size: 40, showSeconds: 1.2 };
 const OUTLINE = 3;
 
 const ink = (width: number) => ({ width, color: GAME_PALETTE.ink, join: "round" as const });
@@ -92,6 +110,15 @@ function drawScore(): { score: Text; caption: Text } {
   return { score, caption };
 }
 
+/** The survival lives badge under the emblem chip (hidden until a survival round shows it). */
+function drawLivesBadge(): Text {
+  const lives = text(LIVES.size, GAME_PALETTE.ink);
+  lives.anchor.set(0.5);
+  lives.position.set(LIVES.x, LIVES.y);
+  lives.visible = false;
+  return lives;
+}
+
 function createPlayerCard(slot: number): PlayerCard {
   const root = new Container({ label: `card-p${slot + 1}` });
   const label = text(20, GAME_PALETTE.ink);
@@ -107,7 +134,8 @@ function createPlayerCard(slot: number): PlayerCard {
     .fill(GAME_PALETTE.hud.card)
     .stroke(ink(OUTLINE));
   const ammo = new Graphics();
-  root.addChild(card, drawChip(slot), label, pips, pop, ammo, score, caption);
+  const lives = drawLivesBadge();
+  root.addChild(card, drawChip(slot), label, pips, pop, ammo, score, caption, lives);
   root.pivot.set(CARD.w / 2, CARD.h / 2);
   root.rotation = slot % 2 === 0 ? -CARD.tilt : CARD.tilt;
   return {
@@ -122,6 +150,10 @@ function createPlayerCard(slot: number): PlayerCard {
     shown: { health: -1, max: -1 },
     ammo,
     ammoShown: "",
+    caption,
+    lives,
+    livesShown: -1,
+    livesChangedAt: -Infinity,
   };
 }
 
@@ -210,15 +242,21 @@ function drawPips(card: PlayerCard, { slot, health, max, timeSeconds }: PipsLook
   }
 }
 
-/** Shows the score; a rise (an orb, a kill) starts the pop, which eases back to size. */
-function syncScore(card: PlayerCard, score: number, timeSeconds: number): void {
+/**
+ * Shows the score; a rise (an orb, a kill) starts the pop, which eases back to size. Survival
+ * seconds rise every second, so they don't pop (`popOnRise` false).
+ */
+function syncScore(
+  card: PlayerCard,
+  shown: { score: number; timeSeconds: number; popOnRise: boolean }
+): void {
+  const { score, timeSeconds } = shown;
   if (score !== card.scoreShown) {
-    if (score > card.scoreShown) card.scoredAt = timeSeconds;
+    if (score > card.scoreShown && shown.popOnRise) card.scoredAt = timeSeconds;
     card.scoreShown = score;
     card.score.text = String(score);
   }
-  const t = (timeSeconds - card.scoredAt) / SCORE_POP.seconds;
-  card.score.scale.set(t >= 0 && t < 1 ? 1 + (SCORE_POP.scale - 1) * (1 - t) : 1);
+  card.score.scale.set(settlePopScale(timeSeconds - card.scoredAt, HUD_POP));
 }
 
 function syncPop(card: PlayerCard, timeSeconds: number): void {
@@ -262,12 +300,23 @@ function createBanner(): HudView["banner"] {
   return { root, title, hint };
 }
 
+function createWaveBanner(): HudView["wave"] {
+  const root = new Container({ label: "wave" });
+  const value = text(WAVE.size, GAME_PALETTE.bomb.ring);
+  value.anchor.set(0.5);
+  value.style.stroke = { width: 6, color: GAME_PALETTE.ink };
+  root.addChild(value);
+  root.visible = false;
+  return { root, text: value };
+}
+
 export function createHudView(): HudView {
   const root = new Container({ label: "hud" });
   const timer = createTimer();
   const banner = createBanner();
-  root.addChild(timer.root, banner.root);
-  return { root, timer, cards: new Map(), banner };
+  const wave = createWaveBanner();
+  root.addChild(timer.root, wave.root, banner.root);
+  return { root, timer, cards: new Map(), banner, wave };
 }
 
 const formatClock = (seconds: number): string => {
@@ -282,6 +331,9 @@ export interface HudFrame {
 
 function syncTimer(view: HudView, frame: HudFrame, scale: number): void {
   const { round } = frame.state;
+  // Survival has no clock (bomb-survival-level D9): the wave banner takes the timer's place.
+  view.timer.root.visible = frame.state.survival === null;
+  if (!view.timer.root.visible) return;
   const warn = round.phase === "playing" && round.remainingSeconds <= TIMER.warnSeconds;
   view.timer.text.text = round.phase === "ended" ? "0:00" : formatClock(round.remainingSeconds);
   view.timer.text.style.fill = warn ? GAME_PALETTE.timerWarning : GAME_PALETTE.hud.timer;
@@ -327,11 +379,49 @@ function syncCards(view: HudView, frame: HudFrame, scale: number): void {
       max: weapon ? weaponTunables(state.tunables, weapon.itemId).ammo : 0,
       rowWidth: healthRowWidth(max),
     });
-    syncScore(card, state.rules.scores[player.slot] ?? 0, state.timeSeconds);
+    syncScore(card, {
+      score: state.rules.scores[player.slot] ?? 0,
+      timeSeconds: state.timeSeconds,
+      popOnRise: state.survival === null,
+    });
+    syncLives(card, state, player.slot);
     const centre = cardCentre(player.slot, frame, scale);
     card.root.position.set(centre.x, centre.y);
     card.root.scale.set(scale);
   }
+}
+
+/**
+ * Survival lives badge: "×N", "OUT" (and the card dims) once the lives are spent; it pops when a
+ * life goes. Versus: hidden, caption `PTS`.
+ */
+function syncLives(card: PlayerCard, state: GameState, slot: number): void {
+  const { survival } = state;
+  card.lives.visible = survival !== null;
+  if (!survival) return;
+  const left = survival.livesLeft[slot] ?? 0;
+  if (left !== card.livesShown) {
+    if (card.livesShown >= 0) card.livesChangedAt = state.timeSeconds;
+    card.livesShown = left;
+    card.lives.text = left > 0 ? `×${left}` : "OUT";
+    card.caption.text = "SEC";
+  }
+  card.root.alpha = survival.out.has(slot) ? LIVES.outAlpha : 1;
+  card.lives.scale.set(settlePopScale(state.timeSeconds - card.livesChangedAt, HUD_POP));
+}
+
+/** "Wave N!" for `WAVE.showSeconds` after a wave starts, popping in (survival only). */
+function syncWave(view: HudView, frame: HudFrame, scale: number): void {
+  const { bombs, round, timeSeconds } = frame.state;
+  const started = bombs?.wave.startedAt ?? null;
+  const age = started === null ? Infinity : timeSeconds - started;
+  view.wave.root.visible = round.phase === "playing" && age >= 0 && age < WAVE.showSeconds;
+  if (!view.wave.root.visible || !bombs) return;
+  const label = `Wave ${bombs.wave.number}!`;
+  if (view.wave.text.text !== label) view.wave.text.text = label;
+  view.wave.text.scale.set(settlePopScale(age, HUD_POP));
+  view.wave.root.scale.set(scale);
+  view.wave.root.position.set(frame.viewport.width / 2, (CARD.top + TIMER.h / 2) * scale);
 }
 
 function syncBanner(view: HudView, frame: HudFrame, scale: number): void {
@@ -358,6 +448,7 @@ export function syncHudView(view: HudView, frame: HudFrame): void {
   // Scale with the viewport (DESIGN_LANGUAGE § 7 sizes are at 1280 wide); never above 1.
   const scale = Math.min(1, frame.viewport.width / DESIGN_WIDTH);
   syncTimer(view, frame, scale);
+  syncWave(view, frame, scale);
   syncCards(view, frame, scale);
   syncBanner(view, frame, scale);
 }

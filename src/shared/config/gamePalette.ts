@@ -94,6 +94,11 @@ export const GAME_PALETTE = {
    * is the lighter cherry where light shows through the candy; never a player hue.
    */
   healthPickup: { body: 0xe8285a, glow: 0xff7f9e, plus: 0xfff4e2 },
+  /**
+   * Falling bomb (owner, bomb-survival-level D9 pick 1A): a candy-dark body with a gloss, a
+   * cream fuse with an orange / amber spark, and the bubblegum landing ring (never a player hue).
+   */
+  bomb: { body: 0x3a2d4f, fuse: 0xe9c38f, spark: 0xffb21a, sparkHot: 0xff6a2a, ring: 0xff5fa2 },
   /** HUD cards (DESIGN_LANGUAGE § 7): card fill, caption text, timer numerals. */
   hud: { card: 0xfffaf0, caption: 0x8a7a99, timer: 0xffd43b },
   sky: { top: 0x8fd6ff, bottom: 0xfff1cf },

@@ -97,6 +97,7 @@ export function stepRockets(ctx: CombatContext, dt: number): void {
         at: contact ?? { x: rocket.x, y: rocket.y },
         ownerSlot: rocket.ownerSlot,
         ownerId: rocket.ownerId,
+        source: "rocket",
         power: flight.power,
         craterShape: flight.craterShape,
       });

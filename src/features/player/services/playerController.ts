@@ -1,6 +1,7 @@
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import type { PlayerInput, PlayerInputs } from "@/shared/types/gameInput.types";
 import { EMPTY_PLAYER_INPUT } from "@/shared/utils/gameInputMapping";
+import { fallSpeed } from "@/shared/utils/dropMotion";
 import type { Rect, Vec2 } from "@/shared/types/gameGeometry.types";
 import {
   circleHitsSolid,
@@ -661,7 +662,7 @@ function applyGravity(player: PlayerState, input: PlayerInput, args: StepPlayers
   if (player.grounded) return;
   const { world, player: p } = args.tunables;
   const gravity = world.gravity * player.gravityScale;
-  player.vy = Math.min(player.vy + gravity * args.dt, world.maxFallSpeed);
+  player.vy = fallSpeed(player.vy, { gravity, maxFallSpeed: world.maxFallSpeed }, args.dt);
   const pushingIntoWall = player.wallDir !== 0 && Math.sign(input.moveX) === player.wallDir;
   if (pushingIntoWall && !player.grounded) player.vy = Math.min(player.vy, p.wallSlideSpeed);
   if (player.jumpRising && player.vy >= 0) player.jumpRising = false;

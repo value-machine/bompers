@@ -88,6 +88,8 @@ function normalizeSettings(settings: Partial<LevelSettings>, warnings: Warnings)
     ...(matchDurationS !== undefined && { matchDurationS }),
     ...(weaponIds !== undefined && { weaponIds }),
     ...(themeId !== undefined && { themeId }),
+    // A typed union: the importer already turned an unknown `data-mode` into versus (W25).
+    ...(settings.roundRule === "survival" && { roundRule: settings.roundRule }),
   };
 }
 

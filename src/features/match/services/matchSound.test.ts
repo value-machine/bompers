@@ -4,7 +4,11 @@ import { mapPlayerInputs } from "@/shared/utils/gameInputMapping";
 import type { LevelDefinition, LevelMover, TerrainPiece } from "@/features/level/api/levelApi";
 import { readSoundCues, type SoundCursor } from "@/features/sound/api/soundApi";
 import { createGameState, stepGame, type GameState } from "@/features/match/services/gameSim";
-import { bonkedMaterialSound, soundSnapshotOf } from "@/features/match/services/matchSound";
+import {
+  bonkedMaterialSound,
+  matchMusicOf,
+  soundSnapshotOf,
+} from "@/features/match/services/matchSound";
 
 const level: LevelDefinition = {
   formatVersion: 1,
@@ -45,6 +49,26 @@ describe("matchSound", () => {
       heard.push(...cues.map((cue) => `${cue.soundId}:${cue.slot}`));
     }
     expect(heard).toContain("jump:0");
+  });
+});
+
+describe("matchMusicOf — survival (bomb-survival-level D15)", () => {
+  it("should switch to the final piece from its top when two lives or fewer stand", () => {
+    const state = createGameState({
+      level: { ...level, settings: { ...level.settings, roundRule: "survival" } },
+      tunables: DEFAULT_GAME_TUNABLES,
+    });
+    stepGame(state, keys(), dt);
+    expect(matchMusicOf(state)).toEqual({ track: "match", offsetSeconds: 0 });
+    state.survival!.livesLeft[0] = 1;
+    state.survival!.livesLeft[1] = 1;
+    expect(matchMusicOf(state)).toEqual({ track: "final", offsetSeconds: 0 });
+  });
+
+  it("should keep the clock-timed final piece when the round is versus", () => {
+    const state = createGameState({ level, tunables: DEFAULT_GAME_TUNABLES });
+    state.round.remainingSeconds = 10;
+    expect(matchMusicOf(state)).toEqual({ track: "final", offsetSeconds: 20 });
   });
 });
 

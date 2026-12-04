@@ -77,6 +77,17 @@ export function awardOrbs(
   for (const orb of collected) addPoints(rules.scores, orb.slot, scoring.orb);
 }
 
+/**
+ * What a round rule changes in step 5 (bomb-survival-level): whether an eliminated player comes
+ * back, and whether eliminations score. Left out = versus (everyone respawns, kills score).
+ */
+export interface RoundRuleHooks {
+  /** False keeps the player out for the rest of the round (it waits forever, out of play). */
+  canRespawn?: (player: PlayerState) => boolean;
+  /** False: eliminations score nothing (survival scores seconds survived instead). */
+  scoreEvents?: boolean;
+}
+
 export interface StepMatchRulesArgs {
   rules: MatchRulesState;
   combat: CombatState;
@@ -90,6 +101,7 @@ export interface StepMatchRulesArgs {
   killZone: Rect;
   tunables: GameTunables;
   timeSeconds: number;
+  hooks?: RoundRuleHooks;
 }
 
 /**
@@ -140,7 +152,11 @@ function queueRespawns(args: StepMatchRulesArgs): void {
   const { rules, combat, tunables, timeSeconds } = args;
   for (const player of args.players) {
     if (!combat.fighters.get(player.id)?.eliminated || rules.respawnAt.has(player.id)) continue;
-    rules.respawnAt.set(player.id, timeSeconds + tunables.match.respawnDelaySeconds);
+    const comesBack = args.hooks?.canRespawn?.(player) ?? true;
+    rules.respawnAt.set(
+      player.id,
+      comesBack ? timeSeconds + tunables.match.respawnDelaySeconds : Number.POSITIVE_INFINITY
+    );
   }
 }
 
@@ -169,7 +185,9 @@ function respawn(args: StepMatchRulesArgs, player: PlayerState): void {
  */
 export function stepMatchRules(args: StepMatchRulesArgs): void {
   eliminateOutOfBounds(args);
-  scoreCombatEvents(args.rules, args.combat.events, args.tunables.match.scoring);
+  if (args.hooks?.scoreEvents !== false) {
+    scoreCombatEvents(args.rules, args.combat.events, args.tunables.match.scoring);
+  }
   queueRespawns(args);
   for (const player of args.players) {
     const due = args.rules.respawnAt.get(player.id);

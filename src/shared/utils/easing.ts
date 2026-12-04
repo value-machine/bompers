@@ -32,3 +32,19 @@ export const springBackPose = (pose: SquashPose, t: number): SquashPose =>
 
 /** Scale of something popping in over `t` 0 → 1: from nothing, overshooting, to full size. */
 export const popInScale = (t: number): number => (t >= 1 ? 1 : easeOutBack(Math.max(0, t)));
+
+/** A pop that says "this changed": `scale` at the change, easing straight back to 1 over `seconds`. */
+export interface SettlePop {
+  seconds: number;
+  scale: number;
+}
+
+/**
+ * Scale of a settle pop `ageSeconds` after the change (before it or past `seconds`: 1). The HUD's
+ * score, survival lives badge and wave banner share it (pickup-juice D1; extracted at the third
+ * copy, code-style F2, bomb-survival-level check).
+ */
+export const settlePopScale = (ageSeconds: number, pop: SettlePop): number => {
+  const t = ageSeconds / pop.seconds;
+  return t >= 0 && t < 1 ? 1 + (pop.scale - 1) * (1 - t) : 1;
+};

@@ -11,7 +11,7 @@ import {
   fighterFor,
   type CombatContext,
 } from "@/features/combat/services/combatState";
-import type { CombatState } from "@/features/combat/types/combat.types";
+import type { CombatState, HitSource } from "@/features/combat/types/combat.types";
 
 /**
  * Explosions (GDD § 2 Rocket Jumping, § 3): a `blast` hit (1 chunk by default, from any side)
@@ -23,8 +23,11 @@ import type { CombatState } from "@/features/combat/types/combat.types";
  */
 export interface Blast {
   at: Vec2;
-  ownerSlot: number;
-  ownerId: string;
+  /** The shooter; null for a blast nobody fired (a falling bomb), which spares nobody. */
+  ownerSlot: number | null;
+  ownerId: string | null;
+  /** What made the blast, for the hit and elimination events. */
+  source: HitSource;
   /** Blast power, 0–100 (the weapon's `power`; the rocket is 50). */
   power: number;
   /** The weapon's crater shape (terrain-field D5). */
@@ -73,7 +76,7 @@ function hitPlayers(ctx: CombatContext, blast: Blast): void {
       victimSlot: player.slot,
       attackerSlot: blast.ownerSlot,
       kind: "blast",
-      source: "rocket",
+      source: blast.source,
       contactPoint: blast.at,
       direction: push.direction,
     });
