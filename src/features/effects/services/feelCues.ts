@@ -126,7 +126,8 @@ function noteEvents(state: FeelState, frame: FeelFrame): void {
       });
     }
     if (event.type === "explosion") {
-      const scale = Math.min(1.5, event.radius / frame.fullBlastRadius);
+      // Never above the heavy tier, however big the blast (GAME_JUICE § 2; explosion-visual D4).
+      const scale = Math.min(1, event.radius / frame.fullBlastRadius);
       kickCameraShake(frame.shake, {
         px: feel.shake.explosion.px * scale,
         seconds: feel.shake.explosion.seconds,

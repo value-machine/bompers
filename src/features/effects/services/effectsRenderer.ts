@@ -7,9 +7,16 @@ import { starPoints } from "@/shared/utils/shapeGeometry";
 import { syncDisplayById } from "@/shared/utils/displaySync";
 import { DESIGN_SCALE, outlineWidth } from "@/shared/utils/outlineWidth";
 import type { CombatEvent } from "@/features/combat/api/combatApi";
+import { BLAST_TIMING } from "@/features/effects/services/blastPose";
+import {
+  createBlastSprite,
+  placeBlastSprite,
+  type BlastSide,
+} from "@/features/effects/services/blastRenderer";
 
 /**
- * Effects layer (DESIGN_LANGUAGE § 5 step 6, under rockets and players), driven by combat sim events: explosion starbursts,
+ * Effects layer (DESIGN_LANGUAGE § 5 step 6, under rockets and players), driven by combat sim events: explosions (the shared
+ * blast, `blastRenderer.ts`; its front puffs sit on `frontLayer`, over the players),
  * impact pops where a player is hit, and cell-coloured debris where terrain was destroyed. Each
  * effect is drawn once from its sim event (keyed by `seq`); per frame only transforms and alpha
  * change, so the cost is independent of the effect's look. Stroke widths are the zoom-clamped
@@ -17,7 +24,10 @@ import type { CombatEvent } from "@/features/combat/api/combatApi";
  */
 export interface EffectsView {
   layer: Container;
+  /** Over the players: the puffs of a blast that wrap around a blob (explosion-visual D5). */
+  frontLayer: Container;
   blasts: Map<number, Container>;
+  blastFronts: Map<number, Container>;
   pops: Map<number, Container>;
   /** Grey rings where a hit took nothing (crouched: blocked). */
   blocks: Map<number, Container>;
@@ -30,21 +40,23 @@ export interface EffectsFrame {
   events: readonly CombatEvent[];
   timeSeconds: number;
   zoom: number;
+  /** The OS reduced-motion setting: halves the blast's flash. */
+  reducedMotion?: boolean;
   /** How long a lost chunk flies (`feel.hurt.chunkSeconds`). */
   chunkSeconds: number;
 }
 
 type EventOf<T extends CombatEvent["type"]> = Extract<CombatEvent, { type: T }>;
 
-/** Explosion pop: full size on the first frame, shrinks away (DESIGN_LANGUAGE § 6). */
-const BLAST_SECONDS = 0.25;
 const POP = { seconds: 0.22, radius: 26 * DESIGN_SCALE };
 const DEBRIS = { seconds: 0.5, size: 12 * DESIGN_SCALE, speed: 260, gravity: 900, spin: 9 };
 
 export function createEffectsView(): EffectsView {
   return {
     layer: new Container({ label: "effects" }),
+    frontLayer: new Container({ label: "effects-front" }),
     blasts: new Map(),
+    blastFronts: new Map(),
     pops: new Map(),
     blocks: new Map(),
     chunks: new Map(),
@@ -57,20 +69,6 @@ const inkStroke = (width: number) => ({
   color: inkColor("other"),
   join: "round" as const,
 });
-
-/** Orange star, lemon star, white core: the only sharp shape (DESIGN_LANGUAGE § 2). */
-function drawBlast(radius: number, width: number): Container {
-  const { outer, mid, core } = GAME_PALETTE.explosion;
-  return new Graphics()
-    .poly(starPoints(10, radius, radius * 0.62))
-    .fill(outer)
-    .stroke(inkStroke(width))
-    .poly(starPoints(8, radius * 0.62, radius * 0.38))
-    .fill(mid)
-    .stroke(inkStroke(width * 0.7))
-    .circle(0, 0, radius * 0.24)
-    .fill(core);
-}
 
 /** White eight-point pop with an ink edge where a hit lands. */
 const drawPop = (width: number): Container =>
@@ -186,15 +184,25 @@ export function syncEffectsView(view: EffectsView, frame: EffectsFrame): void {
     create: drawDebris,
     place: (sprite, event) => placeDebris(sprite, event, age(event)),
   });
-  syncDisplayById(view.blasts, view.layer, {
-    list: liveEvents(frame, "explosion", BLAST_SECONDS),
-    key: (event) => event.seq,
-    create: (event) => drawBlast(event.radius, width),
-    place: (sprite, event) => {
-      sprite.position.set(event.x, event.y);
-      sprite.scale.set(Math.max(0, 1 - age(event) / BLAST_SECONDS));
-    },
-  });
+  const blasts = liveEvents(frame, "explosion", BLAST_TIMING.smokeSeconds);
+  const syncBlasts = (side: BlastSide, sprites: Map<number, Container>, parent: Container): void =>
+    syncDisplayById(sprites, parent, {
+      list: blasts,
+      key: (event) => event.seq,
+      create: () => createBlastSprite(side),
+      place: (sprite, event) => {
+        sprite.position.set(event.x, event.y);
+        placeBlastSprite(sprite, side, {
+          radius: event.radius,
+          seed: event.seq,
+          age: age(event),
+          outline: width,
+          reducedMotion: frame.reducedMotion ?? false,
+        });
+      },
+    });
+  syncBlasts("back", view.blasts, view.layer);
+  syncBlasts("front", view.blastFronts, view.frontLayer);
   syncDisplayById(view.pops, view.layer, {
     // Dive hits draw their own pop (features/dive); this one marks rocket and blast hits.
     list: liveEvents(frame, "playerHit", POP.seconds).filter(
