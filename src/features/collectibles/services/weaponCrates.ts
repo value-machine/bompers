@@ -3,7 +3,8 @@ import type { Rect } from "@/shared/types/gameGeometry.types";
 import { rectHitsSolid, type TerrainGrid } from "@/features/arena/api/arenaApi";
 import type { LevelDrop } from "@/features/level/api/levelApi";
 import type { PlayerState } from "@/features/player/api/playerApi";
-import { fallSpeed, firstToucher, tickDropTimer } from "@/features/collectibles/services/skyDrops";
+import { fallSpeed, tickDropTimer } from "@/shared/utils/dropMotion";
+import { firstToucher } from "@/features/collectibles/services/skyDrops";
 import type {
   CrateStepResult,
   PickupBurst,

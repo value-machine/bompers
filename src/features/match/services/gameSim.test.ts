@@ -1499,3 +1499,83 @@ describe("gameSim — kart hits, riders and whole-object state", () => {
     expect((kart!.wheels[0].x + kart!.wheels[1].x) / 2).toBeCloseTo(408, -1);
   });
 });
+
+/**
+ * Acceptance test of the bomb-survival-level lap (BRIEF.md § Success check): on a survival level
+ * bombs fall from the sky and crater the ground, each player has `match.survival.lives` lives, a
+ * player whose last life is spent stays out, and the last blob standing ends the round on top by
+ * seconds survived (bomb-survival-level D4, D8–D10).
+ */
+describe("gameSim — bomb survival (bomb-survival-level)", () => {
+  const survivalLevel: LevelDefinition = {
+    ...level,
+    settings: { ...level.settings, roundRule: "survival" },
+    terrain: [
+      ...level.terrain,
+      { shape: { type: "rect", x: 0, y: 288, w: 800, h: 32 }, materialId: "earth" },
+    ],
+    spawns: [
+      { x: 100, y: 280 },
+      { x: 600, y: 280 },
+    ],
+  };
+  const newSurvival = (firstWaveDelaySeconds = DEFAULT_GAME_TUNABLES.bombs.firstWaveDelaySeconds) =>
+    createGameState({
+      level: survivalLevel,
+      tunables: {
+        ...DEFAULT_GAME_TUNABLES,
+        bombs: { ...DEFAULT_GAME_TUNABLES.bombs, firstWaveDelaySeconds },
+      },
+    });
+  const knockOut = (state: ReturnType<typeof newSurvival>, slot: number) => {
+    state.players.find((player) => player.slot === slot)!.y = 2000;
+    stepFor(state, respawnDelay + 0.1);
+  };
+
+  it("should drop bombs that blast the ground when a survival round runs", () => {
+    // Combat prunes its event log, so collect the event types while stepping.
+    const state = newSurvival();
+    const seen = new Set<string>();
+    for (let t = 0; t < 12; t += dt) {
+      stepGame(state, keys(), dt);
+      for (const event of state.combat.events) seen.add(event.type);
+    }
+    expect(seen.has("explosion")).toBe(true);
+    expect(seen.has("terrainDestroyed")).toBe(true);
+  });
+
+  it("should keep a player out and end the round with the last blob standing when its lives are spent", () => {
+    // No bombs during the knockouts, so only the knockouts spend lives.
+    const state = stepGame(newSurvival(600), keys(), dt);
+    const { lives } = DEFAULT_GAME_TUNABLES.match.survival;
+    expect(lives).toBe(3);
+    for (let life = 0; life < lives; life += 1) knockOut(state, 1);
+    expect(state.survival!.out.has(1)).toBe(true);
+    expect(playersInPlay(state).map((player) => player.slot)).toEqual([0]);
+    expect(state.round.phase).toBe("ended");
+    expect(state.round.winners).toEqual([0]);
+    expect(state.rules.scores[0]).toBeGreaterThanOrEqual(state.rules.scores[1]!);
+  });
+
+  it("should keep a player out when it falls off on its last life in a three-player round", () => {
+    const three = keys().map((input, slot) => (slot === 2 ? { ...input, connected: true } : input));
+    const state = createGameState({
+      level: { ...survivalLevel, spawns: [...survivalLevel.spawns, { x: 350, y: 280 }] },
+      tunables: {
+        ...DEFAULT_GAME_TUNABLES,
+        bombs: { ...DEFAULT_GAME_TUNABLES.bombs, firstWaveDelaySeconds: 600 },
+      },
+    });
+    const run = (seconds: number) => {
+      for (let t = 0; t < seconds; t += dt) stepGame(state, three, dt);
+    };
+    run(dt);
+    for (let life = 0; life < DEFAULT_GAME_TUNABLES.match.survival.lives; life += 1) {
+      state.players.find((player) => player.slot === 2)!.y = 2000;
+      run(respawnDelay + 0.1);
+    }
+    expect(state.survival!.out.has(2)).toBe(true);
+    expect(playersInPlay(state).map((player) => player.slot)).toEqual([0, 1]);
+    expect(state.round.phase).toBe("playing");
+  });
+});

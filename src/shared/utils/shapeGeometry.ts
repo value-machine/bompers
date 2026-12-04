@@ -74,6 +74,17 @@ export function shapeSignedDistance(shape: Shape2D, p: Vec2, cornerRadius = 0): 
   return polygonWinding(points, p) !== 0 ? nearest : -nearest;
 }
 
+/**
+ * The square of side `size` centred on `centre`: the touch box of a point-like body (point orbs,
+ * fixed pickups, falling bombs; extracted at the third copy, code-style F2).
+ */
+export const squareAround = (centre: Vec2, size: number): Rect => ({
+  x: centre.x - size / 2,
+  y: centre.y - size / 2,
+  w: size,
+  h: size,
+});
+
 /** Axis-aligned bounding box of a shape. */
 export function shapeBounds(shape: Shape2D): Rect {
   if (shape.type === "rect") return { x: shape.x, y: shape.y, w: shape.w, h: shape.h };

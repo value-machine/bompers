@@ -33,6 +33,12 @@ export interface LevelMeta {
   description?: string;
 }
 
+/**
+ * How a round is won (`data-mode`, bomb-survival-level D2–D4): `versus` = a timed round on
+ * points; `survival` = bombs fall in waves, every player has a few lives, last blob standing wins.
+ */
+export type RoundRule = "versus" | "survival";
+
 export interface LevelSettings {
   /** World units per terrain cell. */
   cellSize: number;
@@ -50,6 +56,8 @@ export interface LevelSettings {
    * Unset = the default theme (the sunny meadow).
    */
   themeId?: string;
+  /** The round rule (`data-mode`). Unset = `versus`. */
+  roundRule?: RoundRule;
 }
 
 /** A spawn point for sky crates; which weapon falls is the match's weapons setting. */

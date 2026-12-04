@@ -67,6 +67,7 @@ const p0Blast = (at: Blast["at"]): Blast => ({
   at,
   ownerSlot: 0,
   ownerId: "p0",
+  source: "rocket",
   power: ROCKET_POWER,
   craterShape: C.rocket.craterShape,
 });
@@ -150,6 +151,22 @@ const shoot = (world: World, aim: InputPatch, after = 120): void => {
   world.step([{ ...aim, fire: true }]);
   world.step([aim], after);
 };
+
+describe("combat — blasts with no owner (bomb-survival-level)", () => {
+  it("should hurt and push every player in range when a blast has no owner", () => {
+    const world = createWorld({ at: [{ x: 200, y: FLOOR_Y }] });
+    explode(world.ctx(), {
+      ...p0Blast({ x: 200, y: FLOOR_Y }),
+      ownerSlot: null,
+      ownerId: null,
+      source: "bomb",
+    });
+    expect(health(world, 0)).toBe(C.maxHealth - 1);
+    expect(world.players[0]!.vy).toBeLessThan(0);
+    expect(eventsOfLive(world.combat, "playerHit")[0]).toMatchObject({ source: "bomb" });
+    expect(eventsOfLive(world.combat, "explosion")[0]).toMatchObject({ byPlayerSlot: null });
+  });
+});
 
 describe("combat — rockets and explosions", () => {
   it("should remove exactly one chunk from the target and none from the shooter when a rocket hits", () => {

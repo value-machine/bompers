@@ -66,6 +66,7 @@ export function readSoundCues(
     ...burstCues(frame, lastBurst),
     ...elements.cues,
     ...crateCues(cursor?.world, frame.world),
+    ...waveCues(cursor?.world, frame.world),
     ...objectCues(cursor?.world, frame.world),
   ];
   return {
@@ -221,6 +222,17 @@ function objectCues(
   return world.objectSounds
     .filter((sound) => sound.seq >= previous.objectMomentCount && sound.soundId !== "none")
     .map((sound) => cue(sound.soundId, null, sound.gain));
+}
+
+/**
+ * A survival wave starting (bomb-survival-level D12): the existing `round-start` take, unpitched,
+ * until the owner picks a wave sound on a sounds options page.
+ */
+export const WAVE_START_SOUND = "round-start";
+
+function waveCues(previous: SoundWorldSnapshot | undefined, world: SoundWorldSnapshot): SoundCue[] {
+  if (!previous || world.bombWave <= previous.bombWave) return [];
+  return [cue(WAVE_START_SOUND, null)];
 }
 
 function roundCues(cursor: SoundCursor | null, frame: SoundSnapshot): SoundCue[] {

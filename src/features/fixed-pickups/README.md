@@ -18,7 +18,7 @@ Pickups that sit fixed on a level's collectible points from the match start and 
 
 ## Dependencies
 
-- `collectibles` (`firstToucher`, the one touch test every pickup shares), `level` (collectible points), `player` (`PlayerState`) through their `api/` files.
+- `collectibles` (`firstToucher`, the one touch test every pickup shares; the touch box is the shared `squareAround` from `@/shared/utils/shapeGeometry`, which replaced `fixedPickupBox`), `level` (collectible points), `player` (`PlayerState`) through their `api/` files.
 - Shared: `gameTunables` (`collectibles.diveRefill`, `collectibles.health`), `gamePalette` (`diveRefill`, `healthPickup`), `heartRenderer` (the game's heart), `easing`, `outlineWidth`, `displaySync`.
 - Used by `match` (sim step 4 before the orbs, render layer beside the orbs).
 

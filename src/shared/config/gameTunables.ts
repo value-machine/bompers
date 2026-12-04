@@ -31,6 +31,23 @@ export const DEFAULT_GAME_TUNABLES: GameTunables = {
     selfRespawnHoldSeconds: 1,
     // A kill outweighs an orb; falling off alone costs a point (match-rules D1).
     scoring: { kill: 2, orb: 1, fallPenalty: 1 },
+    // Three stocks, Smash-style (bomb-survival-level D10).
+    survival: { lives: 3 },
+  },
+  // Survival waves (bomb-survival-level D6, D9 pick 2A): 30 s waves with a 3 s calm; each wave
+  // drops faster until the floor of one bomb every 0.35 s.
+  bombs: {
+    power: 50,
+    size: 24,
+    firstWaveDelaySeconds: 3,
+    waveSeconds: 30,
+    calmSeconds: 3,
+    firstIntervalSeconds: 1.4,
+    intervalStepSeconds: 0.25,
+    minIntervalSeconds: 0.35,
+    maxActive: 12,
+    spawnHeightAbove: 160,
+    maxDetonationsPerStep: 4,
   },
   collectibles: {
     firstDelaySeconds: 5,

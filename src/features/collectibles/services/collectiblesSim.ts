@@ -1,8 +1,9 @@
 import type { GameTunables } from "@/shared/types/gameTunables.types";
-import type { Rect } from "@/shared/types/gameGeometry.types";
 import type { LevelCollectible } from "@/features/level/api/levelApi";
 import type { PlayerState } from "@/features/player/api/playerApi";
-import { fallSpeed, firstToucher, tickDropTimer } from "@/features/collectibles/services/skyDrops";
+import { fallSpeed, tickDropTimer } from "@/shared/utils/dropMotion";
+import { squareAround } from "@/shared/utils/shapeGeometry";
+import { firstToucher } from "@/features/collectibles/services/skyDrops";
 import { createWeaponCratesState } from "@/features/collectibles/services/weaponCrates";
 import type {
   CollectiblesState,
@@ -12,7 +13,8 @@ import type {
 } from "@/features/collectibles/types/collectibles.types";
 
 /**
- * Point-orb system (weapon crates: `weaponCrates.ts`; shared drop mechanics: `skyDrops.ts`).
+ * Point-orb system (weapon crates: `weaponCrates.ts`; the touch test: `skyDrops.ts`; falling and
+ * the drop timer: `@/shared/utils/dropMotion`).
  * Deterministic schedule (no randomness in the sim, like combat D6): after
  * `firstDelaySeconds`, then every `intervalSeconds` while fewer than `maxActive` orbs exist,
  * the next free `point-orb` collectible point (round-robin) gets an orb `dropHeight` above it.
@@ -92,15 +94,8 @@ function fall(orb: PointOrb, tunables: GameTunables, dt: number): void {
   if (orb.y === orb.restY) orb.vy = 0;
 }
 
-export const orbBox = (orb: PointOrb, size: number): Rect => ({
-  x: orb.x - size / 2,
-  y: orb.y - size / 2,
-  w: size,
-  h: size,
-});
-
 function collector(orb: PointOrb, args: StepCollectiblesArgs): PlayerState | undefined {
-  return firstToucher(orbBox(orb, args.tunables.collectibles.size), args.players);
+  return firstToucher(squareAround(orb, args.tunables.collectibles.size), args.players);
 }
 
 /** A taken pickup's burst lasts as long as its longest part (`feel.pickup`). */

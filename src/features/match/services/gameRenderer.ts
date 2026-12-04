@@ -59,6 +59,7 @@ import {
   type HurtTunables,
 } from "@/features/effects/api/effectsApi";
 import { prefersReducedMotion } from "@/shared/utils/reducedMotion";
+import { createBombsView, syncBombsView, type BombsView } from "@/features/bombs/api/bombsApi";
 import { blastReach } from "@/shared/utils/blastPower";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import {
@@ -114,7 +115,8 @@ const createElementViews = () => ({
  *   │  ├─ terrain   (arena: solid slabs, breakable tiles)
  *   │  ├─ contact shadows: weapon crates (collectibles), rockets (combat), players (player)
  *   │  ├─ weapon crates (collectibles), headbutt resets and health pickups (fixed-pickups),
- *   │  │  point orbs and pickup bursts (collectibles)
+ *   │  │  point orbs and pickup bursts (collectibles), falling bombs and their landing rings
+ *   │  │  (bombs, survival rule)
  *   │  ├─ physics objects: balls with their shadows, flames, frost, pop rings (physics-objects)
  *   │  ├─ effects (debris, explosions, rocket-hit pops, blocked rings, lost chunks — effects)
  *   │  ├─ knockouts (goo droplets, loose helmets and tubes — knockout; its goo stains sit right above the terrain)
@@ -149,6 +151,7 @@ export interface GameRenderer {
   knockout: KnockoutWorld;
   collectibles: CollectiblesView;
   fixedPickups: FixedPickupsView;
+  bombs: BombsView;
   dive: DiveView;
   fire: FireView;
   blobFire: BlobFireView;
@@ -172,7 +175,11 @@ export function createGameRenderer(app: Application, state: GameState): GameRend
   const combat = createCombatView();
   const effects = createEffectsView();
   const knockouts = createKnockoutView();
-  const [collectibles, fixedPickups] = [createCollectiblesView(), createFixedPickupsView()];
+  const [collectibles, fixedPickups, bombs] = [
+    createCollectiblesView(),
+    createFixedPickupsView(),
+    createBombsView(),
+  ];
   const dive = createDiveView();
   const { fire, blobFire, ice } = createElementViews();
   const [physicsObjects, karts] = [createPhysicsObjectsView(), createKartsView()];
@@ -190,6 +197,8 @@ export function createGameRenderer(app: Application, state: GameState): GameRend
     fixedPickups.container,
     collectibles.orbs,
     collectibles.bursts,
+    bombs.rings,
+    bombs.bombs,
     physicsObjects.container,
     effects.layer,
     knockouts.layer,
@@ -221,6 +230,7 @@ export function createGameRenderer(app: Application, state: GameState): GameRend
     knockout: createKnockoutWorld(),
     collectibles,
     fixedPickups,
+    bombs,
     dive,
     fire,
     blobFire,
@@ -421,7 +431,7 @@ function addKnockoutBlob(
   blobs.overlays.set(id, { rotation: 0, sx: 1 + (squash.sx - 1) * k, sy: 1 + (squash.sy - 1) * k });
 }
 
-/** Sky drops (orbs, crates, bursts) and the pickups fixed on the level's points. */
+/** Sky drops (orbs, crates, bursts, falling bombs) and the pickups fixed on the level's points. */
 function syncPickupLayers(renderer: GameRenderer, state: GameState, frame: LayerFrame): void {
   const { nowMs, zoom } = frame;
   syncCollectiblesView(renderer.collectibles, {
@@ -438,6 +448,14 @@ function syncPickupLayers(renderer: GameRenderer, state: GameState, frame: Layer
     tunables: state.tunables,
     nowMs,
     zoom,
+  });
+  syncBombsView(renderer.bombs, {
+    bombs: state.bombs?.list ?? [],
+    size: state.tunables.bombs.size,
+    terrain: state.arena.terrain,
+    zoom,
+    timeSeconds: state.timeSeconds,
+    reducedMotion: prefersReducedMotion(),
   });
 }
 
