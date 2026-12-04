@@ -4,8 +4,10 @@ import type { InputSource } from "@/shared/types/gameInput.types";
 import type {
   LobbyAction,
   LobbyButton,
+  LobbyContext,
   LobbyEffect,
   LobbyState,
+  LobbyWorld,
 } from "@/features/lobby/types/lobby.types";
 import {
   canStart,
@@ -13,11 +15,26 @@ import {
   LOBBY_ROWS,
   reduceLobby,
   selectedLevelId,
+  selectedWorld,
 } from "@/features/lobby/services/lobbyMenu";
 
 const LEFT: InputSource = { kind: "keyboard", layout: "left" };
 const RIGHT: InputSource = { kind: "keyboard", layout: "right" };
-const CONTEXT = { playableLevelIds: ["a", "b"] };
+const world = (id: string, levelIds: string[]): LobbyWorld => ({
+  id,
+  label: id,
+  color: "#fff",
+  levelIds,
+});
+const CONTEXT: LobbyContext = {
+  playableLevelIds: ["a", "b"],
+  worlds: [world("meadow", ["a", "b"])],
+};
+/** Two worlds: a, c in meadow; b in snow. */
+const WORLDS_CONTEXT: LobbyContext = {
+  playableLevelIds: ["a", "b", "c"],
+  worlds: [world("meadow", ["a", "c"]), world("snow", ["b"])],
+};
 
 const press = (device: InputSource, button: LobbyButton): LobbyAction => ({
   type: "press",
@@ -127,5 +144,57 @@ describe("lobbyMenu", () => {
       step: 1,
       wrap: false,
     });
+  });
+});
+
+describe("lobbyMenu worlds", () => {
+  const step = (state: LobbyState, action: LobbyAction): LobbyState =>
+    reduceLobby(state, action, WORLDS_CONTEXT).state;
+  const start = createLobbyState(DEFAULT_GAME_TUNABLES);
+
+  it("should show the first playable level's world when no world is chosen", () => {
+    expect(selectedWorld(start, WORLDS_CONTEXT)?.id).toBe("meadow");
+    expect(selectedLevelId(start, WORLDS_CONTEXT)).toBe("a");
+  });
+
+  it("should switch the world and pick its first level when the World row steps", () => {
+    const next = step(start, { type: "cycle", row: "world", step: 1 });
+    expect(selectedWorld(next, WORLDS_CONTEXT)?.id).toBe("snow");
+    expect(selectedLevelId(next, WORLDS_CONTEXT)).toBe("b");
+    const wrapped = step(next, { type: "cycle", row: "world", step: 1 });
+    expect(selectedWorld(wrapped, WORLDS_CONTEXT)?.id).toBe("meadow");
+  });
+
+  it("should cycle the Level row only through the shown world's levels when stepping levels", () => {
+    const once = step(start, { type: "cycle", row: "level", step: 1 });
+    expect(selectedLevelId(once, WORLDS_CONTEXT)).toBe("c");
+    const twice = step(once, { type: "cycle", row: "level", step: 1 });
+    expect(selectedLevelId(twice, WORLDS_CONTEXT)).toBe("a");
+  });
+
+  it("should move the world to the picked level's world when a level is selected", () => {
+    const picked = step(start, { type: "selectLevel", levelId: "b" });
+    expect(selectedWorld(picked, WORLDS_CONTEXT)?.id).toBe("snow");
+    expect(selectedLevelId(picked, WORLDS_CONTEXT)).toBe("b");
+  });
+
+  it("should follow a level the context does not know yet once it shows up", () => {
+    const picked = step(start, { type: "selectLevel", levelId: "new" });
+    const later: LobbyContext = {
+      playableLevelIds: [...WORLDS_CONTEXT.playableLevelIds, "new"],
+      worlds: [world("meadow", ["a", "c"]), world("snow", ["b", "new"])],
+    };
+    expect(selectedWorld(picked, later)?.id).toBe("snow");
+    expect(selectedLevelId(picked, later)).toBe("new");
+  });
+
+  it("should fall back to the level's world when the remembered world has no levels", () => {
+    const remembered = { ...start, worldId: "lava" };
+    expect(selectedWorld(remembered, WORLDS_CONTEXT)?.id).toBe("meadow");
+  });
+
+  it("should pick a world tab when the pointer selects it", () => {
+    const picked = step(start, { type: "selectWorld", worldId: "snow" });
+    expect(selectedLevelId(picked, WORLDS_CONTEXT)).toBe("b");
   });
 });

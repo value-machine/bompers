@@ -17,6 +17,7 @@ export type LobbySlots = readonly (InputSource | null)[];
 
 /** The lobby menu, top to bottom. */
 export type LobbyRow =
+  | "world"
   | "level"
   | "loadFile"
   | "duration"
@@ -29,7 +30,9 @@ export interface LobbyState {
   slots: LobbySlots;
   /** Index into `LOBBY_ROWS` of the row the shared menu cursor is on. */
   cursor: number;
-  /** Chosen level library id; null = the first playable level. */
+  /** Chosen world id; null (or a world without levels) = the world of the chosen level. */
+  worldId: string | null;
+  /** Chosen level library id; null (or not in the world) = the world's first level. */
   levelId: string | null;
   settings: MatchSettings;
   /** Index into `ALL_WEAPON_ITEM_IDS` of the crate the in-row cursor is on (weapons row). */
@@ -46,7 +49,10 @@ export type LobbyAction =
   | { type: "activate"; row: LobbyRow }
   /** Pointer: step a value row. */
   | { type: "cycle"; row: LobbyRow; step: 1 | -1 }
+  /** Pointer, or a fresh import: pick a level (the world follows it). */
   | { type: "selectLevel"; levelId: string }
+  /** Pointer: pick a world tab. */
+  | { type: "selectWorld"; worldId: string }
   /** Pointer: switch one weapon on or off (puts both cursors on it). */
   | { type: "toggleWeapon"; weaponId: WeaponItemId }
   /** Pointer: free a slot. */
@@ -67,9 +73,20 @@ export interface VolumeEffect {
 /** What the screen must do after an action (side effects stay out of the reducer). */
 export type LobbyEffect = "start" | "pickFile" | VolumeEffect | null;
 
+/** A world as the lobby sees it: its playable levels, in picker order. */
+export interface LobbyWorld {
+  id: string;
+  label: string;
+  /** CSS colour of the world's tab mark. */
+  color: string;
+  levelIds: readonly string[];
+}
+
 export interface LobbyContext {
   /** Ids of the levels that can be played now, in picker order. */
   playableLevelIds: readonly string[];
+  /** Worlds that hold at least one playable level, in world order (world-switcher D3). */
+  worlds: readonly LobbyWorld[];
   /** The chosen level sets its own weapons, so the weapons row cannot change them. */
   weaponsSetByLevel?: boolean;
 }
@@ -100,8 +117,18 @@ export interface DeviceView {
 }
 
 /** Everything the lobby screen shows, as display values (components stay free of rules). */
+/** One World tab. */
+export interface WorldTabView {
+  id: string;
+  label: string;
+  color: string;
+  picked: boolean;
+}
+
 export interface LobbyView {
   players: number;
+  /** The World row's tabs. */
+  worlds: WorldTabView[];
   startable: boolean;
   focusedRow: LobbyRow;
   slots: SlotView[];

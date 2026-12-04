@@ -12,7 +12,10 @@ const DEFAULT_SOUND_SETTINGS: SoundSettings = {
   musicEnabled: true,
 };
 
-const context = { playableLevelIds: ["a"] };
+const context = {
+  playableLevelIds: ["a"],
+  worlds: [{ id: "meadow", label: "Sunny meadow", color: "#fff", levelIds: ["a"] }],
+};
 const levelWith = (settings: LevelDefinition["settings"]): LevelDefinition =>
   ({ meta: { levelId: "a", title: "A" }, settings }) as LevelDefinition;
 

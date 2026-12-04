@@ -1,14 +1,17 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_GAME_TUNABLES } from "@/shared/config/gameTunables";
 import type { LevelLibraryEntry } from "@/features/level-file/api/levelFileApi";
 import type { MatchSetup } from "@/features/match/api/matchApi";
+import { groupByWorld } from "@/features/worlds/api/worldsApi";
 import { useAudioEngine, useSoundSettings, withVolumeStep } from "@/features/sound/api/soundApi";
 import {
   channelOfVolumeRow,
   createLobbyState,
   reduceLobby,
   selectedLevelId,
+  selectedWorld,
 } from "@/features/lobby/services/lobbyMenu";
+import { readLastWorld, writeLastWorld } from "@/features/lobby/services/lastWorldMemory";
 import { slotSources } from "@/features/lobby/services/lobbySlots";
 import { lobbyView } from "@/features/lobby/services/lobbyView";
 import { applyMatchSettings } from "@/features/lobby/services/matchSettings";
@@ -18,6 +21,7 @@ import type {
   LobbyEffect,
   LobbyState,
   LobbyView,
+  LobbyWorld,
 } from "@/features/lobby/types/lobby.types";
 
 export interface Lobby {
@@ -25,6 +29,8 @@ export interface Lobby {
   context: LobbyContext;
   /** The entry a round would play now, or null. */
   selectedLevel: LevelLibraryEntry | null;
+  /** The level strip's entries: the shown world's levels (world-switcher Q1). */
+  worldEntries: readonly LevelLibraryEntry[];
   /** Display values for the screen. */
   view: LobbyView;
   /**
@@ -36,18 +42,41 @@ export interface Lobby {
   matchSetup: () => MatchSetup | null;
 }
 
+/** What the lobby's rules need from the library: playable ids and the worlds they fall into. */
+function lobbyContextOf(levels: readonly LevelLibraryEntry[]): LobbyContext {
+  const playable = levels.filter((entry) => entry.level);
+  return {
+    playableLevelIds: playable.map((entry) => entry.id),
+    // Themes = worlds (world-switcher Q2): the level's backdrop theme decides its world.
+    worlds: groupByWorld(playable, (entry) => entry.level?.settings.themeId).map(
+      ({ world, items }) => ({
+        id: world.id,
+        label: world.label,
+        color: world.color,
+        levelIds: items.map((entry) => entry.id),
+      })
+    ),
+  };
+}
+
+/** The strip's entries: the shown world's levels, or all while no world is known yet. */
+const entriesOfWorld = (
+  levels: readonly LevelLibraryEntry[],
+  world: LobbyWorld | null
+): readonly LevelLibraryEntry[] =>
+  world ? levels.filter((entry) => world.levelIds.includes(entry.id)) : levels;
+
 /**
  * Lobby state that outlives the screen: players, level choice and settings survive a round,
  * so "back to the lobby" keeps them. Held in a ref too, so several presses in one frame
  * reduce in order without waiting for a render.
  */
 export function useLobby(levels: readonly LevelLibraryEntry[]): Lobby {
-  const [state, setState] = useState(() => createLobbyState(DEFAULT_GAME_TUNABLES));
-  const stateRef = useRef(state);
-  const context = useMemo<LobbyContext>(
-    () => ({ playableLevelIds: levels.filter((e) => e.level).map((e) => e.id) }),
-    [levels]
+  const [state, setState] = useState(
+    (): LobbyState => ({ ...createLobbyState(DEFAULT_GAME_TUNABLES), worldId: readLastWorld() })
   );
+  const stateRef = useRef(state);
+  const context = useMemo(() => lobbyContextOf(levels), [levels]);
   const contextRef = useRef(context);
   contextRef.current = context;
   const engine = useAudioEngine();
@@ -77,8 +106,14 @@ export function useLobby(levels: readonly LevelLibraryEntry[]): Lobby {
     [engine, levels]
   );
 
+  // Remember the world the players chose (world-switcher D5).
+  useEffect(() => {
+    if (state.worldId !== null) writeLastWorld(state.worldId);
+  }, [state.worldId]);
+
   const levelId = selectedLevelId(state, context);
   const selectedLevel = levels.find((entry) => entry.id === levelId) ?? null;
+  const worldEntries = entriesOfWorld(levels, selectedWorld(state, context));
 
   const matchSetup = useCallback((): MatchSetup | null => {
     const current = stateRef.current;
@@ -99,5 +134,5 @@ export function useLobby(levels: readonly LevelLibraryEntry[]): Lobby {
     sound,
   });
 
-  return { state, context, selectedLevel, view, dispatch, matchSetup };
+  return { state, context, selectedLevel, worldEntries, view, dispatch, matchSetup };
 }
