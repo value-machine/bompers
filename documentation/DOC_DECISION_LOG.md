@@ -6,6 +6,28 @@ History of the decisions jobs made: what was chosen, what was rejected, and why.
 - **Cite with the job key:** `(skill-loop D53)`. Ids restart at D1 in every job, so a bare `D53` is ambiguous.
 - **Who writes it:** `loop-ship` appends the lap's closed rows from its scratch `DECISIONS.md` in the ship commit ([`loop-ship`](../.agents/skills/loop-ship/SKILL.md)). Earlier job logs were deleted in #16; only the ones still cited are restored below from `a920c0d^`.
 
+## bomb-survival-level — claude/bomb-survival-level
+
+Bomb survival, first slice: the meadow level Bomb Meadow (`data-mode="survival"`), bombs in waves, 3 lives each, last blob standing wins on seconds survived.
+
+| id  | topic | status | choice | source | notes |
+| --- | ----- | ------ | ------ | ------ | ----- |
+| D1 | first world | closed | meadow (default sunny theme of Start Arena); plain bombs stay theme-neutral | loop-refine (asked) | snowy peaks / lava cave fit frost / fire bombs in later laps |
+| D2 | co-op or competitive | closed | competitive | loop-refine (owner) | |
+| D3 | lap shape | closed | one lap, one built-in level | loop-refine (owner) | |
+| D4 | lives and winner | closed | per-player lives, out for the round when spent; last blob standing ends the round; ranked by seconds survived | loop-refine (clear-winner) | rejected: shared pool (co-op), timed kill scoring (that is versus) |
+| D5 | bomb roster in lap 1 | closed | one plain bomb on combat's `explode` (rocket-sized); fire / frost / cluster reuse torch and freeze-ray effects in lap 2 | loop-refine (clear-winner) | |
+| D6 | difficulty ramp | closed | the bomb rate rises over the round; shape picked on the options page | loop-refine (clear-winner) | |
+| D7 | level-prompt rule vs deferral | closed | the level file carries `data-mode` and LEVEL_FORMAT documents it; kit / prompt / builder teaching is a later lap | loop-refine | conflict with vision § Levels, resolved by the owner's explicit deferral |
+| D8 | fighting in survival | closed | full versus kit; the level's `data-weapons` decides the weapons | loop-refine (asked) | |
+| D9 | look | closed | 1A candy bomb + shrinking landing ring; 2A 30 s waves with a "Wave N!" banner and 3 s calm; 3B "×N" lives badge, seconds replace the score | loop-refine (options page) | |
+| D10 | lives per player | closed | 3, each a full health bar | loop-refine (clear-winner) | rejected 1 (too short with rockets), 5 (drags) |
+| D11 | where bombs come from | closed | above the level bounds across their width, seeded by the level id; they go off on terrain and blobs | loop-plan (clear-winner) | rejected: drop points, a new `bomb-sky` role now |
+| D12 | wave-start sound | closed | the existing `round-start` take until a sounds options page | loop-plan (clear-winner) | the bomb whistle waits for the same page |
+| D13 | which deaths cost a life | closed | every elimination, `self` and `crush` included | loop-plan (clear-winner) | a free self-respawn would be an escape |
+| D14 | joining mid-round | closed | a late joiner gets the fewest lives any standing player has | loop-plan (clear-winner) | |
+| D15 | music in survival | closed | match loop; the final piece from its top once the standing players have ≤ 2 lives left | loop-plan, refined in build | "two players left" fired at once in a 2-player round |
+
 ## crouch-sink — claude/crouch-sink
 
 Crouch redesign: the jelly blob hides under its rigid helmet (sink + settle, low), and the crouched hurt box comes down with it.

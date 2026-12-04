@@ -84,7 +84,7 @@ describe("gameSim — bomb survival (bomb-survival-level)", () => {
 | 3 | `survival` feature: lives, out-for-round, seconds survived, last-standing end | `survivalRound.test.ts` | Done |
 | 4 | `bombs` feature: waves, deterministic spawns above the bounds, fall, contact, detonations; renderer (candy bomb + shrinking ring) | `bombsSim.test.ts` | Done |
 | 5 | Match wiring: state slices, step order, scoring / respawn gate, round end, HUD (×N badge, seconds, no timer, wave banner), sound cue | acceptance test green; gameSim + matchRules + matchSound tests | Done |
-| 6 | The level: `public/levels/bomb-meadow.html` + library list | built-in level parse test; one headless smoke run (console clean, bombs logged) | Done (sim probe; browser smoke in loop-check) |
+| 6 | The level: `public/levels/bomb-meadow.html` + library list | built-in level parse test; one headless smoke run (console clean, bombs logged) | Done (sim probe; browser smoke in loop-check: lobby → Bomb Meadow, 2 players, 20 s, no page errors) |
 | 7 | Docs + decision fold | READMEs, `LEVEL_FORMAT.md`, `GAME_JUICE.md` ledger, `ARCHITECTURE.md`; full tooling pass | Done |
 
 ## Conflict & compliance
