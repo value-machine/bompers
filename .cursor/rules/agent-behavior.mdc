@@ -34,7 +34,7 @@ Everything else: decide, record the choice where it applies, and continue.
 ### How to ask
 
 - First inspect the relevant codebase patterns, rules, and existing UX so the options are grounded in what the app already does.
-- **Use the question tool** for every owner decision (`AskUserQuestion` in Claude Code, `AskQuestion` in Cursor): the owner answers with one tap, also on a phone. Plain-text questions only where the tool isn't available. Grounding stays in the chat message; the tool's fields take plain text, no markdown (format: `.agents/skills/loop-refine/references/asking.md`) (merge-is-pass D5).
+- **Use the question tool** for every owner decision (`AskUserQuestion` in Claude Code, `AskQuestion` in Cursor): the owner answers with one tap, also on a phone. Plain-text questions only where the tool isn't available. Look and sound picks may instead come from an interactive options page (`.agents/skills/loop-refine/references/options-page.md`). Grounding stays in the chat message; the tool's fields take plain text, no markdown (format: `.agents/skills/loop-refine/references/asking.md`) (merge-is-pass D5).
 - One question at a time, multiple choice, at most 4 options (the question tool's limit).
 - Put the recommended option first and label it — usually the one most consistent with the current codebase. Order the rest from lightest to strongest when they are implementation approaches.
 - Optional: offer a UX-impact research option when the user-facing consequences are unclear. If the owner picks it, research, explain, then ask the same question again.
