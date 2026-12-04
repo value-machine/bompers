@@ -2,6 +2,7 @@ import { Container, Graphics, Text } from "pixi.js";
 import { GAME_PALETTE, weaponLook } from "@/shared/config/gamePalette";
 import { traceEmblem } from "@/shared/services/emblemRenderer";
 import { drawInkHeart } from "@/shared/services/heartRenderer";
+import { settlePopScale, type SettlePop } from "@/shared/utils/easing";
 import { GAME_FONT_FAMILY } from "@/shared/utils/gameFont";
 import { playerEmblemShape } from "@/shared/utils/playerEmblem";
 import { pillRow } from "@/shared/utils/pillRow";
@@ -58,16 +59,19 @@ const CARD = { w: 228, h: 86, radius: 18, gap: 12, margin: 16, top: 12, tilt: 0.
 const TIMER = { w: 140, h: 70, radius: 18, warnSeconds: 10 };
 /** Health hearts (health-pickups D2): box, gap, position, pop and ink outline (screen px). */
 const PIP = { w: 22, h: 20, gap: 4, x: 70, y: 40, popSeconds: 0.15, outline: 1.5 };
-/** The score number pops when it goes up: scale 1.35 → 1 over the `squash` window (pickup-juice D1). */
-const SCORE_POP = { seconds: 0.15, scale: 1.35 };
+/**
+ * The HUD's "this changed" pop, scale 1.35 → 1 over the `squash` window: the score going up
+ * (pickup-juice D1), a survival life lost and a wave starting (bomb-survival-level D9).
+ */
+const HUD_POP: SettlePop = { seconds: 0.15, scale: 1.35 };
 /** Ammo row under the health chunks (weapon-visuals D3): same pills, weapon accent, health-row width. */
 const AMMO = { y: 66, h: 10, radius: 5, gap: 3 };
 /** Health row width: `max` chunks of `PIP.w`; the ammo row spans the same width. */
 const healthRowWidth = (max: number): number => max * (PIP.w + PIP.gap) - PIP.gap;
 const BANNER = { w: 560, h: 160, radius: 24 };
 /** Survival lives badge under the emblem chip and the wave banner (bomb-survival-level D9). */
-const LIVES = { x: 35, y: 73, size: 15, popSeconds: 0.15, popScale: 1.35, outAlpha: 0.4 };
-const WAVE = { size: 40, showSeconds: 1.2, popSeconds: 0.15, popScale: 1.35 };
+const LIVES = { x: 35, y: 73, size: 15, outAlpha: 0.4 };
+const WAVE = { size: 40, showSeconds: 1.2 };
 const OUTLINE = 3;
 
 const ink = (width: number) => ({ width, color: GAME_PALETTE.ink, join: "round" as const });
@@ -238,15 +242,21 @@ function drawPips(card: PlayerCard, { slot, health, max, timeSeconds }: PipsLook
   }
 }
 
-/** Shows the score; a rise (an orb, a kill) starts the pop, which eases back to size. */
-function syncScore(card: PlayerCard, score: number, timeSeconds: number): void {
+/**
+ * Shows the score; a rise (an orb, a kill) starts the pop, which eases back to size. Survival
+ * seconds rise every second, so they don't pop (`popOnRise` false).
+ */
+function syncScore(
+  card: PlayerCard,
+  shown: { score: number; timeSeconds: number; popOnRise: boolean }
+): void {
+  const { score, timeSeconds } = shown;
   if (score !== card.scoreShown) {
-    if (score > card.scoreShown) card.scoredAt = timeSeconds;
+    if (score > card.scoreShown && shown.popOnRise) card.scoredAt = timeSeconds;
     card.scoreShown = score;
     card.score.text = String(score);
   }
-  const t = (timeSeconds - card.scoredAt) / SCORE_POP.seconds;
-  card.score.scale.set(t >= 0 && t < 1 ? 1 + (SCORE_POP.scale - 1) * (1 - t) : 1);
+  card.score.scale.set(settlePopScale(timeSeconds - card.scoredAt, HUD_POP));
 }
 
 function syncPop(card: PlayerCard, timeSeconds: number): void {
@@ -369,7 +379,11 @@ function syncCards(view: HudView, frame: HudFrame, scale: number): void {
       max: weapon ? weaponTunables(state.tunables, weapon.itemId).ammo : 0,
       rowWidth: healthRowWidth(max),
     });
-    syncScore(card, state.rules.scores[player.slot] ?? 0, state.timeSeconds);
+    syncScore(card, {
+      score: state.rules.scores[player.slot] ?? 0,
+      timeSeconds: state.timeSeconds,
+      popOnRise: state.survival === null,
+    });
     syncLives(card, state, player.slot);
     const centre = cardCentre(player.slot, frame, scale);
     card.root.position.set(centre.x, centre.y);
@@ -393,8 +407,7 @@ function syncLives(card: PlayerCard, state: GameState, slot: number): void {
     card.caption.text = "SEC";
   }
   card.root.alpha = survival.out.has(slot) ? LIVES.outAlpha : 1;
-  const t = (state.timeSeconds - card.livesChangedAt) / LIVES.popSeconds;
-  card.lives.scale.set(t >= 0 && t < 1 ? 1 + (LIVES.popScale - 1) * (1 - t) : 1);
+  card.lives.scale.set(settlePopScale(state.timeSeconds - card.livesChangedAt, HUD_POP));
 }
 
 /** "Wave N!" for `WAVE.showSeconds` after a wave starts, popping in (survival only). */
@@ -406,8 +419,7 @@ function syncWave(view: HudView, frame: HudFrame, scale: number): void {
   if (!view.wave.root.visible || !bombs) return;
   const label = `Wave ${bombs.wave.number}!`;
   if (view.wave.text.text !== label) view.wave.text.text = label;
-  const t = age / WAVE.popSeconds;
-  view.wave.text.scale.set(t < 1 ? 1 + (WAVE.popScale - 1) * (1 - t) : 1);
+  view.wave.text.scale.set(settlePopScale(age, HUD_POP));
   view.wave.root.scale.set(scale);
   view.wave.root.position.set(frame.viewport.width / 2, (CARD.top + TIMER.h / 2) * scale);
 }

@@ -31,7 +31,8 @@ On the survival level, bombs start falling at round start and fall faster over t
 | survival | Not found | new bounded concept: lives, out, seconds survived, last standing | new |
 | combat | `explode(ctx, blast)` damages, pushes, craters (internal) | export `explode`; nullable blast owner, source `bomb` | ride |
 | bombs | Not found | new bounded concept: waves, spawns, fall, contact, landing ring; step 3i after combat | new |
-| shared config / types | tunables, shared types | `match.survival`, `bombs` tunables; `RoundRule` type | ride |
+| shared config / types / utils | tunables, palette, `easing`, `shapeGeometry`, `seededRandom` | `match.survival`, `bombs` tunables, palette `bomb`; `dropMotion` (A1), `nextRandom`, `settlePopScale`, `squareAround` (shared at the third copy) | ride (absorbed at build / check) |
+| player, collectibles, fixed-pickups | own capped gravity, drop timer, square touch boxes | now use the shared `fallSpeed`, `tickDropTimer`, `squareAround` (code-style F2 extractions) | ride (absorbed at build / check) |
 | effects | reads explosion events | `byPlayerSlot` may be null | ride |
 | collectibles | sky crates fall from drop points | pattern to mirror for falling bodies (not shared code unless a 2nd/3rd copy appears, code-style F2) | ride (read only) |
 | sound | explosion cue from events | null blast owner; wave-start cue reuses a sound (D12) | ride |
@@ -44,4 +45,4 @@ M — one new feature (bombs), a mode branch through match rules and HUD, an imp
 Cut into laps: lap 2 "Bomb survival: element bombs (fire, frost, cluster)"; lap 3 "Bomb survival in the level prompt and builder"; later "Bomb survival levels for the other worlds". Added to the backlog by the orchestrator.
 
 ## Decisions
-DECISIONS.md D1–D12. Plan: DEVELOPMENT_PLAN.md.
+DECISIONS.md D1–D15. Plan: DEVELOPMENT_PLAN.md.

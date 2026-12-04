@@ -9,7 +9,7 @@ The survival round rule (`data-mode="survival"`, bomb-survival-level): every pla
 | Layer    | Path                        | Purpose                                                                                                                                                                                                                |
 | -------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Types    | `types/survival.types.ts`   | `SurvivalState`: lives left and survived seconds by slot, the slots that are out, the last combat event `seq` counted                                                                                                  |
-| Services | `services/survivalRound.ts` | `createSurvivalState`, `spendLives` (from combat's `playerEliminated` events, by `seq`), `canRespawn`, `joinSurvivor`, `countSurvived`, `survivedScores` (whole seconds, display), `isLastStanding`, `survivalWinners` |
+| Services | `services/survivalRound.ts` | `createSurvivalState`, `spendLives` (from combat's `playerEliminated` events, by `seq`), `canRespawn`, `joinSurvivor`, `countSurvived`, `survivedScores` (whole seconds, display), `isLastStanding`, `survivalWinners`, `standingLives` (lives left between the standing players; the survival music reads it) |
 | API      | `api/survivalApi.ts`        | The seam `match` uses                                                                                                                                                                                                  |
 
 ## Dependencies

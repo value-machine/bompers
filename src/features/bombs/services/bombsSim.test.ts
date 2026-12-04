@@ -70,27 +70,46 @@ describe("bombsSim", () => {
     expect(dropIntervalFor(100, B)).toBe(B.minIntervalSeconds);
   });
 
-  it("should drop no bomb before the first wave", () => {
+  it("should drop no bomb when the clock is before the first wave", () => {
     const state = createBombsState(1);
     run(state, { seconds: B.firstWaveDelaySeconds - 0.1 });
     expect(state.list).toHaveLength(0);
   });
 
-  it("should drop the same pattern when the seed is the same", () => {
-    const a = createBombsState(42);
-    const b = createBombsState(42);
-    run(a, { seconds: B.firstWaveDelaySeconds + 3 });
-    run(b, { seconds: B.firstWaveDelaySeconds + 3 });
-    expect(a.list.map((bomb) => bomb.x)).toEqual(b.list.map((bomb) => bomb.x));
-    expect(a.list.length).toBeGreaterThan(0);
+  it("should drop the same pattern for one seed and another for a different seed", () => {
+    const xsFor = (seed: number) => {
+      const state = createBombsState(seed);
+      run(state, { seconds: B.firstWaveDelaySeconds + 3 });
+      return state.list.map((bomb) => bomb.x);
+    };
+    expect(xsFor(42).length).toBeGreaterThan(0);
+    expect(xsFor(42)).toEqual(xsFor(42));
+    expect(xsFor(43)).not.toEqual(xsFor(42));
   });
 
-  it("should go off on the ground when a bomb falls onto terrain", () => {
+  it("should go off just above the floor when a bomb falls onto terrain", () => {
     const state = createBombsState(7);
     const all = run(state, { seconds: B.firstWaveDelaySeconds + 3 });
     expect(all.length).toBeGreaterThan(0);
-    for (const detonation of all) expect(detonation.at.y).toBeLessThanOrEqual(320);
+    // It goes off where it was the step before its box would enter the floor (top y 320).
+    const restY = 320 - B.size / 2;
+    const oneStep = DEFAULT_GAME_TUNABLES.world.maxFallSpeed * dt;
+    for (const detonation of all) {
+      expect(detonation.at.y).toBeLessThanOrEqual(restY);
+      expect(detonation.at.y).toBeGreaterThan(restY - oneStep - 1);
+    }
     expect(state.detonationCount).toBe(all.length);
+  });
+
+  it("should stop dropping when the max active number of bombs is falling", () => {
+    // No gravity: the bombs hang where they appear, so only the cap limits the count.
+    const tunables = {
+      ...DEFAULT_GAME_TUNABLES,
+      world: { ...DEFAULT_GAME_TUNABLES.world, gravity: 0 },
+    };
+    const state = createBombsState(5);
+    run(state, { seconds: B.firstWaveDelaySeconds + 25, tunables });
+    expect(state.list).toHaveLength(B.maxActive);
   });
 
   it("should go off on a blob when a bomb falls onto a player", () => {

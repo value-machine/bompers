@@ -8,6 +8,7 @@ import {
   isLastStanding,
   joinSurvivor,
   spendLives,
+  standingLives,
   survivalWinners,
   survivedScores,
 } from "@/features/survival/services/survivalRound";
@@ -81,6 +82,21 @@ describe("survivalRound", () => {
     countSurvived(state, [0, 1], 10);
     spendLives(state, [eliminated(0), eliminated(1)]);
     expect(survivalWinners(state, [0, 1])).toEqual([0, 1]);
+  });
+
+  it("should give the win to the longer survivor alone when the last two go out in different steps", () => {
+    const state = createSurvivalState(2, 1);
+    countSurvived(state, [0, 1], 10);
+    spendLives(state, [eliminated(0)]);
+    countSurvived(state, [0, 1], 0.01);
+    spendLives(state, [eliminated(1)]);
+    expect(survivalWinners(state, [0, 1])).toEqual([1]);
+  });
+
+  it("should add up the lives of the standing players when some are out", () => {
+    const state = createSurvivalState(3, 2);
+    spendLives(state, [eliminated(0), eliminated(0), eliminated(1)]);
+    expect(standingLives(state, [0, 1, 2])).toBe(3);
   });
 
   it("should give a late joiner the fewest lives any standing player has", () => {

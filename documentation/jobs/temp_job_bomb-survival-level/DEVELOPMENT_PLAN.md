@@ -262,3 +262,6 @@ Build notes:
 | 3 | Player out of lives | waits with `respawnAt = Infinity`: out of play, not drawn or framed, never respawns; no new "out" path in match | — |
 | 4 | Survival final music | final piece once the standing players have ≤ 2 lives left between them (D15 made concrete: works for 2 and 4 players) | — |
 | 5 | Wave cue | `round-start` take reused (D12) | — |
+| 6 | Plan text vs build | the shared helpers live in `dropMotion.ts` (not `fallingBody.ts`, A1 text); bombs are seeded by the level id only (D11; every rematch drops the same pattern — advisory); W25 is in the `LevelWarningCode` union (`levelFile.types.ts`); tunables: `firstWaveDelaySeconds` 3, `intervalStepSeconds`, `maxDetonationsPerStep` added; the spark rate is a renderer constant, not a `fuseSpinHz` tunable | — |
+| 7 | Reduced motion on the HUD pops | the lives badge and wave banner keep their pop, like the score (GAME_JUICE § 1.6 keeps squash); the plan's juice table said "without the pop" | GAME_JUICE § 1.6 |
+| 8 | Check fixes (loop-check) | last-life fall bug fixed (lives counted at the respawn gate); `matchMusicOf` replaces the faked clock; `GameState.roundRule` dropped (`survival` non-null is the switch); `settlePopScale` and `squareAround` extracted at the third copy; survival score no longer pops every second | — |

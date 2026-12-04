@@ -9,13 +9,13 @@ Falling bombs of the survival round (bomb-survival-level): in waves, bombs drop 
 | Layer    | Path                        | Purpose                                                                                                                                                                               |
 | -------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Types    | `types/bombs.types.ts`      | `Bomb`, `BombWave`, `BombsState` (list, drop timer, generator state, wave, detonation count), `Detonation` (point + `kind`, the slot for later bomb kinds)                            |
-| Services | `services/bombsSim.ts`      | `createBombsState(seed)`, `bombWave(seconds, tunables)`, `dropIntervalFor(wave)`, `stepBombs({ bombs, bounds, killZone, terrain, players, tunables, timeSeconds, dt })` → detonations |
+| Services | `services/bombsSim.ts`      | `createBombsState(seed)`, `bombWave(seconds, tunables)`, `dropIntervalFor(waveNumber, tunables)`, `stepBombs({ bombs, bounds, killZone, terrain, players, tunables, timeSeconds, dt })` → detonations |
 | Services | `services/bombsRenderer.ts` | The candy bomb (ink outline, gloss, fuse spark) and the dashed landing ring that shrinks onto the landing spot                                                                        |
 | API      | `api/bombsApi.ts`           | The seam `match` uses                                                                                                                                                                 |
 
 ## Dependencies
 
-- `arena` (`rectHitsSolid`, `surfaceBelow`), `collectibles` (`firstToucher`, the one touch test drops share), `player` (`PlayerState`) through their `api/` files.
+- `arena` (`rectHitsSolid`, `surfaceBelow`), `collectibles` (`firstToucher`, the one touch test drops share), `player` (`PlayerState`) through their `api/` files; the touch box is `squareAround` (`@/shared/utils/shapeGeometry`).
 - Shared: `gameTunables` (`bombs`, `world`), `dropMotion` (`fallSpeed`, `tickDropTimer`), `seededRandom` (`nextRandom`), `gamePalette` (`bomb`), `outlineWidth`, `displaySync`.
 - Used by `match` (sim step 3i `stepBombBlasts`, render layer above the crates and under the players).
 

@@ -67,6 +67,10 @@ export const survivedScores = (state: SurvivalState): number[] =>
 const standing = (state: SurvivalState, joinedSlots: readonly number[]): number[] =>
   joinedSlots.filter((slot) => !state.out.has(slot));
 
+/** Lives left between the joined players still standing (the music's "end is near" reading). */
+export const standingLives = (state: SurvivalState, joinedSlots: readonly number[]): number =>
+  standing(state, joinedSlots).reduce((sum, slot) => sum + (state.livesLeft[slot] ?? 0), 0);
+
 /** The round is over: with two or more joined, at most one stands; solo, the only player is out. */
 export function isLastStanding(state: SurvivalState, joinedSlots: readonly number[]): boolean {
   if (joinedSlots.length === 0) return false;

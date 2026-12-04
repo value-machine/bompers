@@ -24,7 +24,6 @@ import {
   normalizeLevelDefinition,
   type LevelDefinition,
   type LevelSettings,
-  type RoundRule,
 } from "@/features/level/api/levelApi";
 import { hashSeed } from "@/shared/utils/seededRandom";
 import { createBombsState, stepBombs, type BombsState } from "@/features/bombs/api/bombsApi";
@@ -248,9 +247,10 @@ export interface GameState {
   /** Scores and the respawn queue. */
   rules: MatchRulesState;
   round: MatchRoundState;
-  /** How the round is won (`data-mode`): versus (timed, points) or survival. */
-  roundRule: RoundRule;
-  /** Lives, who is out and seconds survived; null on a versus round. */
+  /**
+   * Lives, who is out and seconds survived; null on a versus round. Non-null is the survival
+   * rule (`data-mode="survival"`): the one switch every survival branch reads.
+   */
   survival: SurvivalState | null;
   /** The falling bombs; null on a versus round. */
   bombs: BombsState | null;
@@ -316,12 +316,10 @@ export function createGameState({ level, tunables }: CreateGameStateArgs): GameS
 function survivalSlices(
   level: LevelDefinition,
   tunables: GameTunables
-): Pick<GameState, "roundRule" | "survival" | "bombs"> {
-  const roundRule = level.settings.roundRule ?? "versus";
-  if (roundRule !== "survival") return { roundRule, survival: null, bombs: null };
+): Pick<GameState, "survival" | "bombs"> {
+  if (level.settings.roundRule !== "survival") return { survival: null, bombs: null };
   const { maxPlayers, survival } = tunables.match;
   return {
-    roundRule,
     survival: createSurvivalState(maxPlayers, survival.lives),
     bombs: createBombsState(hashSeed(level.meta.levelId)),
   };
@@ -422,10 +420,16 @@ function stepBombBlasts(state: GameState, dt: number): void {
  * respawns, nothing scores but seconds survived; then the round ends on the last blob standing.
  */
 function stepSurvivalRules(state: GameState, survival: SurvivalState, dt: number): void {
+  // Count lives at the respawn gate: a fall out of bounds is logged inside `stepMatchRules`,
+  // right before it queues respawns, so a fall on the last life must be counted there too.
+  const livesGate = (player: PlayerState): boolean => {
+    spendLives(survival, state.combat.events);
+    return canRespawn(survival, player.slot);
+  };
   spendLives(survival, state.combat.events);
   stepMatchRules({
     ...matchRulesArgs(state),
-    hooks: { canRespawn: (player) => canRespawn(survival, player.slot), scoreEvents: false },
+    hooks: { canRespawn: livesGate, scoreEvents: false },
   });
   countSurvived(survival, joinedSlots(state), dt);
   state.rules.scores = survivedScores(survival);

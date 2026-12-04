@@ -1,5 +1,5 @@
 import type { GameTunables } from "@/shared/types/gameTunables.types";
-import type { Rect } from "@/shared/types/gameGeometry.types";
+import { squareAround } from "@/shared/utils/shapeGeometry";
 import { firstToucher } from "@/features/collectibles/api/collectiblesApi";
 import type { LevelCollectible } from "@/features/level/api/levelApi";
 import type { PlayerState } from "@/features/player/api/playerApi";
@@ -59,13 +59,6 @@ export interface StepFixedPickupsArgs {
   dt: number;
 }
 
-export const fixedPickupBox = (pickup: FixedPickup, size: number): Rect => ({
-  x: pickup.x - size / 2,
-  y: pickup.y - size / 2,
-  w: size,
-  h: size,
-});
-
 /** Counts the respawn down; true while the pickup is still gone after this step. */
 function tickRespawn(pickup: FixedPickup, dt: number): boolean {
   if (pickup.respawnTimer <= 0) return false;
@@ -91,7 +84,7 @@ export function stepFixedPickups(args: StepFixedPickupsArgs): FixedPickupTaken[]
         args.canTake(pickup.itemId, player) &&
         !taken.some((t) => t.itemId === pickup.itemId && t.slot === player.slot)
     );
-    const player = firstToucher(fixedPickupBox(pickup, rule.size), candidates);
+    const player = firstToucher(squareAround(pickup, rule.size), candidates);
     if (!player) continue;
     pickup.respawnTimer = rule.respawnSeconds;
     taken.push({ itemId: pickup.itemId, slot: player.slot, x: pickup.x, y: pickup.y });

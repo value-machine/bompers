@@ -2,6 +2,7 @@ import type { GameTunables } from "@/shared/types/gameTunables.types";
 import type { Rect } from "@/shared/types/gameGeometry.types";
 import { fallSpeed, tickDropTimer } from "@/shared/utils/dropMotion";
 import { nextRandom } from "@/shared/utils/seededRandom";
+import { squareAround } from "@/shared/utils/shapeGeometry";
 import { rectHitsSolid, type TerrainGrid } from "@/features/arena/api/arenaApi";
 import { firstToucher } from "@/features/collectibles/api/collectiblesApi";
 import type { PlayerState } from "@/features/player/api/playerApi";
@@ -15,6 +16,7 @@ import type { Bomb, BombsState, BombWave, Detonation } from "@/features/bombs/ty
  */
 type BombTunables = GameTunables["bombs"];
 
+/** An empty bomb sky before the first wave; `seed` fixes the drop positions (the level id's hash). */
 export const createBombsState = (seed: number): BombsState => ({
   list: [],
   nextId: 1,
@@ -41,13 +43,7 @@ export const dropIntervalFor = (number: number, bombs: BombTunables): number =>
     bombs.firstIntervalSeconds - (number - 1) * bombs.intervalStepSeconds
   );
 
-export const bombBox = (bomb: Pick<Bomb, "x" | "y">, size: number): Rect => ({
-  x: bomb.x - size / 2,
-  y: bomb.y - size / 2,
-  w: size,
-  h: size,
-});
-
+/** What one step of the bombs reads; it mutates only `bombs`. */
 export interface StepBombsArgs {
   bombs: BombsState;
   /** The level's in-bounds area: bombs appear above its top, across its width. */
@@ -113,7 +109,7 @@ function stepFalls(args: StepBombsArgs): Detonation[] {
   for (const bomb of state.list) {
     const vy = fallSpeed(bomb.vy, tunables.world, dt);
     const next = { x: bomb.x, y: bomb.y + vy * dt };
-    if (!touches(args, bombBox(next, tunables.bombs.size))) {
+    if (!touches(args, squareAround(next, tunables.bombs.size))) {
       Object.assign(bomb, { vy, y: next.y });
       if (!isBelow(bomb, args.killZone)) kept.push(bomb);
     } else if (detonations.length < tunables.bombs.maxDetonationsPerStep) {

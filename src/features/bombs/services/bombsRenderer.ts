@@ -17,6 +17,7 @@ export interface BombsView {
   sprites: Map<number, Container>;
 }
 
+/** What one render frame of the bombs reads from the match. */
 export interface BombsFrame {
   bombs: readonly Bomb[];
   /** Bomb touch box, world units (`bombs.size`). */
@@ -32,8 +33,10 @@ const RING_WIDE = 2.4;
 const RING_FAR = 600;
 const RING_FLATTEN = 0.3;
 const RING_DASHES = 14;
+/** Fuse spark flicker, changes per second (render only). */
 const SPARK_HZ = 10;
 
+/** The two bomb layers (landing rings under the bombs) the match adds to its world. */
 export function createBombsView(): BombsView {
   return {
     rings: new Graphics({ label: "bomb rings" }),

@@ -304,6 +304,11 @@ describe("readSoundCues — survival waves (bomb-survival-level)", () => {
     const frame = snapshot({ world: world({ bombWave: 1 }) });
     expect(cuesAfter(frame)).toEqual([{ soundId: WAVE_START_SOUND, slot: null, gain: 1 }]);
   });
+
+  it("should play no wave cue when the wave number stays the same", () => {
+    const same = snapshot({ world: world({ bombWave: 2 }) });
+    expect(cuesAfter(same, same)).toEqual([]);
+  });
 });
 
 describe("readSoundCues — physics objects", () => {

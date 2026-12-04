@@ -1550,10 +1550,32 @@ describe("gameSim — bomb survival (bomb-survival-level)", () => {
     const { lives } = DEFAULT_GAME_TUNABLES.match.survival;
     expect(lives).toBe(3);
     for (let life = 0; life < lives; life += 1) knockOut(state, 1);
-    const out = state.players.find((player) => player.slot === 1)!;
-    expect(out.y).toBeGreaterThan(1000);
+    expect(state.survival!.out.has(1)).toBe(true);
+    expect(playersInPlay(state).map((player) => player.slot)).toEqual([0]);
     expect(state.round.phase).toBe("ended");
     expect(state.round.winners).toEqual([0]);
     expect(state.rules.scores[0]).toBeGreaterThanOrEqual(state.rules.scores[1]!);
+  });
+
+  it("should keep a player out when it falls off on its last life in a three-player round", () => {
+    const three = keys().map((input, slot) => (slot === 2 ? { ...input, connected: true } : input));
+    const state = createGameState({
+      level: { ...survivalLevel, spawns: [...survivalLevel.spawns, { x: 350, y: 280 }] },
+      tunables: {
+        ...DEFAULT_GAME_TUNABLES,
+        bombs: { ...DEFAULT_GAME_TUNABLES.bombs, firstWaveDelaySeconds: 600 },
+      },
+    });
+    const run = (seconds: number) => {
+      for (let t = 0; t < seconds; t += dt) stepGame(state, three, dt);
+    };
+    run(dt);
+    for (let life = 0; life < DEFAULT_GAME_TUNABLES.match.survival.lives; life += 1) {
+      state.players.find((player) => player.slot === 2)!.y = 2000;
+      run(respawnDelay + 0.1);
+    }
+    expect(state.survival!.out.has(2)).toBe(true);
+    expect(playersInPlay(state).map((player) => player.slot)).toEqual([0, 1]);
+    expect(state.round.phase).toBe("playing");
   });
 });

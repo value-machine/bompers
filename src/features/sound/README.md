@@ -62,7 +62,7 @@ Hits and eliminations take the victim's pitch; actions (jump, fire, pickup) take
 
 ## Decisions
 
-- A survival wave starting cues the existing `round-start` take, unpitched (`WAVE_START_SOUND`, world snapshot `bombWave`); a dedicated wave sound and the bomb whistle wait for a sounds options page (bomb-survival-level D12).
+- A survival wave starting cues the existing `round-start` take, unpitched (`WAVE_START_SOUND`, world snapshot `bombWave`), once per new wave number and never while it stays the same; a dedicated wave sound and the bomb whistle wait for a sounds options page (bomb-survival-level D12).
 
 - Every sound ID is a content-catalog ID (kind `sound`), so levels and materials can name sounds. File paths stay in the bank because they are an engine detail, not level data (game-sound D1).
 - Sounds that the sim does not emit as events come from the players' monotonic counters and phase changes, not from new sim events (game-sound D2).

@@ -7,6 +7,7 @@ export {
   isLastStanding,
   joinSurvivor,
   spendLives,
+  standingLives,
   survivalWinners,
   survivedScores,
 } from "@/features/survival/services/survivalRound";
