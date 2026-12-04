@@ -613,7 +613,7 @@ export interface GameTunables {
       hit: { px: number; seconds: number };
       /** A back hit (the hard one: more damage, a longer roll) multiplies the hit kick. */
       hardHitScale: number;
-      /** Scaled by blast reach / the rocket's reach (capped at 1.5). */
+      /** Scaled by blast reach / the rocket's reach (capped at 1: never above the tier). */
       explosion: { px: number; seconds: number };
       /** Scaled by bounce speed / `fullSpeed` (capped at 1). */
       rollBounce: { px: number; seconds: number; fullSpeed: number };

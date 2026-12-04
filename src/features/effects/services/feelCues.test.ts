@@ -130,6 +130,13 @@ describe("readFeelCues", () => {
     expect(liveKicks(f)[0]!.px).toBeCloseTo(FEEL.shake.explosion.px / 2);
   });
 
+  it("should keep the explosion shake at the tier when a blast is bigger than a rocket's", () => {
+    const state = createFeelState();
+    const f = frame({ events: [blast(1, 128)] });
+    readFeelCues(state, f);
+    expect(liveKicks(f)[0]!.px).toBeCloseTo(FEEL.shake.explosion.px);
+  });
+
   it("should shake on a roll bounce but not on the first sight of a player", () => {
     const state = createFeelState();
     const f = frame({ bodies: [body({ rollBounceCount: 4 })] });

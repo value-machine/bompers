@@ -50,7 +50,7 @@ export type JuiceRole = "flash" | "fade" | "shake" | "squash" | "settle" | "effe
  * - `shake`: one camera-shake kick.
  * - `squash`: a squash / stretch recovering to rest, a HUD pip pop.
  * - `settle`: a landing squash sinking and wobbling back, never held still (owner, soft-landing).
- * - `effect`: a pop-in effect clearing (explosion star, impact pop).
+ * - `effect`: a pop-in effect clearing (explosion fire, impact pop).
  * - `linger`: things that fly off (debris, droplets, confetti).
  */
 export const JUICE_WINDOWS: Readonly<Record<JuiceRole, JuiceWindow>> = {

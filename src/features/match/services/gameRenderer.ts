@@ -123,6 +123,7 @@ const createElementViews = () => ({
  *   │  ├─ low health (pulsing outline + sweat under a blob at 1 chunk — combat)
  *   │  ├─ players   (player; above effects so they never cover a player outline; protected
  *   │  │             players blink inside a dashed ring)
+ *   │  ├─ effects front (the front puffs of a blast, the one effect drawn over players — effects)
  *   │  └─ combat overlay (health chunks above each player, popping on a loss)
  *   └─ hud     (screen units: timer card, player cards, round-result banner — hudRenderer)
  * Players waiting to respawn are not drawn and not framed by the camera. A knocked-out blob that is
@@ -197,6 +198,8 @@ export function createGameRenderer(app: Application, state: GameState): GameRend
     // The low-health pulse rings the blob from under it, never over its outline.
     combat.lowHealth,
     players.container,
+    // The front puffs of a blast: a blob in a blast stands inside the cloud (explosion-visual D5).
+    effects.frontLayer,
     // Karts over the blobs: a seated driver's lower half sits inside the open tub (kart Q1).
     karts.container,
     fire.sprayLayer,
@@ -525,6 +528,7 @@ function syncWorldLayers(renderer: GameRenderer, state: GameState, frame: LayerF
     events: state.combat.events,
     timeSeconds: state.timeSeconds,
     zoom,
+    reducedMotion: prefersReducedMotion(),
     chunkSeconds: state.tunables.feel.hurt.chunkSeconds,
   });
 }
