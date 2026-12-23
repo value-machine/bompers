@@ -1,33 +1,23 @@
 [
   {
-    "title": "Crouch should block rockets and bombs (owner decides)",
-    "description": "Confirmed bug, 2026-12-23: the GDD says crouching halves all damage, rounded down (1 becomes 0), but a crouched blob loses a heart to a blast, because the hit reaction ends the crouch before the damage is counted. The fix is XS, but it makes a crouched blob immune to rockets, and to bombs in survival, where crouching on the stone core could then last forever. Owner picks: follow the GDD everywhere, everywhere except survival bombs, or keep blasts hurting and change the GDD. Until then the key bubble from #172 says \"crouch, less damage\" after a blast too, where it is not true: if blasts keep hurting, the bubble must skip them.",
-    "status": "to-do"
-  },
-  {
-    "title": "Kill credit for a freeze or a shove (owner decides)",
-    "description": "Left open by #173: a rival who falls off after being frozen or shoved counts for nobody. Owner picks: both count, only a freeze counts (recommended), or neither, as it is. Size XS.",
-    "status": "to-do"
-  },
-  {
-    "title": "Performance: the worst frames, measured",
-    "description": "The benchmark (`pnpm perf:bench`) and the frost redraw fix landed in #174. Next, proven by it: Tree Grove with 6 fires, worst frame about 90 ms, half of it terrain tiles redrawn on one shared beat. Then only what the benchmark proves, one PR per fix, no visible change. Size S per lap.",
+    "title": "Crouch blocks rockets and bombs, not bombs from the sky",
+    "description": "Owner pick, 2026-12-23: a crouched blob loses no heart to rockets and bombs, except bombs that fall from the sky (survival). Cause: the hit reaction ends the crouch before the damage is counted. The \"crouch, less damage\" key bubble must skip hits that crouching does not help against. Size XS.",
     "status": "in-progress"
   },
   {
-    "title": "Computer players, step 1: a brain that plays the sim",
-    "description": "No opponent exists for one player, and nothing measures weapon balance. A bot that turns game state into the same PlayerInput a person gives: chase, headbutt, shoot, dodge, stay off edges and out of fire. This lap is not visible in the game: it is used headlessly for bot-versus-bot balance numbers and long soak runs. Offering bots in the lobby is a later lap with an options page. Size M.",
+    "title": "Kill credit for a freeze",
+    "description": "Owner pick, 2026-12-23: a rival who falls off after you froze them counts as your knockout; after only a shove it counts for nobody. Same lap as the crouch rule. Size XS.",
     "status": "in-progress"
   },
   {
     "title": "A tense last 30 seconds: options",
-    "description": "From the 2026-12-23 audit. In the last 30 s only the music and the timer change; no rule does, and there is no comeback, overtime or leader marker. A tie is a draw. Point orbs can be worth as much as 15 kills a round. Needs bot balance numbers first, then an options page. Size S.",
+    "description": "From the 2026-12-23 audit. In the last 30 s only the music and the timer change; no rule does, and there is no comeback, overtime or leader marker. A tie is a draw. Point orbs can be worth as much as 15 kills a round. The bot numbers are in (#178: 1618 points from knockouts, 444 from orbs in 80 rounds), so an options page is next. Size S.",
     "status": "to-do"
   },
   {
-    "title": "Computer players in the lobby: options page",
-    "description": "After step 1 has numbers. How a player adds a bot, how strong it is and how it looks are visible, so an options page comes first. Size of the page S; build later.",
-    "status": "to-do"
+    "title": "Computer players in the lobby",
+    "description": "The options page is published and waits for the owner's picks: how to add and remove them, their skill, how they look different, and levels they play badly (Tree Grove, Bobsled Run, Piston Works, Crystal Gap). Build after the picks. `isRestartPress` accepts a jump from any slot, so it must ignore computer players.",
+    "status": "in-progress"
   },
   {
     "title": "Positional gravity and multi-planet levels",
