@@ -15,7 +15,7 @@ export interface LearnerView {
   /** What started the dive the blob is in, or null outside a dive. */
   diving: DiveMotion["trigger"] | null;
   burning: boolean;
-  /** Seconds since the blob last lost health; Infinity = not this round. */
+  /** Seconds since a hit crouching helps against took health; Infinity = none, or a later hit it does not help against. */
   sinceHurt: number;
   /** The blob's own blast threw it up since the last look. */
   rocketJumped: boolean;

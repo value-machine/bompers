@@ -25,6 +25,10 @@ export const isFrozen = (ice: IceState, player: PlayerState): boolean =>
 /** Chilled or frozen: any ice on the blob (fire cancels it). */
 export const isIced = (ice: IceState, player: PlayerState): boolean => ice.blobs.has(player.id);
 
+/** The slot whose ray froze this blob, while its block stands; null when it is not frozen. */
+export const freezerOf = (ice: IceState, player: PlayerState): number | null =>
+  ice.blobs.get(player.id)?.frozenBySlot ?? null;
+
 interface At {
   now: number;
   tunables: GameTunables;
@@ -47,9 +51,14 @@ const bump = (counts: Record<string, number>, id: string): void => {
   counts[id] = (counts[id] ?? 0) + 1;
 };
 
-function freeze(ice: IceState, player: PlayerState, at: { blob: IceBlob; now: number }): void {
-  const { blob, now } = at;
+function freeze(
+  ice: IceState,
+  player: PlayerState,
+  at: { blob: IceBlob; bySlot: number; now: number }
+): void {
+  const { blob, bySlot, now } = at;
   blob.frozenAt = now;
+  blob.frozenBySlot = bySlot;
   blob.cracks = 0;
   // Held at the freeze is not a press: the first crack needs a fresh one.
   blob.jumpHeld = true;
@@ -74,15 +83,15 @@ function chillRate(player: PlayerState, step: { terrain: TerrainGrid; tunables: 
 
 /**
  * One step of a freeze ray on a blob: adds `dt` of chill (half while crouching, more on
- * slippery ground) and freezes it when full. Nothing while it is frozen already or its last
+ * slippery ground) and freezes it when full, for the ray of `bySlot`. Nothing while it is frozen already or its last
  * block just ended.
  */
 export function chillBlob(
   ice: IceState,
   player: PlayerState,
-  step: At & { dt: number; terrain: TerrainGrid }
+  step: At & { bySlot: number; dt: number; terrain: TerrainGrid }
 ): void {
-  const { now, tunables } = step;
+  const { bySlot, now, tunables } = step;
   const t = tunables.ice.blob;
   if (now < (ice.blobGraceUntil.get(player.id) ?? -Infinity)) return;
   let blob = ice.blobs.get(player.id);
@@ -92,6 +101,7 @@ export function chillBlob(
       chill: 0,
       chilledAt: now,
       frozenAt: null,
+      frozenBySlot: null,
       cracks: 0,
       crackedAt: -Infinity,
       jumpHeld: false,
@@ -102,7 +112,7 @@ export function chillBlob(
   blob.chilledAt = now;
   blob.chill += step.dt * chillRate(player, step);
   // A hair under the threshold still freezes: step sizes do not add up exactly.
-  if (blob.chill >= t.freezeSeconds - 1e-9) freeze(ice, player, { blob, now });
+  if (blob.chill >= t.freezeSeconds - 1e-9) freeze(ice, player, { blob, bySlot, now });
 }
 
 /**

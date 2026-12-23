@@ -32,7 +32,7 @@ Spelers beschikken over een minimaal, gesegmenteerd gezondheidssysteem. Wapens e
 | **Basiswapen (MVP)** | Raketwerper (valt uit de lucht als pickup, afgevuurd vanuit de helm). |
 | **Zoekraketwerper** | Tweede wapen uit dezelfde kratten (eigenaar, 2026-11-16): 3 zoekraketten die afbuigen naar de dichtstbijzijnde tegenstander in de schietrichting, maar ontwijkbaar zijn — trager dan een raket, beperkte draaisnelheid en beperkte stuurtijd; dezelfde ontploffing. Lila raket met rood knipperend zoeklicht; krat met lila ring. |
 | **Richtmechaniek** | Projectiel vliegt recht in de richting waar de speler naartoe mikt (de zoekraket buigt daarna af naar haar doel). |
-| **Impact op Spelers & Omgeving** | Ontploft bij contact, verwijdert exact 1 gezondheidssegment (chunk) bij geraakte tegenstanders (elimineert bij 0 resterende chunks), doet geen schade aan de schutter zelf (maakt schade-vrije rocket jumps mogelijk) en vernietigt destructieve arena-secties. |
+| **Impact op Spelers & Omgeving** | Ontploft bij contact, verwijdert exact 1 gezondheidssegment (chunk) bij geraakte tegenstanders (elimineert bij 0 resterende chunks; wie bukt verliest geen chunk maar wordt wel weggeduwd), doet geen schade aan de schutter zelf (maakt schade-vrije rocket jumps mogelijk) en vernietigt destructieve arena-secties. |
 
 ## **4\. Arena Ontwerp: Startmap**
 

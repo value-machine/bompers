@@ -5,6 +5,7 @@ import {
   applyHit,
   classifyHitZone,
   createCombatState,
+  creditAttacker,
   eliminateFighter,
   fighterFor,
   type HitWorld,
@@ -193,7 +194,46 @@ describe("hits — who gets the credit (fair-credit-respawns D2)", () => {
   });
 });
 
+describe("hits — credit without damage (crouch-and-freeze-credit D2)", () => {
+  const creditOfFall = ({ world, victim }: ReturnType<typeof createHitWorld>) => {
+    const { combat, tunables, timeSeconds } = world;
+    eliminateFighter({ combat, player: victim, cause: "out-of-bounds", tunables, timeSeconds });
+    const fall = combat.events.find((event) => event.type === "playerEliminated");
+    return fall?.type === "playerEliminated" ? fall.byPlayerSlot : undefined;
+  };
+
+  it("should credit nobody when the only hit before the fall took no heart", () => {
+    const hit = createHitWorld();
+    hit.victim.crouching = true;
+    expect(applyHit(hit.world, dive(1)).damage).toBe(0);
+    expect(creditOfFall(hit)).toBeNull();
+  });
+
+  it("should keep the earlier attacker's credit when a later player's hit takes no heart", () => {
+    const hit = createHitWorld();
+    applyHit(hit.world, dive(1));
+    hit.victim.crouching = true;
+    applyHit(hit.world, { ...dive(1), attackerSlot: 2 });
+    expect(creditOfFall(hit)).toBe(0);
+  });
+
+  it("should give nobody credit for themselves when a blob is its own attacker", () => {
+    const hit = createHitWorld();
+    const { combat, timeSeconds } = hit.world;
+    creditAttacker(combat.fighters.get("p1")!, { attackerSlot: 1, timeSeconds });
+    expect(creditOfFall(hit)).toBeNull();
+  });
+});
+
 describe("hits — crouch", () => {
+  it("should not reduce the damage when a crouching blob burns down", () => {
+    const { world, victim } = createHitWorld();
+    victim.crouching = true;
+    const burn = applyHit(world, { ...dive(1), kind: "burn", source: "fire" });
+    expect(burn.damage).toBe(C.hitDamage.burn.back);
+    expect(world.combat.events[0]).toMatchObject({ ignoresCrouch: true });
+  });
+
   it("should halve the damage rounded down when the victim crouches", () => {
     // No default hit takes 2 chunks since bash-one-heart; the rule is checked on a 2-chunk table.
     const twoChunks: GameTunables = {

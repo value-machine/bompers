@@ -41,6 +41,7 @@ import {
 } from "@/features/survival/api/survivalApi";
 import {
   applyHit,
+  creditAttacker,
   explode,
   eliminateFighter,
   fighterFor,
@@ -64,6 +65,7 @@ import {
 } from "@/features/blob-fire/api/blobFireApi";
 import { createFireState, sprayTorch, stepFire, type FireState } from "@/features/fire/api/fireApi";
 import {
+  freezerOf,
   createIceState,
   holdIcedBlobs,
   icedInputs,
@@ -494,6 +496,8 @@ function stepBombBlasts(state: GameState, dt: number): void {
         source: "bomb",
         power: tunables.bombs.power,
         craterShape: tunables.combat.rocket.craterShape,
+        // Else crouching on solid ground would outlast every wave (crouch-and-freeze-credit D1).
+        ignoresCrouch: true,
       }
     );
   }
@@ -1038,7 +1042,21 @@ function stepIceBlocks(state: GameState, players: readonly PlayerState[]): void 
       releaseBlob(state.ice, victim, { ...at, kind: "shatter" });
     }
   }
+  creditFreezers(state, players);
   holdIcedBlobs(state.ice, players, state.tunables);
+}
+
+/**
+ * Whoever froze a blob gets the credit if it falls (crouch-and-freeze-credit D2). Renewed on every
+ * step the block stands, so the credit window counts from when the blob is free again. A hit that
+ * landed has shattered its block by now, so that attacker's own credit stays.
+ */
+function creditFreezers(state: GameState, players: readonly PlayerState[]): void {
+  for (const player of players) {
+    const attackerSlot = freezerOf(state.ice, player);
+    const fighter = state.combat.fighters.get(player.id);
+    if (fighter) creditAttacker(fighter, { attackerSlot, timeSeconds: state.timeSeconds });
+  }
 }
 
 /**

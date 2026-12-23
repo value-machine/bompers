@@ -1,13 +1,14 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import { isWeaponItemId } from "@/shared/config/weaponItems";
 import type { CombatEvent, RocketKind } from "@/features/combat/api/combatApi";
+import { freezerOf } from "@/features/ice/api/iceApi";
 import type { GameState } from "@/features/match/api/matchApi";
 import type { AttackId, AttackTally, RoundResult } from "@/features/bot-soak/types/botSoak.types";
 
 /**
  * Turns a round's combat events into the balance tallies. It only reads the round: call
  * `beforeStep` and `afterStep` around each `stepGame`. What is not in the events cannot be
- * credited: a push without damage (spawn protection, a rocket jump of one's own, chill) that ends
+ * credited: a push without damage (crouched, spawn protection, a rocket jump of one's own, chill) that ends
  * in a fall counts for an earlier attack or for nobody.
  */
 export interface RoundRecorder {
@@ -32,7 +33,7 @@ interface Memory {
   rockets: Flying[];
   nextRocketId: number;
   health: Map<number, number>;
-  /** The attack behind each slot's last credited hit. */
+  /** The attack behind each slot's last credited hit or freeze. */
   lastAttack: Map<number, AttackId>;
 }
 
@@ -117,8 +118,8 @@ export function createRoundRecorder(): RoundRecorder {
       tallyOf("freeze-ray").damage += frost;
     }
     memory.health.set(hit.victimSlot, hit.healthLeft);
-    // As combat does: only another player's hit takes over the credit for a later fall.
-    if (hit.byPlayerSlot !== null && hit.byPlayerSlot !== hit.victimSlot) {
+    // As combat does: only another player's hit that took health takes over the credit for a fall.
+    if (hit.damage > 0 && hit.byPlayerSlot !== null && hit.byPlayerSlot !== hit.victimSlot) {
       memory.lastAttack.set(hit.victimSlot, attack);
     }
     if (hit.healthLeft === 0) tally.knockouts += 1;
@@ -132,6 +133,15 @@ export function createRoundRecorder(): RoundRecorder {
     if (byPlace && credited && attack) tallyOf(attack).knockedOff += 1;
     if (byPlace && !credited) tallies.alone[out.cause === "crush" ? "crushes" : "falls"] += 1;
     memory.lastAttack.delete(out.victimSlot);
+  };
+
+  /** As the match does: a standing block's freezer holds the credit, until a hit takes it over. */
+  const recordFreezes = ({ ice, players }: GameState): void => {
+    for (const player of players) {
+      const bySlot = freezerOf(ice, player);
+      if (bySlot === null || bySlot === player.slot) continue;
+      memory.lastAttack.set(player.slot, "freeze-ray");
+    }
   };
 
   const recordPickup = ({ itemId }: EventOf<"pickupCollected">): void => {
@@ -148,6 +158,7 @@ export function createRoundRecorder(): RoundRecorder {
       }
     },
     afterStep: (state) => {
+      recordFreezes(state);
       const events = state.combat.events.filter((event) => event.seq > memory.lastSeq);
       if (events.length === 0) return;
       const launchers = launchersByExplosion(memory, events, state);

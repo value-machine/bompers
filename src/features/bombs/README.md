@@ -22,6 +22,7 @@ Falling bombs of the survival round (bomb-survival-level): in waves, bombs drop 
 ## Decisions
 
 - One plain bomb in the first survival lap, a rocket-sized blast (power 50); fire, frost and cluster bombs reuse the torch and freeze-ray effects in a later lap through `Detonation.kind` (owner, v0.45.0, bomb-survival-level D5).
+- Crouching does not help against a bomb from the sky: its blast is marked `ignoresCrouch`, else crouching on solid ground would outlast every wave (owner, crouch-and-freeze-credit D1).
 - Waves: every 30 s a wave starts with a "Wave N!" banner, 3 s of calm follow; each wave drops faster down to one bomb every 0.35 s (owner pick 2A, bomb-survival-level D6, D9).
 - Bombs appear above the level bounds' top across its width, at x positions from a seeded generator kept as a plain number (`nextRandom`), seeded by the level id and the round seed: every round in the game drops them elsewhere, and the sim stays deterministic for a given seed (bomb-survival-level D11, fair-credit-respawns D6).
 - They go off on terrain and on blobs in play (a spawn-protected blob too: the blast pushes, `applyHit` spares it), not on physics objects; at most `maxDetonationsPerStep` per step (crater cost).

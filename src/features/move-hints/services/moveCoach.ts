@@ -45,6 +45,7 @@ const pageMemory: CoachMemory = new Map();
 
 /** What the coach remembers about a slot within one round. */
 interface SlotWatch {
+  /** The last lost health, when crouching would have helped against that hit; else -Infinity. */
   hurtAt: number;
   /** Jump has been held since the round opened: the press that chose "play" in a menu. */
   jumpHeldOver: boolean;
@@ -97,10 +98,16 @@ function isRocketJump(world: CoachWorld, player: PlayerState, since: number): bo
   });
 }
 
+/**
+ * The latest hit decides whether "crouch, less damage" is true: one that crouching does not help
+ * against also takes back a bubble an earlier hit brought up.
+ */
 function noteHurt(world: CoachWorld, watch: SlotWatch, at: { slot: number; since: number }): void {
   for (const event of world.combat.events) {
     if (event.type !== "playerHit" || event.timeSeconds < at.since) continue;
-    if (event.victimSlot === at.slot && event.damage > 0) watch.hurtAt = event.timeSeconds;
+    if (event.victimSlot !== at.slot || event.damage === 0) continue;
+    watch.hurtAt = event.ignoresCrouch ? -Infinity : event.timeSeconds;
+    if (event.ignoresCrouch) watch.lingerUntil.delete("crouch");
   }
 }
 

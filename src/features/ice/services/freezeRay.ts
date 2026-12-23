@@ -74,15 +74,19 @@ function feedLanded(
 }
 
 /** Chill and push each blob a puff reached this step, once whatever the number of puffs. */
-function chillReached(ice: IceState, hits: SprayStepHits<PlayerState>, at: FreezeSpraysArgs): void {
-  const { tunables, now, dt, terrain } = at;
+function chillReached(
+  ice: IceState,
+  hits: SprayStepHits<PlayerState>,
+  at: { slot: number } & FreezeSpraysArgs
+): void {
+  const { slot: bySlot, tunables, now, dt, terrain } = at;
   const push = tunables.combat.freezeRay.push * dt;
   for (const [blob, heading] of hits.bodies) {
     const length = Math.hypot(heading.x, heading.y) || 1;
     blob.vx += (heading.x / length) * push;
     blob.vy += (heading.y / length) * push;
     if (at.canChill && !at.canChill(blob)) continue;
-    chillBlob(ice, blob, { now, dt, terrain, tunables });
+    chillBlob(ice, blob, { bySlot, now, dt, terrain, tunables });
   }
 }
 
@@ -98,7 +102,7 @@ function flySpray(ice: IceState, spray: FreezeSpray, at: FreezeSpraysArgs): void
     reach: spray.reach,
   });
   feedLanded(ice, hits, { ...at, slot: spray.slot });
-  chillReached(ice, hits, at);
+  chillReached(ice, hits, { ...at, slot: spray.slot });
 }
 
 /** One step of holding the ray: emit this step's puffs at the aim, then fly and act. */

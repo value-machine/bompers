@@ -53,6 +53,8 @@ export interface IceBlob {
   chilledAt: number;
   /** Sim time it froze, or null while only chilled. */
   frozenAt: number | null;
+  /** Whose ray completed the block (kill credit); null while only chilled. */
+  frozenBySlot: number | null;
   /** Jump presses made in the block so far, and when the last one was (the drawn hop). */
   cracks: number;
   crackedAt: number;
