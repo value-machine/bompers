@@ -30,6 +30,7 @@ Rules:
 
 - **Two cues, always.** A player is told apart by body colour **and** by the helmet emblem. The emblem is drawn in the player colour on the cream helmet, with no outline (§ 3). The same emblem appears on that player's HUD chip, so no one needs colour vision to find themselves.
 - **Colour-blind check.** Pairwise CIEDE2000 distance between the four body colours after Machado (2009) simulation at full severity: minimum 17.7 (deuteranopia, P1–P3); normal vision min 37.2; protanopia min 19.4; tritanopia min 23.7. Any change to a player colour must keep every pair ≥ 15 in all four views.
+- **Computers wear an antenna** (owner, lobby-computers D3): a short bent ink stem with a ball in the player colour, on the half of the helmet the weapon does not point at, in the lobby, the round and the result. Colour and emblem stay those of the place it plays; a dark helmet stays reserved for teams.
 - **Player hues are reserved.** No arena surface, background or pickup uses a player body colour. Effects may borrow them only for that player's own feedback (their rocket fins, their goo droplets and stains after a knockout).
 - Shade = body mixed 38 % toward ink `#2b1d3a`. Tint = body mixed 45 % toward white. Use these formulas for any new shade.
 

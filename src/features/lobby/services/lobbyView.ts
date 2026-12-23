@@ -3,20 +3,35 @@ import { INPUT_DEVICES, inputSourceKey } from "@/shared/utils/gameInputMapping";
 import { clockText } from "@/shared/utils/clockText";
 import type { LevelDefinition } from "@/features/level/api/levelApi";
 import { VOLUME_STEPS, type SoundSettings } from "@/features/sound/api/soundApi";
-import { canStart, LOBBY_ROWS, selectedWorld } from "@/features/lobby/services/lobbyMenu";
 import {
+  blockedLevelIds,
+  canStart,
+  focusedRow,
+  openWorlds,
+  selectedWorld,
+} from "@/features/lobby/services/lobbyMenu";
+import {
+  computerSlots,
+  deviceIn,
   deviceKeys,
   deviceLabel,
   joinedCount,
+  peopleCount,
   slotOfDevice,
 } from "@/features/lobby/services/lobbySlots";
 import {
   effectiveSettings,
   formatGravity,
   lobbyWeaponIds,
+  skillView,
   type EffectiveSettings,
 } from "@/features/lobby/services/matchSettings";
-import type { LobbyContext, LobbyState, LobbyView } from "@/features/lobby/types/lobby.types";
+import type {
+  LobbyContext,
+  LobbyState,
+  LobbyView,
+  SlotView,
+} from "@/features/lobby/types/lobby.types";
 import type { WeaponItemId } from "@/shared/types/weaponItems.types";
 import { ALL_WEAPON_ITEM_IDS } from "@/shared/config/weaponItems";
 import { resolveCatalogEntry } from "@/features/content-catalog/api/contentCatalogApi";
@@ -43,7 +58,7 @@ type WeaponsView = Pick<LobbyView, "weapons" | "weaponsNote" | "weaponsLocked">;
 function weaponsView(state: LobbyState, effective: EffectiveSettings | null): WeaponsView {
   const locked = effective?.weaponsSetByLevel ?? false;
   const on: readonly WeaponItemId[] = effective?.weaponIds ?? lobbyWeaponIds(state.settings);
-  const onRow = LOBBY_ROWS[state.cursor] === "weapons";
+  const onRow = focusedRow(state) === "weapons";
   const weapons = ALL_WEAPON_ITEM_IDS.map((weaponId, index) => ({
     weaponId,
     label: resolveCatalogEntry("item", weaponId).entry?.label ?? weaponId,
@@ -57,6 +72,18 @@ function weaponsView(state: LobbyState, effective: EffectiveSettings | null): We
   return { weapons, weaponsNote, weaponsLocked: locked };
 }
 
+function slotView(state: LobbyState, slot: number): SlotView {
+  const holder = state.slots[slot];
+  const device = deviceIn(holder);
+  return {
+    slot,
+    deviceIndex: device ? deviceIndexOf(inputSourceKey(device)) : -1,
+    deviceLabel: device ? deviceLabel(device) : null,
+    leaveKey: device ? deviceKeys(device).leave : null,
+    computer: holder?.kind === "computer" ? skillView(state.computerSkill) : null,
+  };
+}
+
 const formatVolume = (volume: number): string => String(Math.round(volume * VOLUME_STEPS));
 
 export function lobbyView(
@@ -66,22 +93,23 @@ export function lobbyView(
   const effective = level ? effectiveSettings(tunables, state.settings, level.settings) : null;
   const levelGravity = level?.settings.gravity ?? 1;
   const worldId = selectedWorld(state, context)?.id;
+  const open = openWorlds(state, context);
   return {
     players: joinedCount(state.slots),
-    worlds: context.worlds.map(({ id, label, color }) => ({
-      id,
-      label,
-      color,
-      picked: id === worldId,
+    people: peopleCount(state.slots),
+    computers: computerSlots(state.slots).length,
+    computerSkill: skillView(state.computerSkill),
+    blockedLevelIds: blockedLevelIds(state, context),
+    worlds: context.worlds.map((world) => ({
+      id: world.id,
+      label: world.label,
+      color: world.color,
+      picked: world.id === worldId,
+      peopleOnly: !open.includes(world),
     })),
     startable: canStart(state, context),
-    focusedRow: LOBBY_ROWS[state.cursor] ?? "start",
-    slots: state.slots.map((device, slot) => ({
-      slot,
-      deviceIndex: device ? deviceIndexOf(inputSourceKey(device)) : -1,
-      deviceLabel: device ? deviceLabel(device) : null,
-      leaveKey: device ? deviceKeys(device).leave : null,
-    })),
+    focusedRow: focusedRow(state),
+    slots: state.slots.map((_, slot) => slotView(state, slot)),
     devices: INPUT_DEVICES.map((device) => ({
       key: inputSourceKey(device),
       label: deviceLabel(device),

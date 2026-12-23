@@ -22,10 +22,34 @@ const entries: LevelLibraryEntry[] = [
   { id: "import:mine", origin: "imported", level: level("Mine"), error: null, memory: "linked" },
 ];
 
+const NONE: ReadonlySet<string> = new Set();
+
 describe("LevelStrip", () => {
+  it("should mark a level people-only and still show it when a computer has joined", () => {
+    render(
+      <LevelStrip
+        entries={entries}
+        selectedId="import:mine"
+        blockedIds={new Set(["/levels/a.html"])}
+        onSelect={vi.fn()}
+        onLoad={vi.fn()}
+      />
+    );
+    const card = screen.getByTestId("lobby-level-card-/levels/a.html");
+    expect(card).toHaveAttribute("aria-disabled", "true");
+    expect(card).toHaveTextContent("People only");
+    expect(screen.getByTestId("lobby-level-card-import:mine")).not.toHaveAttribute("aria-disabled");
+  });
+
   it("should show a card per playable level, the chip on imports, and a load card", () => {
     render(
-      <LevelStrip entries={entries} selectedId="import:mine" onSelect={vi.fn()} onLoad={vi.fn()} />
+      <LevelStrip
+        entries={entries}
+        selectedId="import:mine"
+        blockedIds={NONE}
+        onSelect={vi.fn()}
+        onLoad={vi.fn()}
+      />
     );
     expect(screen.getByRole("img", { name: "Layout of Arena" })).toBeInTheDocument();
     expect(screen.queryByTestId("lobby-level-card-/levels/b.html")).toBeNull();
@@ -48,7 +72,13 @@ describe("LevelStrip", () => {
       memory: "copy",
     }));
     render(
-      <LevelStrip entries={many} selectedId="import:29" onSelect={vi.fn()} onLoad={vi.fn()} />
+      <LevelStrip
+        entries={many}
+        selectedId="import:29"
+        blockedIds={NONE}
+        onSelect={vi.fn()}
+        onLoad={vi.fn()}
+      />
     );
     const strip = screen.getByTestId("lobby-level-strip");
     // The strip is the scroll container and its cards never size it (no page-wide overflow).
@@ -61,7 +91,13 @@ describe("LevelStrip", () => {
     const onSelect = vi.fn();
     const onLoad = vi.fn();
     render(
-      <LevelStrip entries={entries} selectedId="import:mine" onSelect={onSelect} onLoad={onLoad} />
+      <LevelStrip
+        entries={entries}
+        selectedId="import:mine"
+        blockedIds={NONE}
+        onSelect={onSelect}
+        onLoad={onLoad}
+      />
     );
     fireEvent.click(screen.getByTestId("lobby-level-card-/levels/a.html"));
     fireEvent.click(screen.getByTestId("lobby-level-card-load"));

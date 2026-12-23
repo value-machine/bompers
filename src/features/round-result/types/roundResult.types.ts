@@ -1,8 +1,9 @@
 /** Someone who played the finished round. */
 export interface RoundPlayer {
   slot: number;
-  /** The input device in that slot (`inputSourceKey`): wins belong to it, not to the slot. */
-  deviceKey: string;
+  /** Whom a win belongs to: a person's input device (`inputSourceKey`), or a computer's slot. */
+  winsKey: string;
+  isComputer: boolean;
 }
 
 /** How a round ended, as the match reports it. */
@@ -14,7 +15,7 @@ export interface RoundOutcome {
   soloSurvivalSeconds: number | null;
 }
 
-/** Wins since the game was opened, by device key. */
+/** Wins since the game was opened, by `winsKey`. */
 export type WinTally = Map<string, number>;
 
 /** A solo survival time next to the best one on this browser. */

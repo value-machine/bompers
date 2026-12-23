@@ -7,7 +7,7 @@ import { useMusicTrack } from "@/features/sound/api/soundApi";
 import type { Lobby } from "@/features/lobby/hooks/useLobby";
 import { useLobbyInput, type DeviceActivity } from "@/features/lobby/hooks/useLobbyInput";
 import { useStartHold } from "@/features/lobby/hooks/useStartHold";
-import type { LobbyAction } from "@/features/lobby/types/lobby.types";
+import type { LobbyAction, LobbyView } from "@/features/lobby/types/lobby.types";
 import { InputIndicator, PlayerSlotCard } from "@/features/lobby/components/PlayerSlotCard";
 import { LobbyMenu } from "@/features/lobby/components/LobbyMenu";
 
@@ -17,9 +17,10 @@ export interface LobbyScreenProps {
   onStart: (setup: MatchSetup) => void;
 }
 
-const subtitle = (players: number): string => {
-  if (players === 0) return "Press Space (left keys), Enter (right keys) or A (pad) to join.";
-  if (players === 1) return "One player. Friends can still join, or hold Start to play alone.";
+const subtitle = ({ people, players }: Pick<LobbyView, "people" | "players">): string => {
+  if (people === 0) return "Press Space (left keys), Enter (right keys) or A (pad) to join.";
+  if (players === 1)
+    return "One player. Friends can still join, add a computer, or hold Start to play alone.";
   return `${players} players. Up / down picks a row, left / right changes it, join key confirms.`;
 };
 
@@ -47,7 +48,7 @@ export const LobbyScreen = ({ lobby, library, onStart }: LobbyScreenProps) => {
     if (effect === "start") start();
   };
   const activity = useLobbyInput(run, (menus) =>
-    startHold.step(menus, view.players === 1 && view.focusedRow === "start")
+    startHold.step(menus, view.players === 1 && view.people === 1 && view.focusedRow === "start")
   );
 
   const onFile = (file: File, handle?: FileSystemFileHandle): void => {
@@ -61,6 +62,8 @@ export const LobbyScreen = ({ lobby, library, onStart }: LobbyScreenProps) => {
   });
 
   const activityAt = (deviceIndex: number): DeviceActivity | null => activity[deviceIndex] ?? null;
+  // An unplugged pad keeps its slot but does not spawn: never start a round with computers alone.
+  const isSomeoneConnected = view.slots.some((slot) => activityAt(slot.deviceIndex)?.present);
 
   return (
     <div
@@ -71,7 +74,7 @@ export const LobbyScreen = ({ lobby, library, onStart }: LobbyScreenProps) => {
       <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6">
         <header>
           <h1 className="text-3xl font-bold">Who's playing?</h1>
-          <p className="text-muted-foreground">{subtitle(view.players)}</p>
+          <p className="text-muted-foreground">{subtitle(view)}</p>
         </header>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {view.slots.map((slotView) => (
@@ -91,6 +94,7 @@ export const LobbyScreen = ({ lobby, library, onStart }: LobbyScreenProps) => {
           onLoad={() => pickerRef.current?.open()}
           onAction={run}
           startHeld={startHold.progress}
+          canStart={view.startable && isSomeoneConnected}
         />
         <ul
           className="flex flex-wrap gap-3 text-xs text-muted-foreground"

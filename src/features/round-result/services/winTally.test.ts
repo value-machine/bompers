@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { countWin, createWinTally, winsOf } from "@/features/round-result/services/winTally";
 import type { RoundOutcome } from "@/features/round-result/types/roundResult.types";
 
-const round = (winners: number[], ...deviceKeys: string[]): RoundOutcome => ({
+const round = (winners: number[], ...keys: string[]): RoundOutcome => ({
   winners,
-  players: deviceKeys.map((deviceKey, slot) => ({ slot, deviceKey })),
+  players: keys.map((winsKey, slot) => ({ slot, winsKey, isComputer: false })),
   soloSurvivalSeconds: null,
 });
 
@@ -14,8 +14,8 @@ describe("winTally", () => {
     countWin(tally, round([1], "keys", "pad"));
     countWin(tally, round([1], "keys", "pad"));
     expect(winsOf(tally, round([1], "keys", "pad"))).toEqual([
-      { slot: 0, wins: 0 },
-      { slot: 1, wins: 2 },
+      { slot: 0, isComputer: false, wins: 0 },
+      { slot: 1, isComputer: false, wins: 2 },
     ]);
   });
 
@@ -31,8 +31,8 @@ describe("winTally", () => {
     const tally = createWinTally();
     countWin(tally, round([0], "pad", "keys"));
     expect(winsOf(tally, round([], "keys", "pad"))).toEqual([
-      { slot: 0, wins: 0 },
-      { slot: 1, wins: 1 },
+      { slot: 0, isComputer: false, wins: 0 },
+      { slot: 1, isComputer: false, wins: 1 },
     ]);
   });
 });

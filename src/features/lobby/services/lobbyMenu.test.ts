@@ -12,6 +12,7 @@ import type {
 import {
   canStart,
   createLobbyState,
+  focusedRow,
   LOBBY_ROWS,
   reduceLobby,
   selectedLevelId,
@@ -146,6 +147,114 @@ describe("lobbyMenu", () => {
       step: 1,
       wrap: false,
     });
+  });
+});
+
+/** City holds one people-only level; meadow holds one next to an open one (lobby-computers D4–D7). */
+const COMPUTER_CONTEXT: LobbyContext = {
+  playableLevelIds: ["grove", "arena", "works", "bowl"],
+  worlds: [world("meadow", ["grove", "arena"]), world("city", ["works"]), world("snow", ["bowl"])],
+  peopleOnlyLevelIds: new Set(["grove", "works"]),
+};
+
+describe("lobbyMenu computers (lobby-computers D1–D7)", () => {
+  const PAD: InputSource = { kind: "gamepad", padIndex: 0 };
+  const go = (actions: LobbyAction[], start = createLobbyState(DEFAULT_GAME_TUNABLES)) =>
+    actions.reduce((result, action) => reduceLobby(result.state, action, COMPUTER_CONTEXT), {
+      state: start,
+      effect: null,
+    } as { state: LobbyState; effect: LobbyEffect });
+  const add: LobbyAction = { type: "cycle", row: "computers", step: 1 };
+  const take: LobbyAction = { type: "cycle", row: "computers", step: -1 };
+  const kinds = (state: LobbyState) => state.slots.map((holder) => holder?.kind ?? null);
+  const onRow = (state: LobbyState, row: string): LobbyState => ({
+    ...state,
+    cursor: LOBBY_ROWS.findIndex((one) => one === row),
+  });
+
+  it("should add and take away computers with left and right when a player is on the row", () => {
+    const joined = onRow(go([press(PAD, "confirm")]).state, "computers");
+    const two = go([press(PAD, "right"), press(PAD, "right")], joined).state;
+    expect(kinds(two)).toEqual(["gamepad", "computer", "computer", null]);
+    const full = go([press(PAD, "right"), press(PAD, "right")], two).state;
+    expect(kinds(full)).toEqual(["gamepad", "computer", "computer", "computer"]);
+    expect(kinds(go([press(PAD, "left")], full).state)).toEqual(kinds(two));
+    // Confirm adds one, and from full goes back to none.
+    expect(kinds(go([press(PAD, "confirm")], full).state)).toEqual(["gamepad", null, null, null]);
+    expect(kinds(go([press(PAD, "left"), press(PAD, "left")], joined).state)).toEqual(
+      kinds(joined)
+    );
+  });
+
+  it("should always leave a place for a person when nobody has joined yet", () => {
+    const { state } = go([add, add, add, add]);
+    expect(kinds(state)).toEqual(["computer", "computer", "computer", null]);
+    expect(canStart(state, COMPUTER_CONTEXT)).toBe(false);
+    expect(go([{ type: "activate", row: "start" }], state).effect).toBeNull();
+  });
+
+  it("should give a joining person the last computer's place when all are taken", () => {
+    const full = go([press(LEFT, "confirm"), add, add, add]).state;
+    expect(kinds(go([press(RIGHT, "confirm")], full).state)).toEqual([
+      "keyboard",
+      "computer",
+      "computer",
+      "keyboard",
+    ]);
+  });
+
+  it("should start with one press when a person plays against a computer", () => {
+    const { effect } = go([press(LEFT, "confirm"), add, { type: "activate", row: "start" }]);
+    expect(effect).toBe("start");
+  });
+
+  it("should skip the skill row while there is no computer and step it when there is", () => {
+    const alone = onRow(go([press(LEFT, "confirm")]).state, "computers");
+    expect(focusedRow(go([press(LEFT, "down")], alone).state)).toBe("world");
+    const withComputer = go([add, press(LEFT, "down")], alone).state;
+    expect(focusedRow(withComputer)).toBe("computerSkill");
+    expect(go([press(LEFT, "right")], withComputer).state.computerSkill).toBe("hard");
+    // The last computer goes while the cursor is on its row: the cursor stays on a row that is there.
+    const gone = go([take], withComputer).state;
+    expect(focusedRow(gone)).toBe("computers");
+    expect(focusedRow(go([press(LEFT, "down")], gone).state)).toBe("world");
+  });
+
+  it("should keep the cursor on the computers row when the skill row went away and came back", () => {
+    const joined = go([
+      press(LEFT, "confirm"),
+      add,
+      { type: "activate", row: "computerSkill" },
+      { type: "leave", slot: 1 },
+      press(LEFT, "right"),
+    ]).state;
+    expect(kinds(joined)).toEqual(["keyboard", "computer", null, null]);
+    expect(focusedRow(joined)).toBe("computers");
+  });
+
+  it("should leave a people-only level when a computer joins and return to it when it goes", () => {
+    const chosen = go([{ type: "selectLevel", levelId: "grove" }]).state;
+    const joined = go([add], chosen).state;
+    expect(selectedLevelId(joined, COMPUTER_CONTEXT)).toBe("arena");
+    expect(selectedLevelId(go([take], joined).state, COMPUTER_CONTEXT)).toBe("grove");
+  });
+
+  it("should leave a world with only people-only levels when a computer joins", () => {
+    const city = go([{ type: "selectWorld", worldId: "city" }]).state;
+    expect(selectedLevelId(city, COMPUTER_CONTEXT)).toBe("works");
+    const joined = go([add], city).state;
+    expect(selectedWorld(joined, COMPUTER_CONTEXT)?.id).toBe("meadow");
+    expect(selectedLevelId(joined, COMPUTER_CONTEXT)).toBe("arena");
+  });
+
+  it("should never reach a people-only level or world by stepping or tapping when a computer has joined", () => {
+    const joined = go([add]).state;
+    const level: LobbyAction = { type: "cycle", row: "level", step: 1 };
+    const next: LobbyAction = { type: "cycle", row: "world", step: 1 };
+    expect(selectedLevelId(go([level], joined).state, COMPUTER_CONTEXT)).toBe("arena");
+    expect(selectedWorld(go([next], joined).state, COMPUTER_CONTEXT)?.id).toBe("snow");
+    expect(go([{ type: "selectLevel", levelId: "grove" }], joined).state).toEqual(joined);
+    expect(go([{ type: "selectWorld", worldId: "city" }], joined).state).toEqual(joined);
   });
 });
 

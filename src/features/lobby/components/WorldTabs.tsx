@@ -32,21 +32,27 @@ export const WorldTabs = ({ worlds, onSelect }: WorldTabsProps) => {
           key={world.id}
           type="button"
           aria-pressed={world.picked}
+          aria-disabled={world.peopleOnly || undefined}
           data-testid={`lobby-world-tab-${world.id}`}
           onMouseDown={keepFocus}
           onClick={() => onSelect(world.id)}
           className={cn(
             "flex shrink-0 items-center gap-1.5 rounded-full border-2 border-border px-3 py-1 text-sm font-semibold transition-colors duration-(--duration-fast)",
+            world.peopleOnly && "cursor-default text-muted-foreground",
             world.picked && "border-foreground bg-card elevation-md"
           )}
         >
           <span
             aria-hidden="true"
-            className="size-3 rounded-full border-2 border-foreground"
+            className={cn(
+              "size-3 rounded-full border-2 border-foreground",
+              world.peopleOnly && "opacity-40 grayscale"
+            )}
             // The world's colour is data (its theme's sky), not a design token.
             style={{ backgroundColor: world.color }}
           />
           {world.label}
+          {world.peopleOnly && <span className="font-normal">· People only</span>}
         </button>
       ))}
     </div>

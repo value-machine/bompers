@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A computer player. `botInput(view, slot, memory)` returns the `PlayerInput` a person in that slot might give on this step, and the memory for the next step. It plays through the same input as everyone else and never touches the round. Nothing in the game uses it yet: it runs headlessly for the soak (`bot-soak`). Offering bots in the lobby is a later lap with an owner pick.
+A computer player. `botInput(view, slot, memory)` returns the `PlayerInput` a person in that slot might give on this step, and the memory for the next step. It plays through the same input as everyone else and never touches the round. The match plays the lobby's computers with it (lobby-computers), and the soak runs it headlessly (`bot-soak`).
 
 ## Structure
 
@@ -23,8 +23,8 @@ A computer player. `botInput(view, slot, memory)` returns the `PlayerInput` a pe
 ## Dependencies
 
 - Types and queries of `arena`, `player`, `combat`, `dive`, `fire`, `blob-fire`, `ice`, `bombs`, `collectibles`, `fixed-pickups` through their `api/` files. Shared: `PlayerInput`, `nextRandom`, `fallSpeed`, tunables.
-- Not `match`: `GameState` fits `BotView` as it is, so match can use bots later without an import cycle. Only the test runs a real round.
-- Used by `bot-soak`.
+- Not `match`: `GameState` fits `BotView` as it is, so match uses bots (through `computer-players`) without an import cycle. In this feature only the test runs a real round.
+- Used by `computer-players` and `bot-soak`.
 
 ## Decisions
 
@@ -41,4 +41,3 @@ A computer player. `botInput(view, slot, memory)` returns the `PlayerInput` a pe
 - It knows nothing about moving parts' motion, balls or karts: pistons crush it, and it learns of a ball or kart only by running into it. It never drives.
 - Without a pathfinder it gives up on a pickup it gets no closer to for 1.6 s and wanders for a moment. See the levels it plays badly in `src/features/bot-soak/README.md`.
 - It never crouches, though a crouch takes no damage from a one-chunk hit, and never rocket-jumps.
-- For a lobby lap: `isRestartPress` (match) accepts a jump from any slot, so a jumping bot would restart a finished round.

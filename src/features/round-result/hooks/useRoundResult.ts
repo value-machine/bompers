@@ -18,7 +18,7 @@ export interface RoundResultView {
   /** The winner whose colour the title wears; null for a draw or a round alone. */
   winnerSlot: number | null;
   /** Wins so far per player of the round; empty for a round alone. */
-  wins: readonly { slot: number; wins: number }[];
+  wins: readonly { slot: number; isComputer: boolean; wins: number }[];
   /** "New best!" or the best time so far, after a solo survival round; else null. */
   best: string | null;
   /** The result has been up long enough: choices count from now on. */

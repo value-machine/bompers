@@ -27,6 +27,8 @@ export interface LobbyMenuProps {
   onAction: (action: LobbyAction) => void;
   /** 0–1 of a lone player's hold on Start. */
   startHeld: number;
+  /** A level to play and a connected person. */
+  canStart: boolean;
 }
 
 const Row = ({
@@ -57,17 +59,20 @@ const Row = ({
 const Stepper = ({
   row,
   value,
+  names = [`Previous ${row}`, `Next ${row}`],
   onAction,
 }: {
   row: LobbyRow;
   value: ReactNode;
+  /** What the left and right buttons are called for a screen reader. */
+  names?: readonly [string, string];
   onAction: (action: LobbyAction) => void;
 }) => (
   <>
     <Button
       size="icon"
       variant="ghost"
-      aria-label={`Previous ${row}`}
+      aria-label={names[0]}
       onMouseDown={keepFocus}
       onClick={() => onAction({ type: "cycle", row, step: -1 })}
     >
@@ -79,7 +84,7 @@ const Stepper = ({
     <Button
       size="icon"
       variant="ghost"
-      aria-label={`Next ${row}`}
+      aria-label={names[1]}
       onMouseDown={keepFocus}
       onClick={() => onAction({ type: "cycle", row, step: 1 })}
     >
@@ -131,23 +136,25 @@ const WeaponToggles = ({
 );
 
 /**
- * Start: one press with two or more players. A player alone holds it for a second while it fills,
+ * Start: one press with two or more players, computers included. A player alone holds it for a second while it fills,
  * so a second tap on the join key never starts a round by accident (owner, options page 3A).
  */
 const StartButton = ({
-  view: { players, startable },
+  view: { players, people },
+  canStart,
   held,
   onAction,
 }: {
   view: LobbyView;
+  canStart: boolean;
   held: number;
   onAction: (action: LobbyAction) => void;
 }) => {
   const activate = (): void => onAction({ type: "activate", row: "start" });
-  if (players !== 1) {
+  if (players !== 1 || people === 0) {
     return (
-      <Button key="press" disabled={!startable} onMouseDown={keepFocus} onClick={activate}>
-        {players === 0 ? "Join to start" : `Start match (${players} players)`}
+      <Button key="press" disabled={!canStart} onMouseDown={keepFocus} onClick={activate}>
+        {people === 0 ? "Join to start" : `Start match (${players} players)`}
       </Button>
     );
   }
@@ -157,7 +164,7 @@ const StartButton = ({
       key="hold"
       variant="outline"
       className="relative touch-none overflow-hidden select-none"
-      disabled={!startable}
+      disabled={!canStart}
       onMouseDown={keepFocus}
       onPointerDown={activate}
       onContextMenu={keepFocus}
@@ -174,7 +181,7 @@ const StartButton = ({
 };
 
 /**
- * The shared menu: world, level, load a level file, match length, weapons, gravity, start, then the music and
+ * The shared menu: computers and their skill, world, level, load a level file, match length, weapons, gravity, start, then the music and
  * sound volumes (player preferences, below start). Joined players
  * drive it with their own controls (the highlighted row is the cursor); every row also works
  * with the pointer.
@@ -187,6 +194,7 @@ export const LobbyMenu = ({
   onLoad,
   onAction,
   startHeld,
+  canStart,
 }: LobbyMenuProps) => {
   const { selectedLevel, worldEntries, view } = lobby;
   const { focusedRow } = view;
@@ -200,6 +208,24 @@ export const LobbyMenu = ({
       data-testid="lobby-menu"
       data-menu-focus={menuFocus}
     >
+      <Row row="computers" label="Computers" focused={focusedRow === "computers"}>
+        <Stepper
+          row="computers"
+          names={["Fewer computers", "More computers"]}
+          onAction={onAction}
+          value={view.computers}
+        />
+      </Row>
+      {view.computers > 0 && (
+        <Row row="computerSkill" label="Computer skill" focused={focusedRow === "computerSkill"}>
+          <Stepper
+            row="computerSkill"
+            names={["Previous computer skill", "Next computer skill"]}
+            onAction={onAction}
+            value={view.computerSkill.label}
+          />
+        </Row>
+      )}
       <Row row="world" label="World" focused={focusedRow === "world"}>
         <WorldTabs
           worlds={view.worlds}
@@ -210,6 +236,7 @@ export const LobbyMenu = ({
         {selectedLevel ? (
           <LevelStrip
             entries={worldEntries}
+            blockedIds={view.blockedLevelIds}
             selectedId={selectedLevel.id}
             onSelect={(levelId) => onAction({ type: "selectLevel", levelId })}
             onLoad={onLoad}
@@ -250,7 +277,7 @@ export const LobbyMenu = ({
         )}
       </Row>
       <Row row="start" label="" focused={focusedRow === "start"}>
-        <StartButton view={view} held={startHeld} onAction={onAction} />
+        <StartButton canStart={canStart} view={view} held={startHeld} onAction={onAction} />
       </Row>
       <Row row="musicVolume" label="Music" focused={focusedRow === "musicVolume"}>
         <Stepper row="musicVolume" onAction={onAction} value={view.musicVolume} />

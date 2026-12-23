@@ -20,8 +20,8 @@ const VIEW: RoundResultView = {
   title: "P1 wins!",
   winnerSlot: 0,
   wins: [
-    { slot: 0, wins: 1 },
-    { slot: 1, wins: 2 },
+    { slot: 0, isComputer: false, wins: 1 },
+    { slot: 1, isComputer: false, wins: 2 },
   ],
   best: null,
   unlocked: true,
