@@ -1,18 +1,38 @@
 [
   {
-    "title": "Positional gravity and multi-planet levels",
-    "description": "Owner: gravity that can be shifted and pointed at certain points (gravity wells), so a level can have several planets you jump between. Level-file syntax for gravity sources, player movement/jump/ground frame relative to local gravity, projectiles and debris under it, prompt + example level. Size M-L, cut into laps. Later.",
+    "title": "Crouch should block rockets and bombs (owner decides)",
+    "description": "Confirmed bug, 2026-12-23: the GDD says crouching halves all damage, rounded down (1 becomes 0), but a crouched blob loses a heart to a blast, because the hit reaction ends the crouch before the damage is counted. The fix is XS, but it makes a crouched blob immune to rockets, and to bombs in survival, where crouching on the stone core could then last forever. Owner picks: follow the GDD everywhere, everywhere except survival bombs, or keep blasts hurting and change the GDD. Until then the key bubble from #172 says \"crouch, less damage\" after a blast too, where it is not true: if blasts keep hurting, the bubble must skip them.",
     "status": "to-do"
   },
   {
-    "title": "Show the saved mute state on screen",
-    "description": "The M key mutes all audio and the mute is saved in localStorage, but nothing on screen shows it. Likely cause of the owner's \"audio broke on production\" scare (fixed by clearing site data; preview origins had no saved mute). Show a visible muted indicator (lobby + match) and an easy way to unmute; consider not persisting mute, or persisting with the indicator. Size XS/S.",
+    "title": "Kill credit for a freeze or a shove (owner decides)",
+    "description": "Left open by #173: a rival who falls off after being frozen or shoved counts for nobody. Owner picks: both count, only a freeze counts (recommended), or neither, as it is. Size XS.",
+    "status": "to-do"
+  },
+  {
+    "title": "Performance: the worst frames, measured",
+    "description": "The benchmark (`pnpm perf:bench`) and the frost redraw fix landed in #174. Next, proven by it: Tree Grove with 6 fires, worst frame about 90 ms, half of it terrain tiles redrawn on one shared beat. Then only what the benchmark proves, one PR per fix, no visible change. Size S per lap.",
     "status": "in-progress"
   },
   {
-    "title": "Unlock audio on gamepad input",
-    "description": "The AudioContext only resumes on keydown or pointerdown, so a player who only uses a gamepad hears nothing. Resume it on the first gamepad button press too. Size XS.",
+    "title": "Computer players, step 1: a brain that plays the sim",
+    "description": "No opponent exists for one player, and nothing measures weapon balance. A bot that turns game state into the same PlayerInput a person gives: chase, headbutt, shoot, dodge, stay off edges and out of fire. This lap is not visible in the game: it is used headlessly for bot-versus-bot balance numbers and long soak runs. Offering bots in the lobby is a later lap with an options page. Size M.",
     "status": "in-progress"
+  },
+  {
+    "title": "A tense last 30 seconds: options",
+    "description": "From the 2026-12-23 audit. In the last 30 s only the music and the timer change; no rule does, and there is no comeback, overtime or leader marker. A tie is a draw. Point orbs can be worth as much as 15 kills a round. Needs bot balance numbers first, then an options page. Size S.",
+    "status": "to-do"
+  },
+  {
+    "title": "Computer players in the lobby: options page",
+    "description": "After step 1 has numbers. How a player adds a bot, how strong it is and how it looks are visible, so an options page comes first. Size of the page S; build later.",
+    "status": "to-do"
+  },
+  {
+    "title": "Positional gravity and multi-planet levels",
+    "description": "Owner: gravity that can be shifted and pointed at certain points (gravity wells), so a level can have several planets you jump between. Level-file syntax for gravity sources, player movement/jump/ground frame relative to local gravity, projectiles and debris under it, prompt + example level. Size M-L, cut into laps. Later.",
+    "status": "to-do"
   },
   {
     "title": "Ice lap 4: look polish",
@@ -48,10 +68,5 @@
     "title": "Physics objects (whole-object state)",
     "description": "Owner rule (#125, level-objects README): terrain objects (trees) are partially destructible but never move; physics objects move and fall but burn/freeze/damage apply to the whole object, never per sample. Build the first physics objects (e.g. crate, ball, log) as rigid bodies with whole-object state. Feasibility numbers from the tree-physics check are in the README. Size M. Later. Owner: start with a ball, a car later. Every object must be placeable from a level file and taught in the level prompt (vision § Levels). In progress (thread: physics-objects).",
     "status": "in-progress"
-  },
-  {
-    "title": "Concept (not ready for dev): bomb survival mode",
-    "description": "Owner concept, from their own LittleBigPlanet bomb-survival levels. A co-op survival mode: different kinds of bombs fall from the sky; the score rises with time survived; players share a limited number of lives and the run ends when everyone is out; the level is destructible, so the falling bombs break it down as the run goes on. Fits what bompers already has: destructible terrain, rockets and blast craters, sky drops (crate drop points), lives and respawn, physics objects. Open questions before refining: bomb kinds and their tells, difficulty ramp, scoring (time, combos, near misses), shared vs per-player lives, whether it is a match setting or its own mode, which levels suit it, and how it is taught in the level prompt. Status: concept only; refine with the owner before any build.",
-    "status": "to-do"
   }
 ]

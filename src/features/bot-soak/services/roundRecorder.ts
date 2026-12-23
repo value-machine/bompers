@@ -117,8 +117,10 @@ export function createRoundRecorder(): RoundRecorder {
       tallyOf("freeze-ray").damage += frost;
     }
     memory.health.set(hit.victimSlot, hit.healthLeft);
-    if (hit.byPlayerSlot === null) memory.lastAttack.delete(hit.victimSlot);
-    else memory.lastAttack.set(hit.victimSlot, attack);
+    // As combat does: only another player's hit takes over the credit for a later fall.
+    if (hit.byPlayerSlot !== null && hit.byPlayerSlot !== hit.victimSlot) {
+      memory.lastAttack.set(hit.victimSlot, attack);
+    }
     if (hit.healthLeft === 0) tally.knockouts += 1;
   };
 

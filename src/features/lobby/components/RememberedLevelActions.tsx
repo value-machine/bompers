@@ -1,3 +1,4 @@
+import { keepFocus } from "@/shared/utils/keepFocus";
 import { Button } from "@/components/common/Button";
 import type {
   LevelLibrary,
@@ -13,9 +14,6 @@ const MEMORY_NOTE: Record<LevelMemoryState, string> = {
   needsPermission: "Playing the saved copy. Relink to read your file again.",
   missing: "File not found. Playing the saved copy.",
 };
-
-/** Pointer clicks must not move focus: Space / Enter belong to the players, not a button. */
-const keepFocus = (event: { preventDefault: () => void }): void => event.preventDefault();
 
 export interface RememberedLevelActionsProps {
   /** The picked level; only imported levels (with `memory`) show actions. */

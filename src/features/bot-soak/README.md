@@ -37,3 +37,30 @@ Run it: `pnpm soak:bots` (`--rounds 10 --bots 2 --skill 0.7 --levels start-arena
 - Its own feature, started by a script, so it never joins the default suite and needs no new package (bot-brain D3).
 - Two bots per round unless asked otherwise (bot-brain D7).
 - Survival levels are tabled apart: they score seconds survived (bot-brain D9).
+- Each round passes its seed as the match's `roundSeed`, so every survival round drops its own bombs. Rounds start at "GO!" (`opensReady` off): the ready phase is not measured.
+
+## First measurement (2026-12-23, v0.45.0 with #170–#177)
+
+88 rounds: 8 per built-in level, 2 bots, skill 0.7, seeds 1–8 (`pnpm soak:bots --rounds 8`). A hint, not proof. Versus levels only:
+
+| attack | damage | knockouts | knocked off | pickups | damage / pickup | KO + off / pickup |
+| --- | --- | --- | --- | --- | --- | --- |
+| headbutt | 2609 | 581 | 106 | – | – | – |
+| rocket launcher | 363 | 58 | 10 | 320 | 1.13 | 0.21 |
+| homing launcher | 183 | 28 | 14 | 166 | 1.10 | 0.25 |
+| freeze ray | 78 | 0 | 0 | 308 | 0.25 | 0.00 |
+| torch | 71 | 18 | 0 | 318 | 0.22 | 0.06 |
+| kart | 3 | 0 | 0 | – | – | – |
+
+Points: 1618 from knockouts, 444 from orbs. No thrown error, no NaN. Skill 1 beat skill 0 in 11 of 12 rounds.
+
+What skews it: an unarmed bot headbutts at every chance, which also blows its flames off before the torch hurts; and a bot has to walk up close for the torch and the freeze ray, which costs it most of their three seconds.
+
+**Levels it plays badly**
+
+- Tree Grove: hardly any fighting; it gets caught between trunks and branches.
+- Bobsled Run: rarely reaches a crate; it does not know the roll the level is built around.
+- Piston Works: about one crush by the pistons per round, few crates.
+- Crystal Gap: few orbs and 1.6 falls per round over its wide gaps.
+- Ball Playground: fine on the flat, but bots hang on the balls in the pit. A blob lying on a ball is not `grounded`, so it cannot jump there; that is the game's doing (player / physics-objects), not only the bot's.
+- Bomb Meadow: it steps out from under bombs only a little; rounds end after about 35 s.

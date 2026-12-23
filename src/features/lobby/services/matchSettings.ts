@@ -85,9 +85,5 @@ export function effectiveSettings(
   };
 }
 
-/** `3:00`-style label. */
-export const formatDuration = (seconds: number): string =>
-  `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
-
 /** `1.25×`-style label. */
 export const formatGravity = (scale: number): string => `${Number(scale.toFixed(2))}×`;

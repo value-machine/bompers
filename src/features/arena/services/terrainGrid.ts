@@ -6,6 +6,7 @@ import { unposePoint } from "@/shared/utils/levelMotion";
 import {
   EMPTY_CELL,
   type MoverBody,
+  type SampleBox,
   type TerrainCellSlot,
   type TerrainGrid,
 } from "@/features/arena/types/arena.types";
@@ -61,8 +62,17 @@ export function createTerrainGrid(size: TerrainGridSize): TerrainGrid {
   const chunkCells = size.chunkCells ?? DEFAULT_CHUNK_CELLS;
   const chunksX = Math.ceil(size.widthCells / chunkCells);
   const chunksY = Math.ceil(size.heightCells / chunkCells);
-  const dirtyChunks = new Set<number>();
-  for (let i = 0; i < chunksX * chunksY; i += 1) dirtyChunks.add(i);
+  const dirtyChunks = new Map<number, SampleBox>();
+  for (let i = 0; i < chunksX * chunksY; i += 1) {
+    const minX = (i % chunksX) * chunkCells;
+    const minY = Math.floor(i / chunksX) * chunkCells;
+    dirtyChunks.set(i, {
+      minX,
+      minY,
+      maxX: Math.min(size.widthCells, minX + chunkCells) - 1,
+      maxY: Math.min(size.heightCells, minY + chunkCells) - 1,
+    });
+  }
   const count = size.widthCells * size.heightCells;
   return {
     cellSize: size.cellSize,
@@ -80,6 +90,7 @@ export function createTerrainGrid(size: TerrainGridSize): TerrainGrid {
     chunkVersions: new Uint32Array(chunksX * chunksY),
     frozen: new Uint8Array(count),
     frozenVersion: 0,
+    chunkFrozenVersions: new Uint32Array(chunksX * chunksY),
     frozenFriction: size.frozenFriction ?? 1,
     movers: [],
   };
@@ -142,17 +153,26 @@ export function writeSample(grid: TerrainGrid, write: SampleWrite): boolean {
   grid.cells[index] = slot;
   grid.distance[index] = distance;
   // Terrain that is gone is not frozen terrain.
-  if (slot === EMPTY_CELL && grid.frozen[index] === 1) {
-    grid.frozen[index] = 0;
-    grid.frozenVersion += 1;
-  }
-  markShapeChanged(grid, chunkIndexOfCell(grid, cx, cy));
+  if (slot === EMPTY_CELL && grid.frozen[index] === 1) writeFrozen(grid, index, 0);
+  markShapeChanged(grid, cx, cy);
   return true;
 }
 
-/** Records a changed sample in `chunk`: dirty for the renderer, and every shape version bumped. */
-function markShapeChanged(grid: TerrainGrid, chunk: number): void {
-  grid.dirtyChunks.add(chunk);
+/** The one write of a frozen flag: the versions that tell layers about it change with it. */
+function writeFrozen(grid: TerrainGrid, index: number, flag: 0 | 1): void {
+  grid.frozen[index] = flag;
+  grid.frozenVersion += 1;
+  const cy = Math.floor(index / grid.widthCells);
+  const chunk = chunkIndexOfCell(grid, index % grid.widthCells, cy);
+  grid.chunkFrozenVersions[chunk] = (grid.chunkFrozenVersions[chunk] ?? 0) + 1;
+}
+
+/** Records a changed sample: dirty for the renderer, and every shape version bumped. */
+function markShapeChanged(grid: TerrainGrid, cx: number, cy: number): void {
+  const chunk = chunkIndexOfCell(grid, cx, cy);
+  const dirty = grid.dirtyChunks.get(chunk);
+  if (dirty) growBox(dirty, cx, cy);
+  else grid.dirtyChunks.set(chunk, { minX: cx, minY: cy, maxX: cx, maxY: cy });
   grid.chunkVersions[chunk] = (grid.chunkVersions[chunk] ?? 0) + 1;
   grid.shapeVersion += 1;
 }
@@ -171,8 +191,7 @@ export function setSampleFrozen(grid: TerrainGrid, index: number, frozen: boolea
   const next = frozen ? 1 : 0;
   if (grid.frozen[index] === next) return false;
   if (frozen && (grid.cells[index] ?? EMPTY_CELL) === EMPTY_CELL) return false;
-  grid.frozen[index] = next;
-  grid.frozenVersion += 1;
+  writeFrozen(grid, index, next);
   return true;
 }
 
@@ -192,17 +211,26 @@ export function thawAround(grid: TerrainGrid, index: number, radius: number): nu
   return thawed;
 }
 
+/**
+ * The samples within the band of one, nearest first: their offset and how far away they are, in
+ * samples. Kept ready because field upkeep looks through it for every sample around a burn-out or
+ * a crater (fire-frame-perf D1).
+ */
+const BAND_WINDOW: readonly { dx: number; dy: number; steps: number }[] = Array.from(
+  { length: (FIELD_BAND_SAMPLES * 2 + 1) ** 2 },
+  (_, i) => {
+    const dx = (i % (FIELD_BAND_SAMPLES * 2 + 1)) - FIELD_BAND_SAMPLES;
+    const dy = Math.floor(i / (FIELD_BAND_SAMPLES * 2 + 1)) - FIELD_BAND_SAMPLES;
+    return { dx, dy, steps: Math.hypot(dx, dy) };
+  }
+).sort((a, b) => a.steps - b.steps);
+
 /** Distance from a sample centre to the nearest empty sample centre within the band (else beyond). */
 export function nearestEmptyDistance(grid: TerrainGrid, cx: number, cy: number): number {
-  const reach = FIELD_BAND_SAMPLES;
-  let best = Infinity;
-  for (let dy = -reach; dy <= reach; dy += 1) {
-    for (let dx = -reach; dx <= reach; dx += 1) {
-      if (getCellSlot(grid, cx + dx, cy + dy) !== EMPTY_CELL) continue;
-      best = Math.min(best, Math.hypot(dx, dy));
-    }
+  for (const { dx, dy, steps } of BAND_WINDOW) {
+    if (getCellSlot(grid, cx + dx, cy + dy) === EMPTY_CELL) return steps * grid.cellSize;
   }
-  return Number.isFinite(best) ? best * grid.cellSize : (reach + 1) * grid.cellSize;
+  return (FIELD_BAND_SAMPLES + 1) * grid.cellSize;
 }
 
 /**
@@ -331,14 +359,6 @@ export interface ClearedLook {
   cells: number;
 }
 
-/** Inclusive sample range a write touched (empty when `minX > maxX`). */
-export interface SampleBox {
-  minX: number;
-  minY: number;
-  maxX: number;
-  maxY: number;
-}
-
 /**
  * What a blast removed: total samples, the count per material + colour (destroy effects /
  * sounds), and the box of samples it wrote (the region a later loose-parts check floods, D20).
@@ -448,15 +468,16 @@ const AIR_TOLERANCE = 0.05;
  * and is exact where the neighbour faces it (terrain-curves D9).
  */
 function airDistance(grid: TerrainGrid, cx: number, cy: number): number {
-  const reach = FIELD_BAND_SAMPLES;
   const band = fieldBand(grid);
   let best = -band;
-  for (let dy = -reach; dy <= reach; dy += 1) {
-    for (let dx = -reach; dx <= reach; dx += 1) {
-      if (getCellSlot(grid, cx + dx, cy + dy) === EMPTY_CELL) continue;
-      const solid = sampleDistance(grid, cx + dx, cy + dy);
-      best = Math.max(best, solid - Math.hypot(dx, dy) * grid.cellSize);
-    }
+  for (const { dx, dy, steps } of BAND_WINDOW) {
+    const away = steps * grid.cellSize;
+    // No sample is deeper than the band, so none from here on can come out better.
+    if (band - away + EDGE_EPSILON <= best) break;
+    if (!inGrid(grid, cx + dx, cy + dy)) continue;
+    const index = (cy + dy) * grid.widthCells + cx + dx;
+    if (grid.cells[index] === EMPTY_CELL) continue;
+    best = Math.max(best, grid.distance[index]! - away);
   }
   return Math.min(-EDGE_EPSILON, best);
 }
@@ -618,10 +639,18 @@ function partFrictionAt(grid: TerrainGrid, p: Vec2): number | null {
  * exactly when a sample there does, so a layer can tell that its part of the terrain changed
  * without taking the terrain renderer's dirty chunks.
  */
-export function boxShapeVersion(
-  grid: TerrainGrid,
-  box: { minX: number; minY: number; maxX: number; maxY: number }
-): number {
+export const boxShapeVersion = (grid: TerrainGrid, box: SampleBox): number =>
+  sumChunksInBox(grid, grid.chunkVersions, box);
+
+/**
+ * How often what a layer over the frozen ground draws from has changed in a box: its samples or
+ * their frozen flags.
+ */
+export const boxFrostVersion = (grid: TerrainGrid, box: SampleBox): number =>
+  boxShapeVersion(grid, box) + sumChunksInBox(grid, grid.chunkFrozenVersions, box);
+
+/** The sum of a per-chunk count over the chunks a box of samples touches. */
+function sumChunksInBox(grid: TerrainGrid, perChunk: Uint32Array, box: SampleBox): number {
   const last = { x: grid.chunksX - 1, y: grid.chunksY - 1 };
   const x0 = Math.max(0, Math.floor(box.minX / grid.chunkCells));
   const x1 = Math.min(last.x, Math.floor(box.maxX / grid.chunkCells));
@@ -629,14 +658,18 @@ export function boxShapeVersion(
   const y1 = Math.min(last.y, Math.floor(box.maxY / grid.chunkCells));
   let sum = 0;
   for (let y = y0; y <= y1; y += 1) {
-    for (let x = x0; x <= x1; x += 1) sum += grid.chunkVersions[y * grid.chunksX + x] ?? 0;
+    for (let x = x0; x <= x1; x += 1) sum += perChunk[y * grid.chunksX + x] ?? 0;
   }
   return sum;
 }
 
-/** Returns the dirty chunk indices and clears the set (called by the renderer). */
-export function takeDirtyChunks(grid: TerrainGrid): number[] {
-  const dirty = [...grid.dirtyChunks];
+/**
+ * The boxes of the samples whose slot or distance changed since the last call, one per chunk
+ * (called by the terrain renderer). Every changed sample is in one (`writeSample` is the one
+ * write, distance upkeep included).
+ */
+export function takeDirtyBoxes(grid: TerrainGrid): SampleBox[] {
+  const dirty = [...grid.dirtyChunks.values()];
   grid.dirtyChunks.clear();
   return dirty;
 }

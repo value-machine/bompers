@@ -553,5 +553,35 @@
     "title": "Dash: easier to aim, always registers, cooldown feedback",
     "description": "Owner: the bash/dive attack is so hard to aim that players almost never land it; sometimes the input does not register. A blob with its feet on the ground must always be able to dash. Pressing it on cooldown must give a juice notice (visual + sound) that the press was seen but cannot be used yet. Magnetism with lead (B) + cooldown clink landed; owner tests it, then a bigger dash hit reach is added or combined if aiming is still too hard (thread: dash-feel).",
     "status": "done"
+  },
+  {
+    "title": "Show the saved mute state on screen",
+    "description": "The M key mutes all audio and the mute is saved in localStorage, but nothing on screen shows it. Likely cause of the owner's \"audio broke on production\" scare (fixed by clearing site data; preview origins had no saved mute). Show a visible muted indicator (lobby + match) and an easy way to unmute; consider not persisting mute, or persisting with the indicator. Size XS/S.",
+    "status": "done"
+  },
+  {
+    "title": "Unlock audio on gamepad input",
+    "description": "The AudioContext only resumes on keydown or pointerdown, so a player who only uses a gamepad hears nothing. Resume it on the first gamepad button press too. Size XS.",
+    "status": "done"
+  },
+  {
+    "title": "Keep a match alive: loop errors, rematch leak, hidden tab",
+    "description": "From the 2026-12-23 audit. One error thrown inside the frame loop stops the Pixi ticker for good, so the match freezes. Backdrop textures baked each round are not destroyed on a rematch and pile up until the lobby. A hidden tab stops the sim and resumes it live, without a pause. After a WebGL context loss the baked backdrop probably comes back blank (inferred, prove it first). Size S. Result: #170.",
+    "status": "done"
+  },
+  {
+    "title": "Fair credit and fair respawns",
+    "description": "From the 2026-12-23 audit. Burning the ground under a rival, and freezing or shoving them off an edge, gives no kill credit, and any uncredited hit wipes the earlier attacker. Respawns ignore destroyed ground, so late in Bomb Meadow a blob can respawn above a hole. Bomb positions are seeded by level id, so every rematch drops the same pattern: seed per round. Size S. Result: #173. Credit for a freeze or a shove is its own task.",
+    "status": "done"
+  },
+  {
+    "title": "Between rounds and first minutes: options page",
+    "description": "From the 2026-12-23 audit. Players are never taught that unarmed fire is the dive, or wall jump, rocket jump, crouch and roll. Changing level after a round takes 11 presses. Wins are not kept across rounds. One player can start alone by a double tap, and there is no countdown. All of it is visible, so an options page comes first and nothing is built before the owner picks. Size of the page S; builds later. Result: owner picked 1A, 2A, 3A; built in #171 (round start, result screen, hold to start alone) and #172 (key bubbles).",
+    "status": "done"
+  },
+  {
+    "title": "Concept (not ready for dev): bomb survival mode",
+    "description": "Owner concept, from their own LittleBigPlanet bomb-survival levels. A co-op survival mode: different kinds of bombs fall from the sky; the score rises with time survived; players share a limited number of lives and the run ends when everyone is out; the level is destructible, so the falling bombs break it down as the run goes on. Fits what bompers already has: destructible terrain, rockets and blast craters, sky drops (crate drop points), lives and respawn, physics objects. Open questions before refining: bomb kinds and their tells, difficulty ramp, scoring (time, combos, near misses), shared vs per-player lives, whether it is a match setting or its own mode, which levels suit it, and how it is taught in the level prompt. Status: concept only; refine with the owner before any build. Result: shipped as the survival rule and Bomb Meadow.",
+    "status": "done"
   }
 ]

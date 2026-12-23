@@ -71,7 +71,13 @@ export interface VolumeEffect {
 }
 
 /** What the screen must do after an action (side effects stay out of the reducer). */
-export type LobbyEffect = "start" | "pickFile" | VolumeEffect | null;
+export type LobbyEffect =
+  | "start"
+  /** A player alone pressed Start: it starts once the press is held (round-flow D1). */
+  | "holdToStart"
+  | "pickFile"
+  | VolumeEffect
+  | null;
 
 /** A world as the lobby sees it: its playable levels, in picker order. */
 export interface LobbyWorld {

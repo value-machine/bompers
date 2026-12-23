@@ -55,7 +55,12 @@ const messageOf = (error: unknown): string =>
  * uses, on the default tunables. The same arguments always play the same round.
  */
 export function playSoakRound(args: SoakRoundArgs): RoundResult {
-  const state = createGameState({ level: args.level, tunables: DEFAULT_GAME_TUNABLES });
+  const state = createGameState({
+    level: args.level,
+    tunables: DEFAULT_GAME_TUNABLES,
+    // Each soak round gets its own bombs, like each real round.
+    roundSeed: args.seed,
+  });
   const dt = 1 / state.tunables.sim.stepHz;
   const memories = Array.from({ length: args.bots }, (_, slot) =>
     createBotMemory({ skill: args.skill, seed: args.seed * 10 + slot })

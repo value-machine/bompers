@@ -1,8 +1,12 @@
 import { act } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { renderHookWithProviders } from "tests/test-utils";
+import { renderHookWithProviders, resetPageHidden, setPageHidden } from "tests/test-utils";
 import { createAudioEngine, type SoundHost } from "@/features/sound/services/audioEngine";
-import { useAudioEngine, useSoundStatus } from "@/features/sound/hooks/useAudioEngine";
+import {
+  useAudioEngine,
+  useMusicTrack,
+  useSoundStatus,
+} from "@/features/sound/hooks/useAudioEngine";
 
 const memoryStorage = (): Storage => {
   const items = new Map<string, string>();
@@ -48,5 +52,22 @@ describe("audio engine mute", () => {
     createAudioEngine(hostWith(storage)).toggleMute();
 
     expect(createAudioEngine(hostWith(storage)).isMuted()).toBe(true);
+  });
+});
+
+describe("useMusicTrack", () => {
+  it("should hold the music when the tab is hidden and continue it when it is back", () => {
+    const { result } = renderHookWithProviders(() => useAudioEngine());
+    const paused = vi.spyOn(result.current, "setMusicPaused");
+    const { unmount } = renderHookWithProviders(() => useMusicTrack("lobby"));
+    setPageHidden(true);
+    expect(paused).toHaveBeenLastCalledWith(true);
+    setPageHidden(false);
+    expect(paused).toHaveBeenLastCalledWith(false);
+    unmount();
+    paused.mockClear();
+    setPageHidden(true);
+    expect(paused).not.toHaveBeenCalled();
+    resetPageHidden();
   });
 });

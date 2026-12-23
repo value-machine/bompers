@@ -1,4 +1,5 @@
-import { Container, type Application } from "pixi.js";
+import { Container, Graphics, type Application } from "pixi.js";
+import { GAME_PALETTE } from "@/shared/config/gamePalette";
 import {
   createTerrainView,
   isSolidAt,
@@ -7,6 +8,8 @@ import {
 } from "@/features/arena/api/arenaApi";
 import {
   createBackdropView,
+  destroyBackdropView,
+  rebakeBackdropView,
   syncBackdropView,
   type BackdropView,
 } from "@/features/backdrop/api/backdropApi";
@@ -97,8 +100,19 @@ import {
   syncIceView,
   type IceView,
 } from "@/features/ice/api/iceApi";
-import { playersInPlay, type GameState } from "@/features/match/services/gameSim";
-import { createHudView, syncHudView, type HudView } from "@/features/match/services/hudRenderer";
+import { isReadyPhase, playersInPlay, type GameState } from "@/features/match/services/gameSim";
+import {
+  createMoveHintsView,
+  syncMoveHintsView,
+  type MoveHint,
+  type MoveHintsView,
+} from "@/features/move-hints/api/moveHintsApi";
+import {
+  createHudView,
+  hudBandHeight,
+  syncHudView,
+  type HudView,
+} from "@/features/match/services/hudRenderer";
 
 /** The element layers: fire on the ground, blobs on fire, frozen ground and its ray. */
 const createElementViews = () => ({
@@ -127,7 +141,8 @@ const createElementViews = () => ({
  *   │  │             players blink inside a dashed ring)
  *   │  ├─ effects front (the front puffs of a blast, the one effect drawn over players — effects)
  *   │  └─ combat overlay (health chunks above each player, popping on a loss)
- *   └─ hud     (screen units: timer card, player cards, round-result banner — hudRenderer)
+ *   ├─ move hints (screen units: key bubbles over the players' own blobs — move-hints)
+ *   └─ hud     (screen units: timer card, player cards, opening words — hudRenderer)
  * Players waiting to respawn are not drawn and not framed by the camera. A knocked-out blob that is
  * still flying or squashing (knockout feature) is drawn by the player layer under its own id.
  * Order follows DESIGN_LANGUAGE.md § 5. Each feature owns its layer's create/sync pair; this
@@ -144,6 +159,8 @@ export interface GameRenderer {
   world: Container;
   terrain: TerrainView;
   players: PlayersView;
+  /** Under the blobs before "GO!": a ring in each player's colour. */
+  readyRings: Graphics;
   combat: CombatView;
   effects: EffectsView;
   knockouts: KnockoutView;
@@ -158,6 +175,7 @@ export interface GameRenderer {
   ice: IceView;
   physicsObjects: PhysicsObjectsView;
   karts: KartsView;
+  moveHints: MoveHintsView;
   hud: HudView;
   camera: CameraView | null;
   feel: FeelState;
@@ -182,7 +200,11 @@ export function createGameRenderer(app: Application, state: GameState): GameRend
   ];
   const dive = createDiveView();
   const { fire, blobFire, ice } = createElementViews();
-  const [physicsObjects, karts] = [createPhysicsObjectsView(), createKartsView()];
+  const [physicsObjects, karts, readyRings] = [
+    createPhysicsObjectsView(),
+    createKartsView(),
+    new Graphics({ label: "ready-rings", visible: false }),
+  ];
   world.addChild(
     terrain.container,
     // Goo stains colour the terrain itself; frozen ground and fire are drawn over them.
@@ -206,6 +228,7 @@ export function createGameRenderer(app: Application, state: GameState): GameRend
     dive.effects,
     // The low-health pulse rings the blob from under it, never over its outline.
     combat.lowHealth,
+    readyRings,
     players.container,
     // The front puffs of a blast: a blob in a blast stands inside the cloud (explosion-visual D5).
     effects.frontLayer,
@@ -217,13 +240,14 @@ export function createGameRenderer(app: Application, state: GameState): GameRend
     combat.overlay
   );
 
-  const hud = createHudView();
-  app.stage.addChild(backdrop.root, world, hud.root);
+  const [moveHints, hud] = [createMoveHintsView(), createHudView()];
+  app.stage.addChild(backdrop.root, world, moveHints.root, hud.root);
   return {
     backdrop,
     world,
     terrain,
     players,
+    readyRings,
     combat,
     effects,
     knockouts,
@@ -237,11 +261,24 @@ export function createGameRenderer(app: Application, state: GameState): GameRend
     ice,
     physicsObjects,
     karts,
+    moveHints,
     hud,
     camera: null,
     feel: createFeelState(),
     shake: createCameraShake(),
   };
+}
+
+/** Takes the round's own layers off the stage, with the textures it baked. */
+export function destroyGameRenderer(renderer: GameRenderer): void {
+  destroyBackdropView(renderer.backdrop);
+  const { world, moveHints, hud } = renderer;
+  for (const root of [world, moveHints.root, hud.root]) root.destroy({ children: true });
+}
+
+/** Bakes the round's textures again (after a lost WebGL context); everything else recovers itself. */
+export function rebakeGameRenderer(app: Application, renderer: GameRenderer): void {
+  renderer.backdrop = rebakeBackdropView(app.renderer, renderer.backdrop);
 }
 
 /**
@@ -270,11 +307,33 @@ const torchHolderIds = (weapons: ReadonlyMap<string, BlobWeapon>): Set<string> =
 /** Ids of players whose spawn protection is still running. */
 const protectedIds = (state: GameState): Set<string> => {
   const ids = new Set<string>();
+  // Before "GO!" everyone is safe: the find-yourself ring says so, a blink would hide the blob.
+  if (isReadyPhase(state)) return ids;
   for (const [id, fighter] of state.combat.fighters) {
     if (fighter.invulnerableUntil > state.timeSeconds) ids.add(id);
   }
   return ids;
 };
+
+/** The ring that shows each player its blob before "GO!", in units of the blob's height. */
+const READY_RING = { radius: 1.05, width: 0.12, outline: 0.05 };
+
+/** Draws the ready rings in the player colours; gone from "GO!" on (round-flow D1). */
+function syncReadyRings(rings: Graphics, state: GameState, inPlay: readonly PlayerState[]): void {
+  rings.visible = isReadyPhase(state);
+  if (!rings.visible) return;
+  rings.clear();
+  for (const player of inPlay) {
+    const unit = state.tunables.player.height;
+    const color = GAME_PALETTE.players[player.slot % GAME_PALETTE.players.length];
+    for (const stroke of [
+      { width: (READY_RING.width + READY_RING.outline * 2) * unit, color: GAME_PALETTE.ink },
+      { width: READY_RING.width * unit, color },
+    ]) {
+      rings.circle(player.x, player.y - player.height / 2, READY_RING.radius * unit).stroke(stroke);
+    }
+  }
+}
 
 /** How far each holding player is into the respawn hold, 0–1 (owner, never-stuck). */
 const respawnHolds = (state: GameState): Map<string, number> => {
@@ -431,9 +490,10 @@ function addKnockoutBlob(
   blobs.overlays.set(id, { rotation: 0, sx: 1 + (squash.sx - 1) * k, sy: 1 + (squash.sy - 1) * k });
 }
 
-/** Sky drops (orbs, crates, bursts, falling bombs) and the pickups fixed on the level's points. */
-function syncPickupLayers(renderer: GameRenderer, state: GameState, frame: LayerFrame): void {
+/** Round marks: ready rings, sky drops (orbs, crates, bursts, falling bombs) and the level's fixed pickups. */
+function syncRoundLayers(renderer: GameRenderer, state: GameState, frame: LayerFrame): void {
   const { nowMs, zoom } = frame;
+  syncReadyRings(renderer.readyRings, state, frame.inPlay);
   syncCollectiblesView(renderer.collectibles, {
     collectibles: state.collectibles,
     size: state.tunables.collectibles.size,
@@ -531,7 +591,7 @@ function syncWorldLayers(renderer: GameRenderer, state: GameState, frame: LayerF
     zoom,
     springTravel: state.tunables.karts.springTravel,
   });
-  syncPickupLayers(renderer, state, frame);
+  syncRoundLayers(renderer, state, frame);
   syncCombatView(renderer.combat, {
     combat: state.combat,
     players: frame.inPlay,
@@ -588,6 +648,8 @@ export interface RenderFrame {
   nowMs?: number;
   /** A fixed view instead of framing the players in play. */
   camera?: CameraView;
+  /** Key bubbles to show (the session's coach); none when left out. */
+  moveHints?: readonly MoveHint[];
 }
 
 /** Draws the latest state (no interpolation, lap D6). Call once per rendered frame. */
@@ -599,6 +661,7 @@ export function renderGame(renderer: GameRenderer, frame: RenderFrame): void {
 
   if (frozen && renderer.camera) {
     applyCameraView(renderer.world, renderer.camera, { viewport, offset });
+    // The bubbles hold still with the blobs they point at.
     syncHudView(renderer.hud, { state, viewport });
     return;
   }
@@ -616,6 +679,14 @@ export function renderGame(renderer: GameRenderer, frame: RenderFrame): void {
     hits: renderer.feel.hits,
   });
   applyCameraView(renderer.world, camera, { viewport, offset });
+  syncMoveHintsView(renderer.moveHints, {
+    hints: frame.moveHints ?? [],
+    players: inPlay,
+    world: renderer.world,
+    viewport,
+    topInset: hudBandHeight(viewport),
+    dt,
+  });
   syncHudView(renderer.hud, { state, viewport });
 }
 

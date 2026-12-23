@@ -50,11 +50,13 @@ const run = (actions: LobbyAction[], start = createLobbyState(DEFAULT_GAME_TUNAB
   } as { state: LobbyState; effect: LobbyEffect });
 
 describe("lobbyMenu", () => {
-  it("should join a device with confirm and start the match with its next confirm", () => {
+  it("should ask a player alone to hold Start and start at once when a second one has joined", () => {
     const joined = run([press(LEFT, "confirm")]);
     expect(joined.state.slots[0]).toEqual(LEFT);
     expect(joined.effect).toBeNull();
-    expect(run([press(LEFT, "confirm"), press(LEFT, "confirm")]).effect).toBe("start");
+    const again = [press(LEFT, "confirm"), press(LEFT, "confirm")];
+    expect(run(again).effect).toBe("holdToStart");
+    expect(run([press(RIGHT, "confirm"), ...again]).effect).toBe("start");
   });
 
   it("should ignore menu buttons from a device that has not joined", () => {

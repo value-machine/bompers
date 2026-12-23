@@ -85,7 +85,7 @@ describe("round recorder", () => {
     expect(tallies.attacks["homing-launcher"]?.hits).toBe(1);
   });
 
-  it("should count a fall as knocked off when the last hit is recent, and forget it when an ownerless hit follows", () => {
+  it("should count a fall as knocked off when the last hit is recent, also when a bomb hit follows", () => {
     const fallAfter = (last: Partial<Hit> | null) => {
       const { step, tallies } = recorded();
       step(undefined, (state) => hitOn(state, {}));
@@ -99,8 +99,8 @@ describe("round recorder", () => {
     expect(pushed.attacks.headbutt).toMatchObject({ knockedOff: 1, knockouts: 0 });
     expect(pushed.alone.falls).toBe(0);
     const bombed = fallAfter({ attackerSlot: null, source: "bomb", kind: "blast" });
-    expect(bombed.attacks.headbutt?.knockedOff).toBe(0);
-    expect(bombed.alone.falls).toBe(1);
+    expect(bombed.attacks.headbutt?.knockedOff).toBe(1);
+    expect(bombed.alone.falls).toBe(0);
   });
 
   it("should count a fall as alone when the last hit is older than the credit window", () => {

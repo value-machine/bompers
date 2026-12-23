@@ -23,6 +23,93 @@ A computer player that gives normal `PlayerInput`, and a headless soak runner th
 | D9 | survival in the report | closed | its own attack table | loop-plan | clear-winner: survival scores seconds, not orbs and knockouts |
 | D10 | stuck or lost | closed | two findings: hardly moves (game) and moves but gets nowhere (bot) | loop-build | clear-winner: one list mixed game findings with the bot's way-finding |
 
+## fire-frame-perf — claude/fire-frame-perf
+
+| id | topic | status | choice | source | notes |
+|----|-------|--------|--------|--------|-------|
+| D1 | What to fix of the burn-out batch and the Fire sync | closed | The batch's field upkeep: a ready-made window, nearest sample first, that stops when nothing better can follow | loop-plan | clear-winner: 14 of a 44 ms worst frame in one function; every part of the Fire sync peaks lower. Same results byte for byte. Lost: re-measuring each air sample once per batch instead of once per chunk (the order of the writes changes the field) |
+
+## terrain-tile-perf — claude/terrain-tile-perf
+
+| id | topic | status | choice | source | notes |
+|----|-------|--------|--------|--------|-------|
+| D1 | Tiles redrawn without need | closed | The grid keeps, per dirty chunk, the box of its changed samples | loop-plan | clear-winner: 43 % of redrawn tiles read no changed sample. Lost: shifting the tiles to start at sample 0 (every tile would then read into chunks on both sides instead of one) |
+| D2 | Cost of one march | closed | Read each sample's field value once per march; build corner points only where the edge runs | loop-plan | clear-winner: the same numbers from a quarter of the reads. Lost: spreading a batch's tiles over several frames (burnt ground would vanish piece by piece: a look change, owner's choice) |
+
+## perf-benchmark — claude/perf-benchmark
+
+| id | topic | status | choice | source | notes |
+|----|-------|--------|--------|--------|-------|
+| D1 | Which cost to fix first | closed | Frost, drawn in the terrain's surface tiles | loop-plan | clear-winner: 25 of a 29 ms median frame with two freeze rays. Lost: spreading the burn-out beat (a hitch, not every frame; next lap) |
+| D2 | Third tiled layer over the terrain | closed | Fire's tile bookkeeping moved to the arena as `overlayTiles` / `redrawStaleTiles`; fire and frost use it | loop-plan | clear-winner: code-style F2 forbids a third copy |
+| D3 | How to time each view sync | closed | The bench adds its probes while Vite loads the modules | loop-plan | clear-winner: no measuring code in the game. Lost: a timer argument through `renderGame` |
+| D4 | Where the bench lives | closed | `scripts/`, run by `pnpm perf:bench` | loop-plan | clear-winner: outside the default suite with no protected config change. Lost: a Vitest file with a new config |
+| D5 | How runs are combined | closed | Per frame the cheapest of 2 runs, whole, after a warm-up; a difference in counts is an error | loop-build | agent-pick: filters machine noise, and most GC pauses with it. Lost: least time per part (adds up to a frame no run had) |
+
+## teaching-bubbles — claude/teaching-bubbles
+
+Players learn the moves while playing: key bubbles over their own blob, in place of the controls hint line.
+
+| id | topic | status | choice | source | notes |
+|----|-------|--------|--------|--------|-------|
+| D1 | How players learn the moves | closed | Owner pick 1A: bubbles over your own blob | owner | options page "Bompers first minutes", 2026-12-23 |
+| D2 | How long a move stays learned | closed | Per input device until the page closes: rematches and new matches keep it; a device that sits out a match is forgotten | loop-refine | agent-pick; a new friend usually takes a freed pad. Rejected: per match (veterans see it every round), saved in the browser (a new group would never see it) |
+| D3 | Order | closed | One bubble per blob: wall jump while on the wall, then run, jump, again in the air, headbutt, then crouch, then rocket jump | loop-refine | wall and basics from the page; the last two wait for the basics the blob can do then (an armed one skips the headbutt), so nothing is taught at once. A move done out of turn counts |
+| D4 | When the special moves are useful | closed | Wall jump: airborne and pushing into a wall. Crouch: on the ground and on fire, or hurt in the last 3 s. Rocket jump: a loaded rocket launcher in hand. Wall jump and crouch stay 1.2 s longer | loop-refine | agent-pick; the linger keeps a short slide or a hop from flicking the bubble |
+| D5 | A special move nobody does | closed | Its bubble shows for 8 s in total, then stops; the basics stay until done, as on the page | loop-refine | agent-pick; a launcher is held for long stretches and the bubble would nag |
+| D6 | Headbutt while armed | closed | Not asked for while a weapon is held (fire shoots then); it comes back unarmed | loop-refine | clear-winner; the bubble must be true |
+| D7 | Blob out, dying, frozen, in a kart, round over | closed | No bubble; it comes back when the blob plays on. Spawn protection keeps it | loop-refine | clear-winner; those keys do something else, or nothing, at that moment |
+| D8 | Bubble and health hearts | closed | The bubble sits above the hearts; with no room under the HUD cards it goes below the blob | loop-refine | clear-winner |
+| D9 | Blobs close together | closed | Bubbles stack without overlapping, each tail still reaches its own blob; a bubble over someone else's blob turns see-through | loop-refine | agent-pick |
+| D10 | Size on screen | closed | Fixed on-screen size like the HUD (20 px letters at 1280 wide), not the world's zoom | loop-refine | clear-winner; readable from the couch however far the camera is |
+| D11 | Sound | closed | Silent | loop-refine | orchestrator: new sounds need a listening page and an owner pick |
+| D12 | Respawn, pause and sound keys | closed | One plain text line at the bottom of the pause menu, in the existing text style, key names from the bindings | loop-build | orchestrator pick, not seen by the owner yet; they were only shown in the removed hint line |
+
+## fair-credit-respawns — claude/fair-credit-respawns
+
+Kill credit for ground fire, credit that survives a stray hit, respawns over ground, and a new bomb pattern every round. Whether a freeze or a shove earns credit is left to the owner.
+
+| id  | topic | status | choice | source | notes |
+| --- | ----- | ------ | ------ | ------ | ----- |
+| D1 | who a ground fire belongs to | closed | whoever lit the sample the fire spread from, kept per sample; where two fires meet, the one that gets there first | loop-refine | clear-winner: follows the front's own rule. Rejected: one owner per fire (two fires merge), nearest torch user (a guess) |
+| D2 | which hits replace the recorded attacker | closed | only a hit by another player; an uncredited or own hit keeps the earlier one and its time | loop-refine | clear-winner from the vision (§ Falling off the map: "the last player who hit them"). The window still runs from that player's hit |
+| D3 | a kill by an ownerless blast or fire | closed | stays uncredited, also inside the window | loop-refine | recorded: combat README (owner, v0.45.0, bomb-survival-level D5); only falls, crushes and self-respawns read the window |
+| D4 | what "ground below" means | closed | something solid (terrain or a moving part's position now) straight below the middle of the spawn, down to the level's bottom | loop-refine | clear-winner. Rejected: any sample under the body's width (a crumb at the edge would count) |
+| D5 | no open spawn has ground | closed | the spawn(s) with the shortest sideways way to remaining terrain (moving parts left out), so the player can steer to it; with no ground left at all, every open spawn as before | loop-refine | agent-pick: keeps the GDD § 6 predefined points. Rejected: farthest from opponents over a hole (a free death), a new point above the ground (not a predefined spawn) |
+| D6 | bomb seed | closed | level id plus a round seed; the game draws a random one per round, the sim defaults to 0 (the pattern before this lap) | loop-refine | supersedes bomb-survival-level D11's "seeded by the level id" (loop-plan pick), asked for by the orchestrator. Rejected: a rematch counter (the first round would always repeat) |
+
+## round-flow — claude/round-flow
+
+A round starts on purpose with a safe "Ready… GO!", and ends with the wins so far and a level choice.
+
+| id | topic | status | choice | source | notes |
+|----|-------|--------|--------|--------|-------|
+| D1 | Start of a round | closed | Alone: hold one second; two or more: one press; every round opens with "Ready… GO!" | loop-refine (owner, options page 3A) | nobody can be hurt and the clock waits until GO |
+| D2 | End of a round | closed | Result with wins so far; jump replays, left / right picks another level first, back = lobby; solo survival shows time and best | loop-refine (owner, options page 2A) | keeps lobby D5 |
+| D3 | A draw | closed | Gives nobody a win | loop-refine | clear-winner; a win is being ahead of everyone; rejected: a win for each, which makes the count say nothing |
+| D4 | Rounds that count | closed | Two or more players, versus and survival alike | loop-refine | clear-winner; a player alone would win every round |
+| D5 | Players leaving or joining | closed | Wins follow the device: rejoining on the same keys or pad keeps them, in any slot; a new device starts at 0; only players of the finished round are shown | loop-refine | agent-pick; rejected: by slot, which hands a friend's wins to whoever takes the free colour |
+| D6 | Who steers the level choice | closed | Any player of the round, one shared choice | loop-refine | clear-winner; pause D1 and lobby D3 |
+| D7 | Accidental choices | closed | Only fresh presses after the existing 2 s result lock count; a held stick or jump does nothing until released | loop-refine | clear-winner; no auto-repeat |
+| D8 | Which levels | closed | All playable levels, world by world, wrapping; the lobby follows the level that was played | loop-refine | clear-winner; one world only would hide most levels |
+| D9 | Hurt before GO | closed | Hits do no damage; what would knock a blob out (fall, crush, respawn hold) puts it back on its spawn or does nothing; at GO a blob with no ground anywhere under it goes back to its spawn, except a kart's driver, who steered there | loop-refine | clear-winner; without the last part a push just before GO kills just after it |
+| D10 | Before GO the sim | closed | Runs in full except bombs, drops, scoring and the clock; bomb waves count from GO | loop-refine | clear-winner; balls and karts keep behaving, and nothing needs a second movement path |
+| D11 | Sound | closed | `round-start` stays on the first frame: its take is countdown ticks, then a "go" | loop-refine | clear-winner; nothing new needed |
+| D12 | Best survival time | closed | Whole seconds per level in localStorage, solo only; lobby gravity and weapons don't split it | loop-refine | agent-pick |
+
+## match-robustness — claude/match-robustness
+
+A match survives thrown errors, many rematches, a hidden tab and a lost WebGL context.
+
+| id | topic | status | choice | source | notes |
+|----|-------|--------|--------|--------|-------|
+| D1 | Way back after repeated errors | closed | Open the pause menu; Resume tries again, Main menu leaves | loop-refine | clear-winner; rejected: going to the lobby without asking (drops a round that may recover) |
+| D2 | What counts as repeated | closed | 30 failed frames without 60 good frames in a row between them | loop-refine | agent-pick; about half a second at 60 fps, and an error every other frame still counts |
+| D3 | Hidden tab on the round-result screen | closed | Pause opens there too | loop-refine | clear-winner; pause D5, one rule everywhere |
+| D4 | Coming back to the tab | closed | The menu stays open until a player resumes | loop-refine | clear-winner; nobody is hit while still sitting down |
+| D5 | Lobby music while hidden | closed | Holds, and continues when the tab is visible | loop-refine | agent-pick; "quiet the music while hidden" read for both screens |
+| D6 | Restoring baked textures | closed | Build the backdrop again in place with the last frame's position | loop-refine | clear-winner; rejected: canvas-baked copies (memory, different edges) |
+
 ## bomb-survival-level — claude/bomb-survival-level
 
 Bomb survival, first slice: the meadow level Bomb Meadow (`data-mode="survival"`), bombs in waves, 3 lives each, last blob standing wins on seconds survived.

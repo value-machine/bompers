@@ -23,11 +23,19 @@ export interface TerrainCellSlot {
 
 export const EMPTY_CELL = 0;
 
+/** An inclusive range of samples (empty when `minX > maxX`). */
+export interface SampleBox {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
 /**
  * Mutable terrain of the arena: a grid of samples (`cellSize` apart, 4 units by default), each
  * with a material slot and a signed distance to the nearest terrain edge (terrain-field D2). The
  * simulation mutates it in place (blasts) through one write path; the renderer redraws only
- * chunks listed in `dirtyChunks`.
+ * what the boxes in `dirtyChunks` reach.
  */
 export interface TerrainGrid {
   /** Sample spacing, world units (the level's `data-cell-size`). */
@@ -50,8 +58,8 @@ export interface TerrainGrid {
   chunkCells: number;
   chunksX: number;
   chunksY: number;
-  /** Chunk indices (row-major) changed since the renderer last drew them. */
-  dirtyChunks: Set<number>;
+  /** The samples changed since the renderer last drew them: per chunk (row-major) the box of them. */
+  dirtyChunks: Map<number, SampleBox>;
   /** Bumps whenever a sample's slot or distance changes (layers drawn in the terrain's shape). */
   shapeVersion: number;
   /** Per chunk (row-major): bumps whenever a sample in it changes (`boxShapeVersion`). */
@@ -64,6 +72,8 @@ export interface TerrainGrid {
   frozen: Uint8Array;
   /** Bumps whenever a `frozen` flag changes (consumers re-read on change). */
   frozenVersion: number;
+  /** Per chunk (row-major): bumps whenever a `frozen` flag in it changes (`boxFrostVersion`). */
+  chunkFrozenVersions: Uint32Array;
   /** Grip of a frozen sample: the ice material's friction (1 until a level sets it). */
   frozenFriction: number;
   /**

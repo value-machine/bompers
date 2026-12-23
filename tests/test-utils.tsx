@@ -5,6 +5,13 @@ import { BrowserRouter, MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 import { ColorModeProvider } from "@/shared/context/ColorModeContext";
 
+/** Index of the terrain sample at a point in the grid's own coordinates (sim tests). */
+export const sampleIndexAt = (
+  grid: { cellSize: number; widthCells: number },
+  x: number,
+  y: number
+): number => Math.floor(y / grid.cellSize) * grid.widthCells + Math.floor(x / grid.cellSize);
+
 /**
  * Creates a QueryClient for tests with retry disabled.
  * Use this instead of the app's createQueryClient to avoid flaky tests from retries.
@@ -156,4 +163,14 @@ export function installMatchMediaMock(prefersDark = false): MatchMediaController
     },
     listenerCount: () => listeners.size,
   };
+}
+
+/** Hides or shows the page as a tab switch does; `resetPageHidden` gives jsdom's own value back. */
+export function setPageHidden(hidden: boolean): void {
+  Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+  document.dispatchEvent(new Event("visibilitychange"));
+}
+
+export function resetPageHidden(): void {
+  Reflect.deleteProperty(document, "hidden");
 }

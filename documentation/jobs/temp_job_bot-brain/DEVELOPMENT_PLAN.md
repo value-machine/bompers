@@ -43,7 +43,7 @@
 
 **Attribution** (A2). Read from the combat events, never from what a blob holds now:
 - Launcher: rockets before the step plus the ones fired in it, minus those still flying, pair in order with this step's rocket explosions; a hit sits exactly on its explosion.
-- Knocked off the map: credit is the event's own `byPlayerSlot`; the attack is the victim's last credited hit, forgotten on a hit with no owner and on elimination. Falls and crushes nobody gets credit for are counted apart.
+- Knocked off the map: credit is the event's own `byPlayerSlot`; the attack is the last hit another player landed on the victim, forgotten on elimination. Falls and crushes nobody gets credit for are counted apart.
 - Fire with a credit is the torch (a burning blob's bump included); without one it is burning ground.
 - A shatter's extra chunk goes to the freeze ray, the rest to what broke the block. Damage is what the victim really lost.
 - Not visible in events, so stated in the report: a push without damage (spawn protection, own rocket jump, chill and slide) before a fall.
@@ -86,6 +86,8 @@
 
 ## Notes during development
 
+- `main` moved during the lap (#169–#177, merged in): kill credit now survives ownerless hits (recorder follows), and each soak round passes its own `roundSeed`. The soak starts at GO (`opensReady` off).
+- Check review (one reviewer): fixed the headbutt forecast (it landed at half its length, so bots dived off edges), chill in the forecast, `stuck` against `lost`, the capped problem list, survival points, results lost on a bad `--out`.
 - Round cost: about 5 ms per simulated second on most levels, 40 on Ball Playground (balls and karts); the brain itself is a small share.
 - Tuning touched only the bot: a hop for pickups just overhead, giving up on what it can't reach, wriggling loose, spraying from closer.
 

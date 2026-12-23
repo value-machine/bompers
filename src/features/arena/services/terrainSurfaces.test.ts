@@ -723,4 +723,53 @@ describe("surface tiles (tree-fire-perf: drawn per tile, the same look)", () => 
     expect(whole).toBeGreaterThan(0);
     expect(tiled).toBeCloseTo(whole, 3);
   });
+
+  /** Everything a view's tiles show: rings, and each slot's lip and fill shapes. */
+  const drawn = (view: ReturnType<typeof createTerrainView>) =>
+    view.surface.tiles.map((tile) => ({
+      rings: tile.rings,
+      fills: [...tile.fills]
+        .map(([slot, { lip, body }]) => [slot, ...[lip, body].map(shapesOf)] as const)
+        .filter(([, lip, body]) => lip.length + body.length > 0)
+        .sort((a, b) => a[0] - b[0]),
+    }));
+  const shapesOf = (g: Graphics) =>
+    g.context.instructions.flatMap(({ data }) =>
+      "path" in data ? data.path.instructions.map(({ data: shape }) => shape as unknown) : []
+    );
+
+  /** The i-th change: a blast or a small burn-out, somewhere on the slabs. */
+  const cutSpot = (grid: Grid, i: number): void => {
+    const at = { x: 60 + ((i * 67) % 290), y: 100 + ((i * 13) % 50) };
+    if (i % 2 === 0) {
+      clearCrater(grid, { ...at, reach: 5 + (i % 5), shape: "round" });
+      return;
+    }
+    const index = Math.floor(at.y / 4) * grid.widthCells + Math.floor(at.x / 4);
+    burnOut(grid, [index, index + 1, index + grid.widthCells]);
+  };
+
+  /** A view of the grid as it is, every tile drawn. */
+  const freshView = (grid: Grid) => {
+    const view = createTerrainView({ terrain: grid, level });
+    const everything = buildTerrainFromLevel(level).dirtyChunks;
+    for (const [chunk, box] of everything) grid.dirtyChunks.set(chunk, box);
+    syncTerrainView(view, grid, 1);
+    return view;
+  };
+
+  it("should show what a view drawn from scratch shows when blasts and burn-outs redrew single tiles", () => {
+    const grid = buildTerrainFromLevel(level);
+    const view = freshView(grid);
+    let redrawn = 0;
+    for (let i = 0; i < 24; i += 1) {
+      const rings = view.surface.tiles.map((tile) => tile.rings);
+      cutSpot(grid, i);
+      syncTerrainView(view, grid, 1);
+      redrawn += view.surface.tiles.filter((tile, id) => tile.rings !== rings[id]).length;
+      expect(drawn(view)).toEqual(drawn(freshView(grid)));
+    }
+    // It did skip tiles: not every change redrew all of them.
+    expect(redrawn).toBeLessThan(24 * view.surface.tiles.length);
+  });
 });

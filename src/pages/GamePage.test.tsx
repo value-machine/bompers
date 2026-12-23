@@ -23,6 +23,21 @@ const tap = async (code: string): Promise<void> => {
   await nextFrame();
 };
 
+/** Parsing every built-in level takes jsdom about a second, longer on a busy machine. */
+const levelsLoaded = () => screen.findByText("Start Arena", {}, { timeout: 4000 });
+
+/** A clock that moves 60 ms with every frame. */
+const clockedFrames = () => {
+  let now = performance.now();
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  return async (count: number): Promise<void> => {
+    for (let i = 0; i < count; i += 1) {
+      now += 60;
+      await nextFrame();
+    }
+  };
+};
+
 describe("GamePage", () => {
   beforeEach(() => {
     vi.stubGlobal(
@@ -30,20 +45,23 @@ describe("GamePage", () => {
       vi.fn((url: string) => Promise.resolve(new Response(level(url), { status: 200 })))
     );
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it("should open on the lobby with four empty slots and the first built-in level", async () => {
     renderWithProviders(<GamePage />, { withRouter: false });
     expect(screen.getByRole("heading", { name: /who's playing/i })).toBeInTheDocument();
     expect(screen.getAllByText(/to join/).length).toBeGreaterThan(0);
-    expect(await screen.findByText("Start Arena")).toBeInTheDocument();
+    await levelsLoaded();
     expect(screen.getByRole("button", { name: /load level/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /join to start/i })).toBeDisabled();
   });
 
   it("should join two keyboard players and start the match when the first confirms again", async () => {
     renderWithProviders(<GamePage />, { withRouter: false });
-    await screen.findByText("Start Arena");
+    await levelsLoaded();
     await tap("Space");
     await tap("Enter");
     expect(screen.getByTestId("player-slot-0")).toHaveAttribute("data-joined", "true");
@@ -51,5 +69,39 @@ describe("GamePage", () => {
     await tap("KeyF");
     expect(screen.getByTestId("game-canvas-host")).toBeInTheDocument();
     expect(screen.queryByTestId("lobby-screen")).not.toBeInTheDocument();
+  });
+
+  it("should start a player alone only when Start is held for a second", async () => {
+    renderWithProviders(<GamePage />, { withRouter: false });
+    await levelsLoaded();
+    const frames = clockedFrames();
+    await tap("Space");
+    await tap("Space");
+    fireEvent.keyDown(window, { code: "Space" });
+    await frames(10);
+    fireEvent.keyUp(window, { code: "Space" });
+    await frames(10);
+    expect(screen.getByTestId("lobby-screen")).toBeInTheDocument();
+    fireEvent.keyDown(window, { code: "Space" });
+    await frames(20);
+    expect(screen.getByTestId("game-canvas-host")).toBeInTheDocument();
+    fireEvent.keyUp(window, { code: "Space" });
+  });
+
+  it("should start a player alone when the pointer holds the button and reset when it lets go", async () => {
+    renderWithProviders(<GamePage />, { withRouter: false });
+    await levelsLoaded();
+    const frames = clockedFrames();
+    await tap("Space");
+    const button = screen.getByRole("button", { name: /hold to play alone/i });
+    fireEvent.pointerDown(button);
+    await frames(8);
+    expect(screen.getByTestId("lobby-start-hold").style.width).not.toBe("0%");
+    fireEvent.pointerUp(window);
+    await frames(15);
+    expect(screen.getByTestId("lobby-screen")).toBeInTheDocument();
+    fireEvent.pointerDown(button);
+    await frames(20);
+    expect(screen.getByTestId("game-canvas-host")).toBeInTheDocument();
   });
 });

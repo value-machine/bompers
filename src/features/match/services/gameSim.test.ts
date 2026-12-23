@@ -1,16 +1,19 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { sampleIndexAt } from "tests/test-utils";
 import { DEFAULT_GAME_TUNABLES } from "@/shared/config/gameTunables";
 import { mapPlayerInputs } from "@/shared/utils/gameInputMapping";
 import type { LevelDefinition } from "@/features/level/api/levelApi";
 import { applyHit } from "@/features/combat/api/combatApi";
 import { catchFire } from "@/features/blob-fire/api/blobFireApi";
+import { ignite } from "@/features/fire/api/fireApi";
 import { chillBlob, isFrozen, isIced } from "@/features/ice/api/iceApi";
 import { parseLevelFile } from "@/features/level-file/api/levelFileApi";
 import { escapeSolid, hurtHeight, type PlayerState } from "@/features/player/api/playerApi";
 import type { TerrainGrid } from "@/features/arena/api/arenaApi";
 import { createGameState, playersInPlay, stepGame } from "@/features/match/services/gameSim";
+import { spawnsOverGround } from "@/features/match/services/spawnChoice";
 
 const level: LevelDefinition = {
   formatVersion: 1,
@@ -1577,5 +1580,197 @@ describe("gameSim — bomb survival (bomb-survival-level)", () => {
     expect(state.survival!.out.has(2)).toBe(true);
     expect(playersInPlay(state).map((player) => player.slot)).toEqual([0, 1]);
     expect(state.round.phase).toBe("playing");
+  });
+});
+
+/** Acceptance tests of the fair-credit-respawns lap (BRIEF.md § Success check), on the whole sim. */
+describe("gameSim — fair credit and respawns (fair-credit-respawns)", () => {
+  const cardboardFloor: LevelDefinition = {
+    ...level,
+    terrain: [
+      ...level.terrain,
+      { shape: { type: "rect", x: 0, y: 304, w: 800, h: 16 }, materialId: "cardboard" },
+    ],
+    spawns: [
+      { x: 100, y: 304 },
+      { x: 600, y: 304 },
+    ],
+  };
+
+  it("should credit the torch holder when a rival burns on ground the torch lit", () => {
+    const state = stepGame(
+      createGameState({ level: cardboardFloor, tunables: DEFAULT_GAME_TUNABLES }),
+      keys(),
+      dt
+    );
+    const grid = state.arena.terrain;
+    const index = sampleIndexAt(grid, 600, 308);
+    ignite(state.fire, grid, { body: 0, index, time: state.timeSeconds, bySlot: 0 });
+    let burnt: number | null | undefined;
+    for (let t = 0; t < 1.5 && burnt === undefined; t += dt) {
+      stepGame(state, keys(), dt);
+      const hit = state.combat.events.find((e) => e.type === "playerHit" && e.victimSlot === 1);
+      if (hit?.type === "playerHit") burnt = hit.byPlayerSlot;
+    }
+    expect(burnt).toBe(0);
+  });
+
+  it("should respawn on remaining ground when the farthest spawn is above a hole", () => {
+    // The far right spawn is the farthest from the opponent at x = 100, but its floor is gone.
+    const state = stepGame(
+      createGameState({
+        level: {
+          ...level,
+          terrain: [{ shape: { type: "rect", x: 0, y: 320, w: 500, h: 32 }, materialId: "stone" }],
+          spawns: [
+            { x: 100, y: 320 },
+            { x: 400, y: 320 },
+            { x: 700, y: 320 },
+          ],
+        },
+        tunables: DEFAULT_GAME_TUNABLES,
+      }),
+      keys(),
+      dt
+    );
+    state.players[1]!.y = 2000;
+    stepFor(state, respawnDelay + 0.05);
+    expect(state.players[1]!.x).toBe(400);
+  });
+
+  const bombDrops = (roundSeed?: number): number[] => {
+    const state = createGameState({
+      level: { ...level, settings: { ...level.settings, roundRule: "survival" } },
+      tunables: DEFAULT_GAME_TUNABLES,
+      roundSeed,
+    });
+    const xs = new Map<number, number>();
+    for (let t = 0; t < 12; t += dt) {
+      stepGame(state, keys(), dt);
+      for (const bomb of state.bombs!.list) xs.set(bomb.id, bomb.x);
+    }
+    return [...xs.values()];
+  };
+
+  it("should drop bombs at other places when the round seed differs", () => {
+    const first = bombDrops(1);
+    expect(first.length).toBeGreaterThan(2);
+    expect(bombDrops(2)).not.toEqual(first);
+  });
+
+  it("should repeat the same bombs when the round seed is the same or left out", () => {
+    expect(bombDrops(7)).toEqual(bombDrops(7));
+    expect(bombDrops()).toEqual(bombDrops(0));
+  });
+});
+
+describe("built-in levels — spawns (fair-credit-respawns D4)", () => {
+  const files = readdirSync("public/levels").filter((file) => file.endsWith(".html"));
+
+  it.each(files)("should have ground below every spawn of %s when the round starts", (file) => {
+    const parsed = parseLevelFile(readFileSync(path.join("public/levels", file), "utf8"));
+    if (!parsed.ok) throw new Error(`${file} does not parse`);
+    const { arena } = createGameState({ level: parsed.level, tunables: DEFAULT_GAME_TUNABLES });
+    const { terrain, level: built } = arena;
+    expect(spawnsOverGround(built.spawns, { terrain, bounds: built.bounds })).toEqual(built.spawns);
+  });
+});
+
+/**
+ * Acceptance test of the round-flow lap, the opening (BRIEF.md § Success check): players move
+ * before "GO!", nothing hurts them, and the round's clock, scores and bombs wait.
+ */
+describe("gameSim — Ready, GO! (round-flow D1, D9, D10)", () => {
+  const { readySeconds } = DEFAULT_GAME_TUNABLES.match;
+  const opening = (settings: Partial<LevelDefinition["settings"]> = {}) =>
+    createGameState({
+      level: { ...level, settings: { ...level.settings, ...settings } },
+      tunables: DEFAULT_GAME_TUNABLES,
+      opensReady: true,
+    });
+  const readyFor = (state: ReturnType<typeof createGameState>) =>
+    stepFor(state, readySeconds - state.timeSeconds - 2 * dt);
+
+  it("should hold the clock but let players run until GO when a round opens ready", () => {
+    const state = opening();
+    stepFor(state, 0.1);
+    const startX = state.players[0]!.x;
+    stepFor(state, 0.5, keys("KeyD"));
+    expect(state.players[0]!.x).toBeGreaterThan(startX + 10);
+    const full = state.round.remainingSeconds;
+    expect(full).toBe(state.tunables.match.durationSeconds);
+    stepFor(state, readySeconds);
+    expect(state.round.remainingSeconds).toBeLessThan(full);
+  });
+
+  it("should do no damage before GO and full damage after it when a player is hit", () => {
+    const state = opening();
+    stepFor(state, 0.2);
+    const hit = () => {
+      const { combat, players, tunables, timeSeconds } = state;
+      return applyHit(
+        { combat, players, tunables, timeSeconds },
+        {
+          victimSlot: 1,
+          attackerSlot: 0,
+          kind: "contact",
+          source: "dive",
+          contactPoint: { x: 0, y: 0 },
+          direction: { x: 1, y: 0 },
+        }
+      ).landed;
+    };
+    expect(hit()).toBe(false);
+    stepFor(state, readySeconds);
+    expect(hit()).toBe(true);
+  });
+
+  it("should put a player back on its spawn, unscored, when it falls out before GO", () => {
+    const state = opening();
+    stepFor(state, 0.1);
+    const player = state.players[0]!;
+    player.y = state.killZone.y + state.killZone.h + 50;
+    stepFor(state, 2 * dt);
+    expect(Math.abs(player.y - level.spawns[0]!.y)).toBeLessThan(60);
+    readyFor(state);
+    expect(state.rules.scores[0]).toBe(0);
+    expect(state.combat.events.some((event) => event.type === "playerEliminated")).toBe(false);
+  });
+
+  it("should start a player from its spawn when it has no ground under it at GO", () => {
+    const state = opening();
+    stepFor(state, 0.1);
+    readyFor(state);
+    const player = state.players[0]!;
+    player.x = level.bounds.x - 300;
+    stepFor(state, 4 * dt);
+    expect(state.timeSeconds).toBeGreaterThan(readySeconds);
+    expect(player.x).toBeCloseTo(level.spawns[0]!.x, 0);
+  });
+
+  it("should leave a player in its jump when it is high over solid ground at GO", () => {
+    const state = opening();
+    stepFor(state, 0.1);
+    readyFor(state);
+    const player = state.players[0]!;
+    Object.assign(player, { x: 400, y: 20, grounded: false });
+    stepFor(state, 4 * dt);
+    expect(state.timeSeconds).toBeGreaterThan(readySeconds);
+    expect(player.x).toBeCloseTo(400, 0);
+  });
+
+  it("should count bomb waves from GO when a survival round opens ready", () => {
+    const state = opening({ roundRule: "survival" });
+    const { firstWaveDelaySeconds } = DEFAULT_GAME_TUNABLES.bombs;
+    stepFor(state, firstWaveDelaySeconds + readySeconds / 2);
+    expect(state.bombs!.wave.number).toBe(0);
+    stepFor(state, readySeconds);
+    expect(state.bombs!.wave.number).toBe(1);
+  });
+
+  it("should play from the first step when a round is made without the opening", () => {
+    const state = newGame();
+    stepFor(state, 0.1);
+    expect(state.round.remainingSeconds).toBeLessThan(state.tunables.match.durationSeconds);
   });
 });

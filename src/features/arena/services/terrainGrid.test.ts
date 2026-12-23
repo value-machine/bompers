@@ -9,12 +9,13 @@ import {
   createTerrainGrid,
   getCellInfo,
   groundFrictionBelow,
+  FIELD_BAND_SAMPLES,
   isSolidAt,
   rectHitsSolid,
   sampleDistance,
   setSampleFrozen,
   surfaceBelow,
-  takeDirtyChunks,
+  takeDirtyBoxes,
 } from "@/features/arena/services/terrainGrid";
 
 const level: LevelDefinition = {
@@ -121,26 +122,68 @@ describe("terrainGrid", () => {
     expect(groundFrictionBelow(grid, { x: 40, y: 103, w: 20 })).toBeCloseTo(iceFriction!);
   });
 
-  it("should mark only the touched chunks dirty when a circle is blasted", () => {
-    const grid = buildTerrainFromLevel(level);
-    takeDirtyChunks(grid);
-    clearCrater(grid, { x: 15, y: 105, shape: "round", reach: 6 });
-    // Chunk 0 holds the crater; chunk 3 (below it) holds air within the field band (5 samples,
-    // slope-walking A5) that the blast re-measures. The far chunks stay clean.
-    expect(takeDirtyChunks(grid)).toEqual([0, 3]);
-    expect(grid.dirtyChunks.size).toBe(0);
-  });
-
-  it("should start with every chunk dirty so the first render draws everything", () => {
-    const grid = createTerrainGrid({ cellSize: 8, widthCells: 33, heightCells: 16 });
-    expect(takeDirtyChunks(grid)).toEqual([0, 1, 2]);
-  });
-
   it("should find the top of the first surface under a span when it is within range", () => {
     const grid = buildTerrainFromLevel(level);
     expect(surfaceBelow(grid, { x: 20, y: 40, w: 10, range: 240 })).toBe(100);
     expect(surfaceBelow(grid, { x: 20, y: 40, w: 10, range: 30 })).toBeNull();
     expect(surfaceBelow(grid, { x: 900, y: 40, w: 10, range: 240 })).toBeNull();
+  });
+});
+
+describe("air distance upkeep", () => {
+  /** The rule itself: the best of (solid sample's distance − how far away it is) within the band. */
+  const measured = (grid: ReturnType<typeof buildTerrainFromLevel>, cx: number, cy: number) => {
+    let best = -FIELD_BAND_SAMPLES * grid.cellSize;
+    for (let dy = -FIELD_BAND_SAMPLES; dy <= FIELD_BAND_SAMPLES; dy += 1) {
+      for (let dx = -FIELD_BAND_SAMPLES; dx <= FIELD_BAND_SAMPLES; dx += 1) {
+        const solid = sampleDistance(grid, cx + dx, cy + dy);
+        if (solid > 0) best = Math.max(best, solid - Math.hypot(dx, dy) * grid.cellSize);
+      }
+    }
+    return best;
+  };
+
+  it("should give every emptied sample the distance the solid samples in the band say when ground burns out", () => {
+    const grid = buildTerrainFromLevel(level);
+    const solid = [...grid.cells.keys()].filter((index) => grid.cells[index] !== 0);
+    const burnt = solid.filter((_, i) => i % 7 < 3);
+    burnOut(grid, burnt);
+    for (const index of burnt) {
+      const [cx, cy] = [index % grid.widthCells, Math.floor(index / grid.widthCells)];
+      // Re-measures under 0.05 are left alone, so a sample can be that far off.
+      expect(Math.abs(sampleDistance(grid, cx, cy) - measured(grid, cx, cy))).toBeLessThan(0.051);
+    }
+  });
+});
+
+describe("changed samples for the renderer", () => {
+  it("should report only boxes around the changed samples when a circle is blasted", () => {
+    const grid = buildTerrainFromLevel(level);
+    takeDirtyBoxes(grid);
+    const before = grid.distance.slice();
+    clearCrater(grid, { x: 15, y: 105, shape: "round", reach: 6 });
+    // Chunk 0 holds the crater; chunk 3 (below it) holds air within the field band (5 samples,
+    // slope-walking A5) that the blast re-measures. The far chunks stay clean.
+    expect([...grid.dirtyChunks.keys()]).toEqual([0, 3]);
+    const boxes = takeDirtyBoxes(grid);
+    const inside = (cx: number, cy: number) =>
+      boxes.some((b) => cx >= b.minX && cx <= b.maxX && cy >= b.minY && cy <= b.maxY);
+    grid.distance.forEach((distance, index) => {
+      if (distance === before[index]) return;
+      expect(inside(index % grid.widthCells, Math.floor(index / grid.widthCells))).toBe(true);
+    });
+    // Smaller than the chunks they are in: the far corner of chunk 3 did not change.
+    expect(inside(15, 19)).toBe(false);
+    expect(grid.dirtyChunks.size).toBe(0);
+  });
+
+  it("should start with every chunk dirty so the first render draws everything", () => {
+    const grid = createTerrainGrid({ cellSize: 8, widthCells: 33, heightCells: 16 });
+    expect(takeDirtyBoxes(grid)).toEqual([
+      { minX: 0, minY: 0, maxX: 15, maxY: 15 },
+      { minX: 16, minY: 0, maxX: 31, maxY: 15 },
+      { minX: 32, minY: 0, maxX: 32, maxY: 15 },
+    ]);
   });
 });
 
