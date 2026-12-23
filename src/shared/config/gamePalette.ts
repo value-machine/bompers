@@ -100,6 +100,8 @@ export const GAME_PALETTE = {
    */
   bomb: { body: 0x3a2d4f, fuse: 0xe9c38f, spark: 0xffb21a, sparkHot: 0xff6a2a, ring: 0xff5fa2 },
   /** HUD cards (DESIGN_LANGUAGE § 7): card fill, caption text, timer numerals. */
+  /** Key caps in the teaching bubbles (DESIGN_LANGUAGE § 7), on the HUD card cream. */
+  keyCap: 0xffffff,
   hud: { card: 0xfffaf0, caption: 0x8a7a99, timer: 0xffd43b },
   sky: { top: 0x8fd6ff, bottom: 0xfff1cf },
   /** Backdrop (DESIGN_LANGUAGE § 1 World): sun disc, clouds with a soft edge, two hill bands. */

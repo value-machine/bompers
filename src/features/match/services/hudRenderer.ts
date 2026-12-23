@@ -443,10 +443,17 @@ function syncBanner(view: HudView, frame: HudFrame, scale: number): void {
   banner.root.position.set(frame.viewport.width / 2, frame.viewport.height / 2);
 }
 
+/** The HUD's size on this viewport (DESIGN_LANGUAGE § 7 sizes are at 1280 wide); never above 1. */
+const hudScale = (viewport: HudFrame["viewport"]): number =>
+  Math.min(1, viewport.width / DESIGN_WIDTH);
+
+/** Screen px at the top that the cards and the timer take, with a gap under them. */
+export const hudBandHeight = (viewport: HudFrame["viewport"]): number =>
+  (CARD.top + CARD.h + CARD.gap) * hudScale(viewport);
+
 /** Draws the HUD for the latest state. Call once per rendered frame. */
 export function syncHudView(view: HudView, frame: HudFrame): void {
-  // Scale with the viewport (DESIGN_LANGUAGE § 7 sizes are at 1280 wide); never above 1.
-  const scale = Math.min(1, frame.viewport.width / DESIGN_WIDTH);
+  const scale = hudScale(frame.viewport);
   syncTimer(view, frame, scale);
   syncWave(view, frame, scale);
   syncCards(view, frame, scale);

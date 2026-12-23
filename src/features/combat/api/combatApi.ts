@@ -46,6 +46,7 @@ export {
 } from "@/features/combat/services/combatState";
 export {
   createCombatView,
+  healthRowTop,
   syncCombatView,
   type CombatFrame,
   type CombatView,

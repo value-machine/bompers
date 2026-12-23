@@ -9,7 +9,13 @@ import { watchPageHidden } from "@/shared/utils/pageVisibility";
 import type { LevelDefinition } from "@/features/level/api/levelApi";
 import type { PlayerInputs, SlotSources } from "@/shared/types/gameInput.types";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
-import { createGameState, stepGame, type GameState } from "@/features/match/services/gameSim";
+import { createMoveCoach } from "@/features/move-hints/api/moveHintsApi";
+import {
+  createGameState,
+  playersInPlay,
+  stepGame,
+  type GameState,
+} from "@/features/match/services/gameSim";
 import {
   createGameRenderer,
   destroyGameRenderer,
@@ -116,12 +122,13 @@ function watchBrowser(
 function startSession({ app, engine, exitRef, pause }: SessionDeps, setup: MatchSetup): () => void {
   const { level, tunables, inputSources } = setup;
   const stepSeconds = 1 / tunables.sim.stepHz;
-  const sound = createMatchSound(engine);
+  const [sound, coach] = [createMatchSound(engine), createMoveCoach(inputSources)];
   /** A fresh round on the same level and settings; its first frame cues the round start. */
   const startRound = (): Round => {
     const state = createGameState({ level, tunables });
     warnAboutLevel(state);
     sound.newRound();
+    coach.newRound();
     return { state, renderer: createGameRenderer(app, state) };
   };
   let round = startRound();
@@ -173,7 +180,12 @@ function startSession({ app, engine, exitRef, pause }: SessionDeps, setup: Match
     previousInputs = inputs;
     if (restarted) return;
     for (let i = 0; i < advance.steps; i += 1) stepGame(round.state, inputs, stepSeconds);
-    renderGame(round.renderer, { state: round.state, app, dt: frameSeconds });
+    renderGame(round.renderer, {
+      state: round.state,
+      app,
+      dt: frameSeconds,
+      moveHints: coach.observe(round.state, { players: playersInPlay(round.state), inputs }),
+    });
     // After the render: the knockouts step there, so a splat is heard on the frame it shows.
     sound.hear(round.state, round.renderer.knockout.bursts);
   };
