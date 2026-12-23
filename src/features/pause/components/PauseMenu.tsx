@@ -2,9 +2,10 @@ import { keepFocus } from "@/shared/utils/keepFocus";
 import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
+import { keyLabel, labelsOnAllDevices } from "@/shared/utils/gameInputLabels";
 import { useMenuFocus } from "@/shared/hooks/useMenuFocus";
 import { Button } from "@/components/common/Button";
-import { VOLUME_STEPS, type SoundSettings } from "@/features/sound/api/soundApi";
+import { MUTE_KEY_CODE, VOLUME_STEPS, type SoundSettings } from "@/features/sound/api/soundApi";
 import type { PauseAction, PauseMenuState, PauseRow } from "@/features/pause/types/pause.types";
 
 export interface PauseMenuProps {
@@ -76,6 +77,13 @@ const Stepper = ({
   </>
 );
 
+/** The match controls no teaching bubble covers, for every device (teaching-bubbles D12). */
+const MATCH_KEYS = [
+  `Hold ${labelsOnAllDevices("respawn").join(" / ")}: respawn`,
+  `${labelsOnAllDevices("pause").join(" / ")}: pause`,
+  `${keyLabel(MUTE_KEY_CODE)}: sound on/off`,
+].join(" · ");
+
 const volumeLabel = (volume: number): string => String(Math.round(volume * VOLUME_STEPS));
 
 /**
@@ -137,6 +145,7 @@ export const PauseMenu = ({ menu, focusedRow: focused, sound, onAction }: PauseM
         <p className="mt-2 text-center text-xs text-muted-foreground">
           Esc / Start or back: resume
         </p>
+        <p className="text-center text-xs text-muted-foreground">{MATCH_KEYS}</p>
       </div>
     </div>
   );

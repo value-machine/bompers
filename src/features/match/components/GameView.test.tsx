@@ -100,6 +100,9 @@ describe("GameView when every frame throws", () => {
     expect(screen.getByTestId("pause-menu")).toBeInTheDocument();
     // The draw goes on failing under the open menu.
     match.frames(REPEATED_ERROR_LIMIT * 2);
+    expect(
+      screen.getByText("Hold Q / Backspace / Back: respawn · Esc / Start: pause · M: sound on/off")
+    ).toBeInTheDocument();
     match.tapPad(D_PAD_UP);
     expect(screen.getByTestId("pause-row-mainMenu")).toHaveAttribute("aria-current", "true");
     expect(match.onExitToLobby).not.toHaveBeenCalled();
