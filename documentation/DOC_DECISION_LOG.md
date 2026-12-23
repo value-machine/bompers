@@ -6,6 +6,19 @@ History of the decisions jobs made: what was chosen, what was rejected, and why.
 - **Cite with the job key:** `(skill-loop D53)`. Ids restart at D1 in every job, so a bare `D53` is ambiguous.
 - **Who writes it:** `loop-ship` appends the lap's closed rows from its scratch `DECISIONS.md` in the ship commit ([`loop-ship`](../.agents/skills/loop-ship/SKILL.md)). Earlier job logs were deleted in #16; only the ones still cited are restored below from `a920c0d^`.
 
+## match-robustness — claude/match-robustness
+
+A match survives thrown errors, many rematches, a hidden tab and a lost WebGL context.
+
+| id | topic | status | choice | source | notes |
+|----|-------|--------|--------|--------|-------|
+| D1 | Way back after repeated errors | closed | Open the pause menu; Resume tries again, Main menu leaves | loop-refine | clear-winner; rejected: going to the lobby without asking (drops a round that may recover) |
+| D2 | What counts as repeated | closed | 30 failed frames without 60 good frames in a row between them | loop-refine | agent-pick; about half a second at 60 fps, and an error every other frame still counts |
+| D3 | Hidden tab on the round-result screen | closed | Pause opens there too | loop-refine | clear-winner; pause D5, one rule everywhere |
+| D4 | Coming back to the tab | closed | The menu stays open until a player resumes | loop-refine | clear-winner; nobody is hit while still sitting down |
+| D5 | Lobby music while hidden | closed | Holds, and continues when the tab is visible | loop-refine | agent-pick; "quiet the music while hidden" read for both screens |
+| D6 | Restoring baked textures | closed | Build the backdrop again in place with the last frame's position | loop-refine | clear-winner; rejected: canvas-baked copies (memory, different edges) |
+
 ## bomb-survival-level — claude/bomb-survival-level
 
 Bomb survival, first slice: the meadow level Bomb Meadow (`data-mode="survival"`), bombs in waves, 3 lives each, last blob standing wins on seconds survived.

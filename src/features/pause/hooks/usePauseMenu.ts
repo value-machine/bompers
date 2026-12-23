@@ -75,6 +75,7 @@ export function usePauseMenu(onMainMenu: () => void): PauseMenuControl {
   const link = useMemo<PauseLink>(
     () => ({
       isOpen: () => stateRef.current.open,
+      open: () => dispatch({ type: "open" }),
       press: (button) => dispatch({ type: "press", button }),
     }),
     [dispatch]

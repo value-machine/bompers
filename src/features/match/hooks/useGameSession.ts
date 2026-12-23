@@ -1,15 +1,19 @@
 import { useEffect, useRef } from "react";
-import type { Application, Ticker } from "pixi.js";
+import { UPDATE_PRIORITY, type Application, type Ticker } from "pixi.js";
 import { waitForGameFont } from "@/shared/utils/gameFont";
 import { advanceFixedStep, createFixedStepClock } from "@/shared/services/gameLoop";
+import { guardFrame } from "@/shared/services/frameGuard";
 import { createGameInputReader } from "@/shared/services/gameInputService";
 import { mergeButtonPresses } from "@/shared/utils/gameInputMapping";
+import { watchPageHidden } from "@/shared/utils/pageVisibility";
 import type { LevelDefinition } from "@/features/level/api/levelApi";
 import type { PlayerInputs, SlotSources } from "@/shared/types/gameInput.types";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { createGameState, stepGame, type GameState } from "@/features/match/services/gameSim";
 import {
   createGameRenderer,
+  destroyGameRenderer,
+  rebakeGameRenderer,
   renderGame,
   type GameRenderer,
 } from "@/features/match/services/gameRenderer";
@@ -31,10 +35,6 @@ export interface MatchSetup {
   inputSources: SlotSources;
 }
 
-const clearStage = (app: Application): void => {
-  app.stage.removeChildren().forEach((child) => child.destroy({ children: true }));
-};
-
 /** Where the round stands for the rematch / lobby choice. */
 const roundLockOf = (state: GameState) => {
   const { round, timeSeconds } = state;
@@ -53,7 +53,6 @@ const warnAboutLevel = ({ levelWarnings }: GameState): void => {
 /** How long a session waits for Fredoka before it starts with the fallback face (visual-pass D5). */
 const FONT_WAIT_MS = 1500;
 
-/** Starts matches of `setup` on a live app; returns the teardown. */
 interface SessionDeps {
   app: Application;
   engine: AudioEngine;
@@ -61,6 +60,49 @@ interface SessionDeps {
   pause: PauseLink;
 }
 
+/**
+ * Runs `onFrame` and Pixi's own draw behind a guard each, so an error in either skips a frame
+ * instead of stopping the ticker; errors that keep coming open the pause menu, where players can
+ * try on or leave for the lobby. Returns the stop, which hands the draw back to Pixi.
+ */
+function runGuardedFrames(
+  app: Application,
+  onFrame: (ticker: Ticker) => void,
+  onRepeatedErrors: () => void
+): () => void {
+  const { ticker } = app;
+  const frame = guardFrame(onFrame, onRepeatedErrors);
+  const draw = guardFrame(() => app.render(), onRepeatedErrors);
+  ticker.remove(app.render, app);
+  ticker.add(frame);
+  ticker.add(draw, undefined, UPDATE_PRIORITY.LOW);
+  return () => {
+    if (!isAppAlive(app)) return;
+    ticker.remove(frame);
+    ticker.remove(draw);
+    ticker.add(app.render, app, UPDATE_PRIORITY.LOW);
+  };
+}
+
+/** Listens for a hidden tab and a restored WebGL context; returns the stop. */
+function watchBrowser(
+  app: Application,
+  on: { hidden: () => void; contextRestored: () => void }
+): () => void {
+  // Kept: a destroyed app has no canvas any more.
+  const { canvas } = app;
+  const stopWatching = watchPageHidden((hidden) => {
+    if (hidden) on.hidden();
+  });
+  // Pixi listens first (since init), so the new context is ready to bake with.
+  canvas.addEventListener("webglcontextrestored", on.contextRestored);
+  return () => {
+    stopWatching();
+    canvas.removeEventListener("webglcontextrestored", on.contextRestored);
+  };
+}
+
+/** Starts matches of `setup` on a live app; returns the teardown. */
 function startSession({ app, engine, exitRef, pause }: SessionDeps, setup: MatchSetup): () => void {
   const { level, tunables, inputSources } = setup;
   const stepSeconds = 1 / tunables.sim.stepHz;
@@ -94,7 +136,7 @@ function startSession({ app, engine, exitRef, pause }: SessionDeps, setup: Match
       previous: previousInputs,
     });
     if (!restart) return false;
-    clearStage(app);
+    destroyGameRenderer(app, round.renderer);
     round = startRound();
     return true;
   };
@@ -124,15 +166,20 @@ function startSession({ app, engine, exitRef, pause }: SessionDeps, setup: Match
     sound.hear(round.state, round.renderer.knockout.bursts);
   };
 
-  app.ticker.add(onFrame);
+  const stops = [
+    runGuardedFrames(app, onFrame, pause.open),
+    watchBrowser(app, {
+      hidden: pause.open,
+      contextRestored: () => rebakeGameRenderer(app, round.renderer),
+    }),
+  ];
   return () => {
+    stops.forEach((stop) => stop());
     input.dispose();
     sound.dispose();
     // usePixiApp's cleanup runs first on unmount and destroys the app (ticker, stage, children);
     // only a still-live app (a session restart on the same app) needs manual teardown.
-    if (!isAppAlive(app)) return;
-    app.ticker.remove(onFrame);
-    clearStage(app);
+    if (isAppAlive(app)) destroyGameRenderer(app, round.renderer);
   };
 }
 
@@ -141,8 +188,9 @@ function startSession({ app, engine, exitRef, pause }: SessionDeps, setup: Match
  * restarts the match): input → fixed steps of `stepGame` → render, once per Pixi ticker
  * frame. After a round ends (past the restart lock), a jump press starts a fresh round on the
  * same level and settings, and a back press calls `onExitToLobby`. While `pause` is open the
- * match holds (see `createPausableInput`). Everything is created in the effect and torn down in
- * its cleanup, so a StrictMode remount starts a clean session.
+ * match holds (see `createPausableInput`); a hidden tab or repeated frame errors open it. A
+ * restored WebGL context gets its baked textures again. Everything is created in the effect and
+ * torn down in its cleanup, so a StrictMode remount starts a clean session.
  */
 export function useGameSession(
   app: Application | null,

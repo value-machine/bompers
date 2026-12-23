@@ -7,6 +7,8 @@ import {
 } from "@/features/arena/api/arenaApi";
 import {
   createBackdropView,
+  destroyBackdropView,
+  rebakeBackdropView,
   syncBackdropView,
   type BackdropView,
 } from "@/features/backdrop/api/backdropApi";
@@ -242,6 +244,17 @@ export function createGameRenderer(app: Application, state: GameState): GameRend
     feel: createFeelState(),
     shake: createCameraShake(),
   };
+}
+
+/** Clears the round off the stage, with the textures it baked. */
+export function destroyGameRenderer(app: Application, renderer: GameRenderer): void {
+  destroyBackdropView(renderer.backdrop);
+  app.stage.removeChildren().forEach((child) => child.destroy({ children: true }));
+}
+
+/** Bakes the round's textures again (after a lost WebGL context); everything else recovers itself. */
+export function rebakeGameRenderer(app: Application, renderer: GameRenderer): void {
+  renderer.backdrop = rebakeBackdropView(app.renderer, renderer.backdrop);
 }
 
 /**
