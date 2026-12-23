@@ -1,5 +1,6 @@
 import type { Graphics } from "pixi.js";
 import { describe, expect, it } from "vitest";
+import { sampleIndexAt } from "tests/test-utils";
 import { DEFAULT_GAME_TUNABLES } from "@/shared/config/gameTunables";
 import {
   bodyGrids,
@@ -25,6 +26,7 @@ import {
   burningSamples,
   createFireState,
   ignite,
+  litBySlot,
   stepFire,
 } from "@/features/fire/services/fireSim";
 import { sprayTorch } from "@/features/fire/services/torch";
@@ -70,7 +72,7 @@ const burn = (terrain: TerrainPiece[]): Burn => {
     grid,
     fire,
     time: 0,
-    at: (x, y) => Math.floor(y / CELL) * grid.widthCells + Math.floor(x / CELL),
+    at: (x, y) => sampleIndexAt(grid, x, y),
     run: (seconds) => {
       const end = state.time + seconds;
       while (state.time < end - 1e-9) {
@@ -87,6 +89,34 @@ const burn = (terrain: TerrainPiece[]): Burn => {
 
 /** Centre of the sample a point is in. */
 const centre = (v: number): number => (Math.floor(v / CELL) + 0.5) * CELL;
+
+describe("fireSim — who lit it (fair-credit-respawns D1)", () => {
+  const lightBy = (b: Burn, x: number, bySlot?: number) =>
+    ignite(b.fire, b.grid, { body: 0, index: b.at(x, 202), time: b.time, bySlot });
+
+  it("should pass the lighter on to every sample when the fire spreads", () => {
+    const b = burn([rect([0, 100, 400, 200], "cardboard")]);
+    lightBy(b, 202, 2);
+    b.run(spreadFor(40));
+    expect(litBySlot(b.fire.grounds[0]!, b.at(230, 202))).toBe(2);
+  });
+
+  it("should belong to the fire that got there first when two players' fires meet", () => {
+    const b = burn([rect([0, 100, 400, 200], "cardboard")]);
+    lightBy(b, 162, 0);
+    lightBy(b, 242, 3);
+    b.run(spreadFor(60));
+    expect(litBySlot(b.fire.grounds[0]!, b.at(190, 202))).toBe(0);
+    expect(litBySlot(b.fire.grounds[0]!, b.at(214, 202))).toBe(3);
+  });
+
+  it("should belong to nobody when nobody is named as the lighter", () => {
+    const b = burn([rect([0, 100, 400, 200], "cardboard")]);
+    lightBy(b, 202);
+    b.run(spreadFor(20));
+    expect(litBySlot(b.fire.grounds[0]!, b.at(210, 202))).toBeNull();
+  });
+});
 
 describe("fireSim — spread (blast-power D5, D6)", () => {
   it("should reach fuel along an axis exactly at distance over spread speed when lit", () => {
@@ -298,7 +328,7 @@ function partScene(materialId: string) {
   /** The part's sample at a world point (in the part's pose now). */
   const at = (x: number, y: number): number => {
     const local = terrainBodies(terrain)[1]!.toLocal!({ x, y })!;
-    return Math.floor(local.y / PART_CELL) * field.widthCells + Math.floor(local.x / PART_CELL);
+    return sampleIndexAt(field, local.x, local.y);
   };
   const world = { time: 0 };
   const run = (seconds: number) => {

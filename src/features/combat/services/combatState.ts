@@ -263,7 +263,9 @@ function eliminate(world: HitWorld, { hit, fighter, victim, overkill }: Eliminat
 }
 
 /**
- * Takes the damage off (never below 0) and records the attacker for credit. Returns true for an
+ * Takes the damage off (never below 0) and records the attacker for credit. Only another player's
+ * hit is recorded: one by nobody (a bomb) or by the victim itself leaves the earlier attacker's
+ * credit and its window alone (fair-credit-respawns D2). Returns true for an
  * overkill: the hit would have taken health below 0 (owner, elimination-goo lap), so the
  * knockout bursts on the spot instead of flying first.
  */
@@ -277,8 +279,10 @@ function takeDamage(
 ): boolean {
   const overkill = damage > fighter.health;
   fighter.health = Math.max(0, fighter.health - damage);
-  fighter.lastHitBySlot = attackerSlot;
-  fighter.lastHitAt = timeSeconds;
+  if (attackerSlot !== null && attackerSlot !== fighter.slot) {
+    fighter.lastHitBySlot = attackerSlot;
+    fighter.lastHitAt = timeSeconds;
+  }
   return overkill;
 }
 

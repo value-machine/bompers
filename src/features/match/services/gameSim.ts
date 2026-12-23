@@ -138,6 +138,7 @@ import {
   stepMatchRules,
   type MatchRulesState,
 } from "@/features/match/services/matchRules";
+import { spawnsOverGround } from "@/features/match/services/spawnChoice";
 
 /**
  * The simulation: `stepGame(state, inputs, dt)` advances one fixed step. Pure TS, no DOM, no
@@ -189,7 +190,7 @@ import {
  *                        `healFighter` gives a chunk back, never above max)
  *   4. stepCollectibles — collectibles feature: point orbs fall from the sky; touching one scores
  *   5. stepMatchRules  — out of the kill zone → elimination; scoring; eliminated players wait
- *                        `respawnDelaySeconds`, then respawn at the spawn farthest from opponents
+ *                        `respawnDelaySeconds`, then respawn at the safe spawn farthest from opponents
  *                        with spawn protection and a fresh dive
  *   6. roundTimer      — counts down; at 0 the round ends (winners fixed) and systems 1–5 stop.
  *                        The survival rule has no clock: `endWhenLastStanding` ends the round
@@ -274,6 +275,11 @@ export interface CreateGameStateArgs {
   level: LevelDefinition;
   /** Engine defaults (or lobby overrides); the level's settings apply on top. */
   tunables: GameTunables;
+  /**
+   * Varies what the round leaves to chance (the bombs' drop places); the same seed plays the same
+   * round. The game draws one per round; left out = 0, for tests and the director.
+   */
+  roundSeed?: number;
   /** Open with "Ready… GO!" (`match.readySeconds`); left out = the round starts at once. */
   opensReady?: boolean;
 }
@@ -295,6 +301,7 @@ export function applyLevelSettings(tunables: GameTunables, settings: LevelSettin
 export function createGameState({
   level,
   tunables,
+  roundSeed = 0,
   opensReady = false,
 }: CreateGameStateArgs): GameState {
   const normalized = normalizeLevelDefinition(level);
@@ -328,20 +335,21 @@ export function createGameState({
       endedAt: null,
       winners: [],
     },
-    ...survivalSlices(normalized.level, matchTunables),
+    ...survivalSlices(normalized.level, matchTunables, roundSeed),
   };
 }
 
-/** The survival rule's slices (lives, bombs seeded by the level id); null slices for versus. */
+/** The survival rule's slices (lives, bombs seeded by the level id and the round); null slices for versus. */
 function survivalSlices(
   level: LevelDefinition,
-  tunables: GameTunables
+  tunables: GameTunables,
+  roundSeed: number
 ): Pick<GameState, "survival" | "bombs"> {
   if (level.settings.roundRule !== "survival") return { survival: null, bombs: null };
   const { maxPlayers, survival } = tunables.match;
   return {
     survival: createSurvivalState(maxPlayers, survival.lives),
-    bombs: createBombsState(hashSeed(level.meta.levelId)),
+    bombs: createBombsState(hashSeed(level.meta.levelId) ^ roundSeed),
   };
 }
 
@@ -399,7 +407,7 @@ function startPlay(state: GameState): void {
   }
 }
 
-/** A joining player's spawn: its slot among the spawns no moving part covers now (level-orbit D4). */
+/** A joining player's spawn: its slot among the spawns that are safe now (level-orbit D4). */
 const spawnPointFor = (state: GameState, slot: number): Vec2 => {
   const points = openSpawns(state);
   return points[slot % points.length] ?? { x: 0, y: 0 };
@@ -517,7 +525,7 @@ const matchRulesArgs = (state: GameState) => ({
   combat: state.combat,
   dive: state.dive,
   players: state.players,
-  spawns: openSpawns(state),
+  openSpawns: () => openSpawns(state),
   bounds: state.arena.level.bounds,
   killZone: state.killZone,
   tunables: state.tunables,
@@ -770,11 +778,20 @@ function joinAndRideParts(state: GameState, inputs: PlayerInputs, dt: number): P
 }
 
 /**
- * Spawns no moving part covers right now (moving-parts D15): a body there would be pushed or
- * pinned at once. Used for respawns and, since level-orbit D4, for joining players too. All
- * spawns when every one is covered (the choice must not fail).
+ * Spawns that are safe right now, for respawns and, since level-orbit D4, for joining players too:
+ * no moving part covers them and there is still ground below (`spawnsOverGround`).
  */
-function openSpawns(state: GameState): readonly Vec2[] {
+const openSpawns = (state: GameState): readonly Vec2[] =>
+  spawnsOverGround(uncoveredSpawns(state), {
+    terrain: state.arena.terrain,
+    bounds: state.arena.level.bounds,
+  });
+
+/**
+ * Spawns no moving part covers right now (moving-parts D15): a body there would be pushed or
+ * pinned at once. All spawns when every one is covered (the choice must not fail).
+ */
+function uncoveredSpawns(state: GameState): readonly Vec2[] {
   const { level, terrain } = state.arena;
   if (terrain.movers.length === 0) return level.spawns;
   const { width, height } = state.tunables.player;

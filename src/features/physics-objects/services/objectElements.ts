@@ -99,9 +99,8 @@ function catchFlames(args: ObjectElementsArgs): void {
     if (spray) light(object, { now, bySlot: spray.slot }, sink);
     if (object.state.kind === "burning" || !burns(object) || !groundBurning) continue;
     const reach = object.radius + terrain.cellSize;
-    if (burningGroundNear(args.fire, terrain, { world: object, reach, now })) {
-      light(object, { now, bySlot: null }, sink);
-    }
+    const ground = burningGroundNear(args.fire, terrain, { world: object, reach, now });
+    if (ground) light(object, { now, bySlot: ground.bySlot }, sink);
   }
   for (const contact of args.contacts) {
     const player = args.players.find((candidate) => candidate.id === contact.playerId);

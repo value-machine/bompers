@@ -17,7 +17,7 @@ import {
   type ClearedBodies,
   type TerrainGrid,
 } from "@/features/arena/api/arenaApi";
-import type { FireState, GroundFire } from "@/features/fire/types/fire.types";
+import { NOBODY, type FireState, type GroundFire } from "@/features/fire/types/fire.types";
 
 /**
  * Fire on the terrain field (fire-spread b1; owner rules blast-power D5, D6, D18): fire is an
@@ -34,6 +34,9 @@ import type { FireState, GroundFire } from "@/features/fire/types/fire.types";
  * Every body of the arena has its own ground fire (mover-materials-l2 D3): the static terrain
  * and each moving part's field, in the arena's `bodyGrids` order. A fire spreads inside its own
  * body only; a part's fire rides with the part because it lives on the part's field.
+ *
+ * Each sample also keeps the slot that lit it (`litBy`): the spread passes it on, so what burns on
+ * that ground later is credited to whoever started the fire (fair-credit-respawns D1).
  */
 const createGroundFire = (grid: TerrainGrid): GroundFire => {
   const count = grid.widthCells * grid.heightCells;
@@ -41,6 +44,7 @@ const createGroundFire = (grid: TerrainGrid): GroundFire => {
   return {
     front,
     igniteAt: front.arriveAt,
+    litBy: new Int8Array(count).fill(NOBODY),
     lit: [],
     litHead: 0,
     dueOut: [],
@@ -81,18 +85,26 @@ export interface BodySample {
 }
 
 /**
- * Sets a sample of a body to catch at `time` if that is sooner than it would; false when it
- * can't burn.
+ * Sets a sample of a body to catch at `time` if that is sooner than it would, lit by the player in
+ * `bySlot` (left out = nobody); false when it can't burn.
  */
 export function ignite(
   fire: FireState,
   terrain: TerrainGrid,
-  at: BodySample & { time: number }
+  at: BodySample & { time: number; bySlot?: number }
 ): boolean {
   const ground = fire.grounds[at.body];
   const grid = bodyGrids(terrain)[at.body];
   if (!ground || !grid) return false;
-  return canBurn(grid, at.index) && queueArrival(ground.front, at.index, at.time);
+  if (!canBurn(grid, at.index) || !queueArrival(ground.front, at.index, at.time)) return false;
+  ground.litBy[at.index] = at.bySlot ?? NOBODY;
+  return true;
+}
+
+/** The slot whose fire a burning sample belongs to; null when nobody lit it. */
+export function litBySlot(ground: GroundFire, index: number): number | null {
+  const slot = ground.litBy[index] ?? NOBODY;
+  return slot === NOBODY ? null : slot;
 }
 
 // ── Spread ───────────────────────────────────────────────────────────────────
@@ -112,6 +124,9 @@ function spread(ground: GroundFire, grid: TerrainGrid, at: { now: number; pace: 
     onArrive: (index) => {
       ground.lit.push(index);
       ground.version += 1;
+    },
+    onQueued: (index, from) => {
+      ground.litBy[index] = ground.litBy[from] ?? NOBODY;
     },
     onBlocked: (index) => {
       const info = getCellInfo(grid, index % grid.widthCells, Math.floor(index / grid.widthCells));

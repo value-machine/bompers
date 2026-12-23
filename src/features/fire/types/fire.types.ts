@@ -1,6 +1,9 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { SampleFront } from "@/shared/types/sampleFront.types";
 
+/** `GroundFire.litBy` where no player lit the sample. */
+export const NOBODY = -1;
+
 /**
  * Fire on one body's field (fire-spread b1; blast-power D5, D6, D18; mover-materials-l2 D3):
  * every sample has the sim time it catches fire (its arrival time); lit samples burn for a while
@@ -14,6 +17,11 @@ export interface GroundFire {
    * array as `front.arriveAt`, under the name it has for fire.
    */
   igniteAt: Float32Array;
+  /**
+   * The slot that lit each sample, `NOBODY` when nobody did (read it with `litBySlot`). Only
+   * meaningful where `igniteAt` is set: a spreading fire passes it on (fair-credit-respawns D1).
+   */
+  litBy: Int8Array;
   /** The terrain's `frozenVersion` this fire last checked its burning samples against. */
   frozenSeen: number;
   /** Lit samples in ignition order (constant burn time ⇒ also burn-out order). */
