@@ -4,7 +4,7 @@ import { DEBUG_INK_ON, inkColor } from "@/shared/utils/debugInk";
 import { outlineWidth } from "@/shared/utils/outlineWidth";
 import type { LevelDefinition, TerrainPiece } from "@/features/level/api/levelApi";
 import { EMPTY_CELL, type MoverBody, type TerrainGrid } from "@/features/arena/types/arena.types";
-import { FIELD_BAND_SAMPLES, takeDirtyChunks } from "@/features/arena/services/terrainGrid";
+import { FIELD_BAND_SAMPLES, takeDirtyBoxes } from "@/features/arena/services/terrainGrid";
 import {
   moverPieceIndices,
   pieceCellSlot,
@@ -46,8 +46,8 @@ import {
  *   without the lip (`belowLipRegion`), which leaves a lighter band along every edge that faces
  *   up into the air (outline-system D7). Then the ice cues.
  * Every body is drawn in surface tiles (`surfaceTiles`, tree-fire-perf): each tile has its own
- * rings, ink and slot fills, and a change of the terrain redraws only the tiles its dirty chunks
- * reach, so fires in several places cost their own areas, not the level. An outline step only
+ * rings, ink and slot fills, and a change of the terrain redraws only the tiles that read a
+ * changed sample (per chunk the box of them), so fires in several places cost their own areas, not the level. An outline step only
  * restrokes the rings the tiles have.
  */
 export interface TerrainView {
@@ -129,19 +129,6 @@ function createBodySurface(
     return { cells, reads: tileSamples(cells), rings: [], ink: tileInk, fills: new Map() };
   });
   return { ink, slabs, slots, tiles, inkColor: look.inkColor };
-}
-
-/**
- * The boxes of samples the dirty chunks cover. Every sample whose slot or distance changed is in
- * one (`writeSample` marks its own chunk, distance upkeep included), so a tile whose reads miss
- * them all draws the same as before.
- */
-function dirtyBoxes(grid: TerrainGrid, chunks: readonly number[]): SampleBox[] {
-  return chunks.map((chunk) => {
-    const cx = (chunk % grid.chunksX) * grid.chunkCells;
-    const cy = Math.floor(chunk / grid.chunksX) * grid.chunkCells;
-    return { minX: cx, minY: cy, maxX: cx + grid.chunkCells - 1, maxY: cy + grid.chunkCells - 1 };
-  });
 }
 
 /** A tile's piece of one slot's layer, made (in tile order within the layer) when first drawn. */
@@ -296,10 +283,10 @@ function syncBody(
   surface: BodySurface,
   at: { grid: TerrainGrid; width: number; restroke: boolean }
 ): void {
-  const dirty = takeDirtyChunks(at.grid);
-  if (dirty.length === 0 && !at.restroke) return;
+  const changed = takeDirtyBoxes(at.grid);
+  if (changed.length === 0 && !at.restroke) return;
   const redrawn = syncBodySurface(surface, at.grid, {
-    changed: dirtyBoxes(at.grid, dirty),
+    changed,
     width: at.width,
     restroke: at.restroke,
   });

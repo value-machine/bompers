@@ -39,7 +39,7 @@ const COUNTED = [
   { file: "fire/services/fireBody.ts", name: "drawTile", count: "fire tiles" },
   { file: "fire/services/fireRenderer.ts", name: "drawScorch", count: "scorch draws" },
   { file: "ice/services/iceRenderer.ts", name: "drawFrostTile", count: "frost tiles" },
-  { file: "arena/services/terrainSurfaces.ts", name: "cellCorners", count: "contour cells" },
+  { file: "arena/services/terrainSurfaces.ts", name: "contourValue", count: "field reads" },
 ];
 const RENDERER = "match/services/gameRenderer.ts";
 
@@ -82,7 +82,7 @@ function timed(part, run) {
 
 globalThis.__perfBench = {
   view: (name, sync) => (...args) => timed(name, () => sync(...args)),
-  // Fixed arguments, no spread: `cellCorners` runs tens of thousands of times a frame.
+  // Fixed arguments, no spread: `contourValue` runs hundreds of thousands of times a frame.
   counted: (count, fn) => (a, b, c) => {
     if (frame) frame.counts[count] += 1;
     return fn(a, b, c);
