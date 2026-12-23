@@ -85,3 +85,4 @@ Adding a concept: add its slice to `GameState`, its system call at its number in
 - A frame that throws is skipped and logged once (`guardFrame`, `src/shared/services/frameGuard.ts`), for the session's frame and for Pixi's own draw. After 30 failed frames without 60 good ones in a row between them, the pause menu opens: Resume tries again, Main menu leaves (match-robustness, v0.45.0).
 - A hidden tab opens the pause menu, on the result screen too, and it stays open until a player resumes (match-robustness, v0.45.0).
 - A round's stage is cleared with `destroyGameRenderer`, which frees the baked textures; `rebakeGameRenderer` runs when the browser restores a lost WebGL context (match-robustness, v0.45.0).
+- A rematch creates the new round before it destroys the finished one, so a rematch that fails to start leaves the result on screen; a round paused before its first frame is placed once, so no unplaced layers show behind the menu (match-robustness, v0.45.0).

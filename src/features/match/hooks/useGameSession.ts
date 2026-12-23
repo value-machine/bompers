@@ -84,6 +84,16 @@ function runGuardedFrames(
   };
 }
 
+interface Round {
+  state: GameState;
+  renderer: GameRenderer;
+}
+
+/** Paused before the round's first frame (tab hidden at the start): places its scene once. */
+function placeUndrawnRound(app: Application, { state, renderer }: Round): void {
+  if (!renderer.camera) renderGame(renderer, { state, app, dt: 0 });
+}
+
 /** Listens for a hidden tab and a restored WebGL context; returns the stop. */
 function watchBrowser(
   app: Application,
@@ -108,7 +118,7 @@ function startSession({ app, engine, exitRef, pause }: SessionDeps, setup: Match
   const stepSeconds = 1 / tunables.sim.stepHz;
   const sound = createMatchSound(engine);
   /** A fresh round on the same level and settings; its first frame cues the round start. */
-  const startRound = (): { state: GameState; renderer: GameRenderer } => {
+  const startRound = (): Round => {
     const state = createGameState({ level, tunables });
     warnAboutLevel(state);
     sound.newRound();
@@ -136,8 +146,10 @@ function startSession({ app, engine, exitRef, pause }: SessionDeps, setup: Match
       previous: previousInputs,
     });
     if (!restart) return false;
-    destroyGameRenderer(app, round.renderer);
+    // The new round first: if it fails to start, the finished one is still there to show.
+    const finished = round.renderer;
     round = startRound();
+    destroyGameRenderer(finished);
     return true;
   };
 
@@ -145,7 +157,7 @@ function startSession({ app, engine, exitRef, pause }: SessionDeps, setup: Match
     const frameSeconds = ticker.deltaMS / 1000;
     const frame = sampleFrame();
     // Paused: no steps, no round timer, no cues; the last frame stays on screen.
-    if (!frame) return;
+    if (!frame) return placeUndrawnRound(app, round);
     // Out of a pause: no catch-up burst for the time the menu was open.
     if (frame.resumed) clock = createFixedStepClock();
     const advance = advanceFixedStep(clock, frameSeconds, {
@@ -179,7 +191,7 @@ function startSession({ app, engine, exitRef, pause }: SessionDeps, setup: Match
     sound.dispose();
     // usePixiApp's cleanup runs first on unmount and destroys the app (ticker, stage, children);
     // only a still-live app (a session restart on the same app) needs manual teardown.
-    if (isAppAlive(app)) destroyGameRenderer(app, round.renderer);
+    if (isAppAlive(app)) destroyGameRenderer(round.renderer);
   };
 }
 

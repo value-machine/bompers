@@ -1,6 +1,6 @@
 import { act } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { renderHookWithProviders } from "tests/test-utils";
+import { renderHookWithProviders, resetPageHidden, setPageHidden } from "tests/test-utils";
 import { createAudioEngine, type SoundHost } from "@/features/sound/services/audioEngine";
 import {
   useAudioEngine,
@@ -60,18 +60,14 @@ describe("useMusicTrack", () => {
     const { result } = renderHookWithProviders(() => useAudioEngine());
     const paused = vi.spyOn(result.current, "setMusicPaused");
     const { unmount } = renderHookWithProviders(() => useMusicTrack("lobby"));
-    const setHidden = (hidden: boolean): void => {
-      Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
-      document.dispatchEvent(new Event("visibilitychange"));
-    };
-    setHidden(true);
+    setPageHidden(true);
     expect(paused).toHaveBeenLastCalledWith(true);
-    setHidden(false);
+    setPageHidden(false);
     expect(paused).toHaveBeenLastCalledWith(false);
     unmount();
     paused.mockClear();
-    setHidden(true);
+    setPageHidden(true);
     expect(paused).not.toHaveBeenCalled();
-    Reflect.deleteProperty(document, "hidden");
+    resetPageHidden();
   });
 });

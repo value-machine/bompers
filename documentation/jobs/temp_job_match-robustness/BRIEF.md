@@ -51,3 +51,5 @@ DECISIONS.md D1–D6.
 - The first texture counter counted the empty slots Pixi leaves in `managedTextures`; counting `createTexture` / `deleteTexture` calls gives old cleanup 7 → 62 live textures over 12 rounds, new cleanup 2 after every round.
 - Smoke on the real app: a failed frame is skipped, repeated errors and a hidden tab open the menu, clouds have the same pixels before and after a context loss while paused.
 - Other bands, disc and base sprites read 0 in the extraction before the loss as well, so only the clouds are proven by pixels in the smoke run; they all go through the same re-bake.
+- Review (one read-only agent for all rules, instead of one per rule, to save tokens): a match paused before its first frame showed an unplaced scene, and a rematch that failed to start lost the finished round. Both fixed, with tests.
+- Follow-up, outside the edges: the dev-only trailer director (`director/services/shotRunner.ts`) still clears its stage without freeing the baked textures.

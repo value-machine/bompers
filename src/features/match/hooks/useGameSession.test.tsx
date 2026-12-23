@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "@testing-library/react";
 import { Container, Ticker, type Application } from "pixi.js";
-import { renderHookWithProviders } from "tests/test-utils";
+import { renderHookWithProviders, resetPageHidden, setPageHidden } from "tests/test-utils";
 import { useGameSession, type MatchSetup } from "@/features/match/hooks/useGameSession";
-import { rebakeGameRenderer, renderGame } from "@/features/match/services/gameRenderer";
+import { createGameState } from "@/features/match/services/gameSim";
+import {
+  destroyGameRenderer,
+  rebakeGameRenderer,
+  renderGame,
+} from "@/features/match/services/gameRenderer";
 import { REPEATED_ERROR_LIMIT } from "@/shared/services/frameGuard";
 import type { PauseLink } from "@/features/pause/api/pauseApi";
 
@@ -15,12 +20,12 @@ vi.mock("@/features/match/services/gameRenderer", () => ({
   renderGame: vi.fn(),
 }));
 vi.mock("@/features/match/services/gameSim", () => ({
-  createGameState: () => ({
+  createGameState: vi.fn(() => ({
     round: { phase: "playing", endedAt: null },
     timeSeconds: 0,
     tunables: { match: { restartLockSeconds: 1 } },
     levelWarnings: [],
-  }),
+  })),
   stepGame: vi.fn(),
 }));
 vi.mock("@/features/match/services/matchSound", () => ({
@@ -31,13 +36,8 @@ vi.mock("@/shared/utils/gameFont", () => ({ waitForGameFont: () => Promise.resol
 const SETUP = {
   level: {},
   tunables: { sim: { stepHz: 120, maxStepsPerFrame: 8 } },
-  inputSources: [null, null, null, null],
+  inputSources: [{ kind: "keyboard", layout: "left" }, null, null, null],
 } as unknown as MatchSetup;
-
-const setHidden = (hidden: boolean): void => {
-  Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
-  document.dispatchEvent(new Event("visibilitychange"));
-};
 
 /** A session on a real Pixi ticker, with frames driven by hand. */
 async function startMatch() {
@@ -60,20 +60,20 @@ async function startMatch() {
   await act(() => Promise.resolve());
   let time = 0;
   const frame = (): void => ticker.update((time += 1000 / 60));
-  return { frame, pause, canvas, render, unmount };
+  return { app, frame, pause, canvas, render, unmount };
 }
 
-describe("useGameSession", () => {
-  beforeEach(() => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-  });
-  afterEach(() => {
-    vi.mocked(renderGame).mockReset();
-    vi.mocked(rebakeGameRenderer).mockReset();
-    Reflect.deleteProperty(document, "hidden");
-    vi.restoreAllMocks();
-  });
+beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+afterEach(() => {
+  vi.mocked(renderGame).mockReset();
+  vi.mocked(rebakeGameRenderer).mockReset();
+  resetPageHidden();
+  vi.restoreAllMocks();
+});
 
+describe("useGameSession frame errors", () => {
   it("should skip the frame, log once and play on when one frame throws", async () => {
     const { frame, pause } = await startMatch();
     vi.mocked(renderGame).mockImplementationOnce(() => {
@@ -112,15 +112,58 @@ describe("useGameSession", () => {
     frame();
     expect(render).toHaveBeenCalledTimes(2);
   });
+});
 
+describe("useGameSession and the browser", () => {
   it("should open the pause menu when the tab is hidden and stop listening after the match", async () => {
     const { pause, unmount } = await startMatch();
     expect(pause.open).not.toHaveBeenCalled();
-    setHidden(true);
+    setPageHidden(true);
     expect(pause.open).toHaveBeenCalledTimes(1);
     unmount();
-    setHidden(true);
+    setPageHidden(true);
     expect(pause.open).toHaveBeenCalledTimes(1);
+  });
+
+  it("should place the scene once when the tab is hidden before the first frame", async () => {
+    setPageHidden(true);
+    const { frame, pause } = await startMatch();
+    expect(pause.open).toHaveBeenCalledTimes(1);
+    vi.mocked(renderGame).mockImplementation((renderer) => {
+      Object.assign(renderer, { camera: { centerX: 0, centerY: 0, zoom: 1 } });
+    });
+    frame();
+    frame();
+    expect(renderGame).toHaveBeenCalledTimes(1);
+  });
+
+  it("should keep the finished round when the rematch fails to start", async () => {
+    const { frame } = await startMatch();
+    const state = vi.mocked(createGameState).mock.results.slice(-1)[0]?.value as {
+      round: { phase: string; endedAt: number };
+      timeSeconds: number;
+    };
+    Object.assign(state, { round: { phase: "ended", endedAt: 0 }, timeSeconds: 5 });
+    frame();
+    vi.mocked(destroyGameRenderer).mockClear();
+    vi.mocked(createGameState).mockImplementationOnce(() => {
+      throw new Error("no new round");
+    });
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" }));
+    expect(frame).not.toThrow();
+    expect(console.error).toHaveBeenCalledTimes(1);
+    expect(destroyGameRenderer).not.toHaveBeenCalled();
+    frame();
+    expect(destroyGameRenderer).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "Space" }));
+  });
+
+  it("should tear down quietly when the app was destroyed first", async () => {
+    const { app, unmount } = await startMatch();
+    vi.mocked(destroyGameRenderer).mockClear();
+    Object.assign(app, { ticker: null, stage: null });
+    expect(unmount).not.toThrow();
+    expect(destroyGameRenderer).not.toHaveBeenCalled();
   });
 
   it("should bake the backdrop again when the WebGL context is restored", async () => {

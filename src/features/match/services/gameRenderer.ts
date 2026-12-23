@@ -246,10 +246,10 @@ export function createGameRenderer(app: Application, state: GameState): GameRend
   };
 }
 
-/** Clears the round off the stage, with the textures it baked. */
-export function destroyGameRenderer(app: Application, renderer: GameRenderer): void {
+/** Takes the round's own layers off the stage, with the textures it baked. */
+export function destroyGameRenderer(renderer: GameRenderer): void {
   destroyBackdropView(renderer.backdrop);
-  app.stage.removeChildren().forEach((child) => child.destroy({ children: true }));
+  for (const root of [renderer.world, renderer.hud.root]) root.destroy({ children: true });
 }
 
 /** Bakes the round's textures again (after a lost WebGL context); everything else recovers itself. */
