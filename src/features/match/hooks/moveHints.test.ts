@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_GAME_TUNABLES } from "@/shared/config/gameTunables";
 import type { SlotSources } from "@/shared/types/gameInput.types";
 import { EMPTY_PLAYER_INPUT, mapPlayerInputs } from "@/shared/utils/gameInputMapping";
-import { applyHit } from "@/features/combat/api/combatApi";
+import { applyHit, type Hit } from "@/features/combat/api/combatApi";
+import { catchFire } from "@/features/blob-fire/api/blobFireApi";
 import { chillBlob, isFrozen } from "@/features/ice/api/iceApi";
 import type { LevelDefinition } from "@/features/level/api/levelApi";
 import {
@@ -36,6 +37,15 @@ const KEYBOARDS: SlotSources = [
   { kind: "keyboard", layout: "right" },
 ];
 const STEP = 1 / 120;
+/** The other player headbutts P1. */
+const HEADBUTT: Hit = {
+  victimSlot: 0,
+  attackerSlot: 1,
+  kind: "contact",
+  source: "dive",
+  contactPoint: { x: 0, y: 0 },
+  direction: { x: 1, y: 0 },
+};
 
 function match(sources: SlotSources = KEYBOARDS, memory: CoachMemory = new Map()) {
   const coach = createMoveCoach(sources, memory);
@@ -54,10 +64,10 @@ function match(sources: SlotSources = KEYBOARDS, memory: CoachMemory = new Map()
     }
   };
   const asked = (slot = 0) => hints.find((hint) => hint.slot === slot);
-  const rematch = (): void => {
-    state = createGameState({ level, tunables: DEFAULT_GAME_TUNABLES });
+  const rematch = (...held: string[]): void => {
+    state = createGameState({ level, tunables: DEFAULT_GAME_TUNABLES, opensReady: true });
     coach.newRound();
-    play(0.1);
+    play(0.1, ...held);
   };
   /** Run, jump, bash up, land, headbutt, land. */
   const learnBasics = (): void => {
@@ -126,6 +136,17 @@ describe("move hints: the basics", () => {
     expect(match(KEYBOARDS, memory).asked()).toBeUndefined();
   });
 
+  it("should still ask for the jump when only a held menu press made the blob hop", () => {
+    const { rematch, play, asked, player } = match();
+    rematch("KeyW");
+    expect(player().jumpCount).toBe(1);
+    play(1);
+    play(0.1, "KeyA");
+    expect(asked()).toMatchObject({ move: "jump" });
+    play(0.1, "KeyW");
+    expect(asked()).toMatchObject({ move: "airJump" });
+  });
+
   it("should teach again when the device sat out a match", () => {
     const memory: CoachMemory = new Map();
     match(KEYBOARDS, memory).learnBasics();
@@ -150,20 +171,30 @@ describe("move hints: moves that are useful now and then", () => {
     const { play, asked, state, learnBasics } = match();
     learnBasics();
     const { players, combat, tunables, timeSeconds } = state();
-    applyHit(
-      { players, combat, tunables, timeSeconds },
-      {
-        victimSlot: 0,
-        attackerSlot: 1,
-        kind: "contact",
-        source: "dive",
-        contactPoint: { x: 0, y: 0 },
-        direction: { x: 1, y: 0 },
-      }
-    );
+    applyHit({ players, combat, tunables, timeSeconds }, HEADBUTT);
     play(0.1);
     expect(asked()).toMatchObject({ move: "crouch", keys: ["S"] });
     play(0.1, "KeyS");
+    expect(asked()).toBeUndefined();
+  });
+
+  it("should ask for the crouch when the blob is on fire", () => {
+    const { play, asked, state, player, learnBasics } = match();
+    learnBasics();
+    catchFire(state().blobFire, player(), { now: state().timeSeconds, fromX: 0, bySlot: 1 });
+    play(0.1);
+    expect(asked()).toMatchObject({ move: "crouch" });
+  });
+
+  it("should not bring up an old hit when the blob comes back from a knockout", () => {
+    const { play, asked, state, player, learnBasics } = match();
+    learnBasics();
+    const { players, combat, tunables, timeSeconds } = state();
+    applyHit({ players, combat, tunables, timeSeconds }, HEADBUTT);
+    play(0.1);
+    player().y = 5000;
+    play(DEFAULT_GAME_TUNABLES.match.respawnDelaySeconds + 0.1);
+    expect(playersInPlay(state())).toContain(player());
     expect(asked()).toBeUndefined();
   });
 

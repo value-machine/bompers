@@ -652,20 +652,6 @@ export interface RenderFrame {
   moveHints?: readonly MoveHint[];
 }
 
-/** The screen-space layers over the world: key bubbles, then the HUD. After the camera is applied. */
-function syncScreenLayers(renderer: GameRenderer, frame: RenderFrame, viewport: Viewport): void {
-  const { state, dt } = frame;
-  syncMoveHintsView(renderer.moveHints, {
-    hints: frame.moveHints ?? [],
-    players: playersInPlay(state),
-    world: renderer.world,
-    viewport,
-    topInset: hudBandHeight(viewport),
-    dt,
-  });
-  syncHudView(renderer.hud, { state, viewport });
-}
-
 /** Draws the latest state (no interpolation, lap D6). Call once per rendered frame. */
 export function renderGame(renderer: GameRenderer, frame: RenderFrame): void {
   const { state, app, dt } = frame;
@@ -675,7 +661,8 @@ export function renderGame(renderer: GameRenderer, frame: RenderFrame): void {
 
   if (frozen && renderer.camera) {
     applyCameraView(renderer.world, renderer.camera, { viewport, offset });
-    syncScreenLayers(renderer, frame, viewport);
+    // The bubbles hold still with the blobs they point at.
+    syncHudView(renderer.hud, { state, viewport });
     return;
   }
 
@@ -692,7 +679,15 @@ export function renderGame(renderer: GameRenderer, frame: RenderFrame): void {
     hits: renderer.feel.hits,
   });
   applyCameraView(renderer.world, camera, { viewport, offset });
-  syncScreenLayers(renderer, frame, viewport);
+  syncMoveHintsView(renderer.moveHints, {
+    hints: frame.moveHints ?? [],
+    players: inPlay,
+    world: renderer.world,
+    viewport,
+    topInset: hudBandHeight(viewport),
+    dt,
+  });
+  syncHudView(renderer.hud, { state, viewport });
 }
 
 /** Frames the players in play and remembers the view for the next frame. */

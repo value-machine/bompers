@@ -56,3 +56,4 @@ DECISIONS.md D1–D12.
 - Smoke (one headless run, logged values): layer order, own keys per player, run → jump → again in the air, no console errors. The second press in the air did not register there (script timing in a slow software-rendered browser); the real-sim test covers it at normal and at the slowest frame rate the session allows.
 - The bubble renderer was split into smaller functions after that run; `keyBubbleRenderer.test.ts` covers it, not the browser.
 - Gap, reported to the orchestrator: respawn (Q / Backspace / Back), pause (Esc / Start) and sound (M) were only shown in the removed line; the orchestrator put them in the pause menu (D12).
+- Review (one read-only agent for all rules): a held menu press taught "jump", an old hit was brought up after a respawn, bubbles ran ahead of their blobs during a hit-stop, D3's wording did not cover an armed player, and a palette comment sat on the wrong line. All fixed, the first two with tests.

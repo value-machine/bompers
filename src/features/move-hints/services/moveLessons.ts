@@ -10,6 +10,8 @@ export interface LearnerView {
   player: PlayerState;
   input: PlayerInput | undefined;
   weapon: HeldWeapon | null;
+  /** The blob jumped this round on a press of its own, not one still held from a menu. */
+  jumped: boolean;
   /** What started the dive the blob is in, or null outside a dive. */
   diving: DiveMotion["trigger"] | null;
   burning: boolean;
@@ -51,7 +53,8 @@ const isRunning = ({ player, input }: LearnerView): boolean => {
 /**
  * The lessons in the order they are asked for: the first one that is not learned yet and useful
  * now gets the blob's one bubble. The wall comes first because it is only there for a moment; the
- * basics follow in the order of the owner's pick; crouch and rocket jump wait for the basics.
+ * basics follow in the order of the owner's pick; crouch and rocket jump wait
+ * for the basics the blob can do at that moment (an armed one has no headbutt to practise).
  */
 export const MOVE_LESSONS: readonly MoveLesson[] = [
   {
@@ -75,7 +78,7 @@ export const MOVE_LESSONS: readonly MoveLesson[] = [
     words: "jump",
     keys: (labels) => labels.jump,
     useful: () => true,
-    done: ({ player }) => player.jumpCount > 0,
+    done: ({ jumped }) => jumped,
   },
   {
     move: "airJump",

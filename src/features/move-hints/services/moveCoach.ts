@@ -46,6 +46,10 @@ const pageMemory: CoachMemory = new Map();
 /** What the coach remembers about a slot within one round. */
 interface SlotWatch {
   hurtAt: number;
+  /** Jump has been held since the round opened: the press that chose "play" in a menu. */
+  jumpHeldOver: boolean;
+  /** Jumps that held press made; they teach nothing. */
+  heldOverJumps: number;
   /** Until when a bubble stays after its useful moment, sim seconds. */
   lingerUntil: Map<MoveId, number>;
 }
@@ -100,6 +104,12 @@ function noteHurt(world: CoachWorld, watch: SlotWatch, at: { slot: number; since
   }
 }
 
+/** Leaves out the hop of a menu press that is still held when the round opens. */
+function noteHeldOverJump(watch: SlotWatch, player: PlayerState, jumpHeld: boolean): void {
+  watch.jumpHeldOver &&= jumpHeld;
+  if (watch.jumpHeldOver) watch.heldOverJumps = player.jumpCount;
+}
+
 function viewOf(
   world: CoachWorld,
   player: PlayerState,
@@ -111,6 +121,7 @@ function viewOf(
     player,
     input: at.inputs[player.slot],
     weapon: world.combat.fighters.get(player.id)?.weapon ?? null,
+    jumped: player.jumpCount > at.watch.heldOverJumps,
     diving: motion && inDive ? motion.trigger : null,
     burning: isBurning(world.blobFire, player),
     sinceHurt: world.timeSeconds - at.watch.hurtAt,
@@ -143,7 +154,12 @@ export function createMoveCoach(sources: SlotSources, memory: CoachMemory = page
   let lookedAt = 0;
 
   const watchOf = (slot: number): SlotWatch => {
-    const watch = watches.get(slot) ?? { hurtAt: -Infinity, lingerUntil: new Map() };
+    const watch = watches.get(slot) ?? {
+      hurtAt: -Infinity,
+      jumpHeldOver: true,
+      heldOverJumps: 0,
+      lingerUntil: new Map(),
+    };
     watches.set(slot, watch);
     return watch;
   };
@@ -158,6 +174,7 @@ export function createMoveCoach(sources: SlotSources, memory: CoachMemory = page
     const learner = memoryOf(memory, inputSourceKey(source));
     const watch = watchOf(player.slot);
     noteHurt(world, watch, { slot: player.slot, since: lookedAt });
+    noteHeldOverJump(watch, player, inputs[player.slot]?.jump === true);
     const view = viewOf(world, player, { inputs, watch, since: lookedAt });
     for (const { move, done } of MOVE_LESSONS) if (done(view)) learner.learned.add(move);
     const now = world.timeSeconds;
@@ -178,6 +195,9 @@ export function createMoveCoach(sources: SlotSources, memory: CoachMemory = page
   return {
     observe: (world, { players, inputs }) => {
       if (world.round.phase === "ended") return [];
+      // A knocked-out blob comes back fresh: no old hit or wall to talk about.
+      for (const slot of watches.keys())
+        if (!players.some((player) => player.slot === slot)) watches.delete(slot);
       // In an ice block or on a kart seat the same buttons do something else.
       const seated = driverIds(world.karts);
       const free = players.filter((p) => !seated.has(p.id) && !isFrozen(world.ice, p));
