@@ -38,8 +38,11 @@ interface Game {
   arm: (itemId: WeaponItemId) => void;
 }
 
-function newGame({ skill = 0.7, seed = 1, other = true } = {}): Game {
-  const state = createGameState({ level, tunables: DEFAULT_GAME_TUNABLES });
+function newGame({ skill = 0.7, seed = 1, other = true, survival = false } = {}): Game {
+  const rules: LevelDefinition = survival
+    ? { ...level, settings: { ...level.settings, roundRule: "survival" } }
+    : level;
+  const state = createGameState({ level: rules, tunables: DEFAULT_GAME_TUNABLES });
   const game: Game = {
     state,
     memory: createBotMemory({ skill, seed }),
@@ -173,5 +176,16 @@ describe("bot input", () => {
     game.play(0.9, () => !isBurning(state.blobFire, game.blob(0)));
     expect(isBurning(state.blobFire, game.blob(0))).toBe(false);
     expect(state.combat.fighters.get("p0")!.health).toBe(4);
+  });
+
+  it("should keep away from its rival when it is unarmed on a survival round", () => {
+    const game = newGame({ survival: true });
+    game.blob(0).x = 500;
+    game.blob(1).x = 760;
+    // Before the first bomb falls.
+    game.play(2);
+    expect(game.inputs.some((input) => input.fire)).toBe(false);
+    expect(Math.abs(game.blob(1).x - game.blob(0).x)).toBeGreaterThan(350);
+    expect(falls(game.state)).toBe(0);
   });
 });

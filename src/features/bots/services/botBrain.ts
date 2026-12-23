@@ -6,10 +6,25 @@ import { isFrozen } from "@/features/ice/api/iceApi";
 import { hurtCenter } from "@/features/player/api/playerApi";
 import { chooseAttack, type Attack } from "@/features/bots/services/botAttack";
 import { chooseGoal } from "@/features/bots/services/botGoals";
-import { DETOUR_KEY, chooseMove, jumpOver } from "@/features/bots/services/botMoves";
+import {
+  DETOUR_KEY,
+  NO_WAY_COST,
+  chooseMove,
+  climbOn,
+  diveReadyIn,
+  jumpOver,
+} from "@/features/bots/services/botMoves";
 import { noticedSighting, rememberSighting } from "@/features/bots/services/botPerception";
 import { botProfile } from "@/features/bots/services/botProfile";
 import { selfIn, type BotSelf, type BotView } from "@/features/bots/services/botView";
+import {
+  footingAt,
+  landingBelow,
+  routeMapOf,
+  routeTo,
+  travelSeconds,
+  type RouteMap,
+} from "@/features/way-finding/api/wayFindingApi";
 import type { BotGoal, BotMemory, BotMove, Sighting } from "@/features/bots/types/bots.types";
 
 /**
@@ -42,15 +57,24 @@ const DODGE_DISTANCE = 50;
 const DODGE_SECONDS = 0.45;
 const DODGE_JUMP_HOLD = 0.3;
 
-const RESTING: BotMove = { moveX: 0, jumpUntil: 0, dive: null };
+const RESTING: BotMove = {
+  moveX: 0,
+  jumpUntil: 0,
+  freshJump: false,
+  dive: null,
+  climbs: null,
+};
 
 /** A fresh memory: `skill` 0 (easiest) … 1 (hardest); the same seed plays the same way. */
 export function createBotMemory({ skill, seed }: { skill: number; seed: number }): BotMemory {
+  const profile = botProfile(skill);
+  const start = nextRandom(hashSeed(`bot:${seed}`));
   return {
-    profile: botProfile(skill),
-    rngState: hashSeed(`bot:${seed}`),
+    profile,
+    rngState: start.state,
     sightings: [],
-    nextDecisionAt: 0,
+    // Each at its own moment, so several bots never all think in the same step.
+    nextDecisionAt: start.value * profile.decisionSeconds,
     move: RESTING,
     goal: null,
     givenUp: [],
@@ -89,6 +113,7 @@ interface Turn {
   self: BotSelf;
   dice: Dice;
   sighting: Sighting | null;
+  map: RouteMap;
 }
 
 /** A new aim error and stand-off distance now and then. */
@@ -118,6 +143,10 @@ function giveUp(memory: BotMemory, goal: BotGoal, now: number): BotMemory {
   return { ...memory, givenUp: [...still, { key: goal.key, until: now + GIVE_UP_SECONDS }] };
 }
 
+/** How long it may go without getting closer: a moving part comes round in its own time. */
+const patience = ({ view }: Turn): number =>
+  NO_PROGRESS_SECONDS + Math.max(0, ...view.arena.terrain.movers.map((m) => m.motion.periodS));
+
 /** Notes how close the bot is to its goal; long without getting closer, it starts a detour. */
 function trackProgress(
   memory: BotMemory,
@@ -131,7 +160,7 @@ function trackProgress(
     return { ...memory, goal: now.goal, bestCost: now.cost, bestCostAt: timeSeconds };
   }
   const next = { ...memory, goal: now.goal };
-  if (timeSeconds - memory.bestCostAt < NO_PROGRESS_SECONDS) return next;
+  if (timeSeconds - memory.bestCostAt < patience(turn)) return next;
   return startDetour(giveUp(next, now.goal, timeSeconds), turn);
 }
 
@@ -156,16 +185,35 @@ function getPast(memory: BotMemory, { view, self, dice }: Turn): BotMove | null 
   return { ...RESTING, moveX: dice.between(-1, 1) < 0 ? -1 : 1 };
 }
 
+/** Seconds to a goal by the shortest known way; as the crow flies and dear when it knows none. */
+function secondsTo(goal: BotGoal, { view, self, map }: Turn): number {
+  const { player } = self;
+  const { terrain } = view.arena;
+  const below = player.grounded ? player : (landingBelow(terrain, player) ?? player);
+  const way = routeTo(map, goal).from(footingAt(terrain, below));
+  if (way !== null) return way;
+  return travelSeconds(hurtCenter(player), goal.at, view.tunables.player.runSpeed) + NO_WAY_COST;
+}
+
+/** A headbutt it can follow with another (it touched a reset) is flown out first. */
+const isFlyingOn = ({ view, self: { player } }: Turn): boolean =>
+  !player.grounded &&
+  (view.dive.motions[player.id]?.phase ?? "idle") !== "idle" &&
+  diveReadyIn(view, player) !== null;
+
 /** Decides where to go and with which move, once per decision interval. */
 function decide(memory: BotMemory, turn: Turn, engaged: boolean): BotMemory {
-  const { view, self, sighting } = turn;
+  const { view, self, sighting, map } = turn;
   const now = view.timeSeconds;
-  if (now < memory.nextDecisionAt) return memory;
-  const goal = chooseGoal(view, self, { ...memory, sighting });
+  const climb = climbOn(view, self.player, memory.move);
+  if (climb) return { ...memory, move: climb };
+  if (now < memory.nextDecisionAt || isFlyingOn(turn)) return memory;
+  const wayTo = (goal: BotGoal): number => secondsTo(goal, turn);
+  const goal = chooseGoal(view, self, { ...memory, sighting, map, secondsTo: wayTo });
   const detour = currentDetour(memory, turn);
   const heading = detour ? { key: DETOUR_KEY, at: detour.at, touch: false } : goal;
-  const choice = chooseMove({ view, self, goal: heading }, memory.profile);
-  const move = getPast(memory, turn) ?? choice.move;
+  const scoring = { view, self, goal: heading, route: routeTo(map, heading) };
+  const move = getPast(memory, turn) ?? chooseMove(scoring, memory);
   const jumpUntil = self.player.grounded
     ? move.jumpUntil
     : Math.max(move.jumpUntil, memory.move.jumpUntil);
@@ -176,7 +224,7 @@ function decide(memory: BotMemory, turn: Turn, engaged: boolean): BotMemory {
     lastX: self.player.x,
     nextDecisionAt: now + memory.profile.decisionSeconds,
   };
-  return detour ? decided : trackProgress(decided, { goal, cost: choice.cost, engaged }, turn);
+  return detour ? decided : trackProgress(decided, { goal, cost: wayTo(goal), engaged }, turn);
 }
 
 /** Jumps for a rocket it has noticed coming at it, if its skill lets it; decided once per rocket. */
@@ -203,7 +251,9 @@ function dodge(memory: BotMemory, { view, self, dice }: Turn): BotMemory {
 function followAttack(memory: BotMemory, attack: Attack, { view, dice }: Turn): BotMemory {
   if (!attack.fired) return memory;
   const triggerAt = view.timeSeconds + dice.between(0, memory.profile.triggerGapSeconds);
-  const move = attack.bash ? { ...memory.move, dive: attack.bash } : memory.move;
+  const move = attack.bash
+    ? { ...memory.move, dive: { direction: attack.bash, at: view.timeSeconds } }
+    : memory.move;
   return { ...memory, triggerAt, move };
 }
 
@@ -222,7 +272,7 @@ function pressDive(
     return { memory, buttons: { jump: !player.grounded || !player.prevJump } };
   }
   const isDown = button === "jump" ? player.prevJump : fighter.prevFire;
-  const move = { ...memory.move, jumpUntil: 0, dive: isDown ? direction : null };
+  const move = { ...memory.move, jumpUntil: 0, dive: isDown ? memory.move.dive : null };
   const aim = { aimX: direction.x, aimY: direction.y };
   return {
     memory: { ...memory, move },
@@ -238,6 +288,12 @@ interface BotTurn {
   memory: BotMemory;
 }
 
+/** Every headbutt reset of the level, there or about to come back. */
+const resetsOf = (view: BotView) =>
+  view.fixedPickups
+    .filter(({ itemId }) => itemId === "dive-reset")
+    .map(({ pointIndex, x, y }) => ({ id: pointIndex, x, y }));
+
 /** What a bot does on one step. Call it every sim step with the memory it gave last. */
 export function botInput(view: BotView, slot: number, memory: BotMemory): BotTurn {
   const now = view.timeSeconds;
@@ -252,7 +308,14 @@ export function botInput(view: BotView, slot: number, memory: BotMemory): BotTur
   }
   const sighting = noticedSighting(sightings, now, memory.profile);
   const dice = diceFrom(memory.rngState);
-  return play({ ...memory, sightings }, { view, self, dice, sighting });
+  const map = routeMapOf({
+    terrain: view.arena.terrain,
+    killZone: view.killZone,
+    tunables: view.tunables,
+    resets: resetsOf(view),
+    timeSeconds: now,
+  });
+  return play({ ...memory, sightings }, { view, self, dice, sighting, map });
 }
 
 /** A free blob's step: mood, attack, move, then the buttons. */
@@ -263,15 +326,17 @@ function play(memory: BotMemory, turn: Turn): BotTurn {
   next = dodge(decide(next, turn, attack.engaged), turn);
   next = { ...followAttack(next, attack, turn), rngState: turn.dice.state };
   const { move } = next;
+  const letsGo = move.freshJump && self.player.prevJump;
+  next = { ...next, move: { ...move, freshJump: false } };
   const input: PlayerInput = {
     ...idleInput,
     moveX: move.moveX,
-    jump: view.timeSeconds < move.jumpUntil,
+    jump: view.timeSeconds < move.jumpUntil && !letsGo,
     aimX: attack.aim?.x ?? 0,
     aimY: attack.aim?.y ?? 0,
     fire: attack.fire,
   };
-  if (!move.dive) return { input, memory: next };
-  const press = pressDive(next, self, move.dive);
+  if (!move.dive || view.timeSeconds < move.dive.at) return { input, memory: next };
+  const press = pressDive(next, self, move.dive.direction);
   return { input: { ...input, ...press.buttons }, memory: press.memory };
 }

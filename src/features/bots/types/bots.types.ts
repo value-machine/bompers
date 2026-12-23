@@ -38,8 +38,12 @@ export interface BotMove {
   moveX: number;
   /** Jump is held until this sim time (a full jump holds it to the top). */
   jumpUntil: number;
-  /** A headbutt still to press in the air, in this direction; null = none. */
-  dive: Vec2 | null;
+  /** The jump needs a fresh press: a button still down is let go first. */
+  freshJump: boolean;
+  /** A headbutt still to press, this way, from this sim time; null = none. */
+  dive: { direction: Vec2; at: number } | null;
+  /** It jumps off every wall it meets in the air (way-finding's `ClimbWay`). */
+  climbs: "across" | "back" | null;
 }
 
 /** Where the bot is heading. `key` names the goal, so it can tell a new one from the same one. */
@@ -67,7 +71,7 @@ export interface BotMemory {
   givenUp: readonly { key: string; until: number }[];
   /** Its feet x at the last decision: a run that got nowhere meets something in the way. */
   lastX: number;
-  /** Closest it has come to the goal (seconds of travel), and when: no progress → a detour. */
+  /** Shortest way left to the goal so far (seconds), and when: no progress → a detour. */
   bestCost: number;
   bestCostAt: number;
   /** A random place it walks to for a while after getting nowhere. */

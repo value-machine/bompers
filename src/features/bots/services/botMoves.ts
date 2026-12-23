@@ -2,149 +2,140 @@ import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import { groundFrictionBelow } from "@/features/arena/api/arenaApi";
 import { burningGroundNear, isBurning } from "@/features/blob-fire/api/blobFireApi";
 import { chillSlow } from "@/features/ice/api/iceApi";
-import { hurtCenter, type PlayerState } from "@/features/player/api/playerApi";
-import type { BotSelf, BotView } from "@/features/bots/services/botView";
+import type { PlayerState } from "@/features/player/api/playerApi";
 import {
+  FULL_JUMP_HOLD,
+  STILL,
+  TOUCH_DISTANCE,
+  airDivePlans,
+  airPlans,
+  CLIMB_BELOW_RISE,
+  climbOnPlans,
+  diveDirection,
   forecastMove,
+  groundDivePlans,
+  jumpPlans,
+  partsNear,
+  staticTerrain,
+  travelSeconds,
+  wallJumpPlans,
   type Forecast,
+  type ForecastStart,
   type ForecastWorld,
   type MovePlan,
-} from "@/features/bots/services/moveForecast";
+  type PlanChoice,
+  type Route,
+} from "@/features/way-finding/api/wayFindingApi";
+import type { BotSelf, BotView } from "@/features/bots/services/botView";
 import type { BotGoal, BotMove, BotProfile } from "@/features/bots/types/bots.types";
 
 /**
- * How a bot gets about: a handful of moves a player could make now, each forecast on the live
- * terrain, and the one that brings it to its goal soonest wins. A move that ends off the map
+ * How a bot picks its next move: each move a player could make now, forecast on the live terrain,
+ * and the one that leaves it the shortest way to its goal wins. A move that ends off the map
  * loses to any that does not, so edges, gaps and blown-out holes need no rules of their own.
  */
 
-/** Longer than a jump's rise: held to the top. */
-const FULL_JUMP_HOLD = 0.65;
-const HOP_HOLD = 0.1;
-/** A jump-and-headbutt starts the headbutt near the top of the jump. */
-const JUMP_DIVE_AFTER = 0.55;
 /** The stick is held a little past the next decision, so a run never stutters. */
 const WALK_MARGIN = 0.06;
-
-/** Extra seconds a move must save to be worth it. */
-const COST = { idle: 0.1, idleDetour: 2, hop: 0.12, jump: 0.15, wallJump: 0.1, dive: 0.6 } as const;
+/** Extra seconds for standing about, and on a detour. */
+const IDLE_COST = 0.1;
+const IDLE_DETOUR_COST = 2;
 /** Seconds a bad landing counts for. */
 const FIRE_COST = 2;
 const BOMB_COST = 3;
+const CRUSH_COST = 5;
 /** Starting a headbutt blows a blob's flames off: worth this much while burning. */
 const DOUSE_WORTH = 3;
 const LETHAL_COST = 1000;
+/** Of moves that are all lethal, the one toward the goal is a little better. */
+const LETHAL_CROW_SHARE = 0.05;
 /** Ending close to a pickup without touching it is not there yet. */
 const MISSED_PICKUP_COST = 0.5;
+/** Without a known way it goes as the crow flies, but any known way is better. */
+export const NO_WAY_COST = 8;
 /** Closer than this it may stand still. */
 const ARRIVED = 20;
-/** A pickup counts as touched when the body centre passes this close. */
-const TOUCH_DISTANCE = 24;
-/** Climbing and dropping speeds behind `travelSeconds`, units / s. */
-const CLIMB_SPEED = 350;
-const DROP_SPEED = 1500;
+/** What it has begun it finishes unless something else is this much better. */
+const CARRY_ON_WORTH = 0.15;
+/** Moving parts matter to a move this far away. */
+const PART_RANGE = 420;
+/** With moving parts about, it looks this many seconds past a landing before it calls the place safe. */
+const PART_LOOKAHEAD = 1.4;
 
 /** The goal key of a detour. */
 export const DETOUR_KEY = "detour";
 
-export interface MoveChoice {
-  move: BotMove;
-  /** Estimated seconds to the goal from where the move ends. */
-  cost: number;
-}
-
-interface Candidate {
-  plan: MovePlan;
-  cost: number;
-}
-
-/** A rough "how long from here to there" as the crow runs and climbs. */
-export function travelSeconds(from: Vec2, to: Vec2, runSpeed: number): number {
-  const climb = from.y - to.y;
-  return (
-    Math.abs(to.x - from.x) / runSpeed + (climb > 0 ? climb / CLIMB_SPEED : -climb / DROP_SPEED)
-  );
+/** Seconds until a headbutt could start in the air (0 = now); null while it is used up. */
+export function diveReadyIn(view: BotView, player: PlayerState): number | null {
+  const motion = view.dive.motions[player.id];
+  if (!motion) return 0;
+  const { travelSeconds: flight, recoverySeconds } = view.tunables.dive;
+  const phaseLeft = motion.phase === "idle" ? 0 : motion.phaseDuration - motion.phaseSeconds;
+  const toCome = {
+    idle: 0,
+    recovery: 0,
+    travel: recoverySeconds,
+    windup: flight + recoverySeconds,
+  };
+  if (!motion.charged && !player.grounded) return null;
+  const locks = Math.max(motion.stagger, player.rollLockSeconds, phaseLeft + toCome[motion.phase]);
+  return player.grounded ? locks : Math.max(locks, motion.cooldown);
 }
 
 /** True when a headbutt press would start now. */
-export function canDive(view: BotView, player: PlayerState): boolean {
+export const canDive = (view: BotView, player: PlayerState): boolean =>
+  diveReadyIn(view, player) === 0;
+
+/** The headbutt it is in the middle of, as a forecast continues it; null when it is in none. */
+function diveUnderWay(view: BotView, player: PlayerState): MovePlan["dive"] {
   const motion = view.dive.motions[player.id];
-  if (!motion) return true;
-  if (motion.phase !== "idle" || motion.stagger > 0 || player.rollLockSeconds > 0) return false;
-  return player.grounded || (motion.charged && motion.cooldown <= 0);
+  if (!motion || motion.phase === "idle") return null;
+  const { windupSeconds, travelSeconds: flight } = view.tunables.dive;
+  const before = { windup: 0, travel: windupSeconds, recovery: windupSeconds + flight };
+  const direction = { x: motion.dirX, y: motion.dirY };
+  return { after: -(before[motion.phase] + motion.phaseSeconds), direction };
 }
 
-const still: MovePlan = {
-  moveX: 0,
-  jumpSpeed: 0,
-  launchX: null,
-  jumpHold: 0,
-  dive: null,
-  walkSeconds: 0,
-};
-
-const SIDES = [-1, 1] as const;
-const DIAGONAL = Math.SQRT1_2;
-
-const groundDives: readonly Candidate[] = SIDES.map((x) => ({
-  plan: { ...still, moveX: x, dive: { after: 0, direction: { x, y: 0 } } },
-  cost: COST.dive,
-}));
-
-/** Straight up or to a side: a full jump, a hop, and sideways a jump ending in a headbutt. */
-function jumpMoves(jumpSpeed: number, mayDive: boolean): Candidate[] {
-  return [-1, 0, 1].flatMap((moveX) => {
-    const jump = { ...still, moveX, jumpSpeed, jumpHold: FULL_JUMP_HOLD };
-    const moves: Candidate[] = [
-      { plan: jump, cost: COST.jump },
-      { plan: { ...jump, jumpHold: HOP_HOLD }, cost: COST.hop },
-    ];
-    if (moveX === 0 || !mayDive) return moves;
-    const dive = { after: JUMP_DIVE_AFTER, direction: { x: moveX, y: 0 } };
-    return [...moves, { plan: { ...jump, dive }, cost: COST.jump + COST.dive }];
-  });
-}
-
-function groundMoves(view: BotView, self: BotSelf, profile: BotProfile): Candidate[] {
+function groundMoves(view: BotView, self: BotSelf, at: Moment): PlanChoice[] {
   const { player, fighter } = self;
-  const walkSeconds = profile.decisionSeconds + WALK_MARGIN;
-  const moves: Candidate[] = [
-    { plan: still, cost: 0 },
-    ...SIDES.map((moveX) => ({ plan: { ...still, moveX, walkSeconds }, cost: 0 })),
+  const walkSeconds = at.profile.decisionSeconds + WALK_MARGIN;
+  const moves: PlanChoice[] = [
+    { plan: STILL, effort: 0 },
+    ...[-1, 1].map((moveX) => ({ plan: { ...STILL, moveX, walkSeconds }, effort: 0 })),
   ];
-  const mayDive = canDive(view, player);
-  if (mayDive && !fighter.weapon) moves.push(...groundDives);
+  const dive = canDive(view, player);
+  if (dive && !fighter.weapon) moves.push(...groundDivePlans);
   // A jump needs a fresh press; a button still down from the last one waits for the next decision.
   if (player.prevJump || player.jumpLocked) return moves;
-  moves.push(...jumpMoves(view.tunables.player.jumpSpeed, mayDive));
+  moves.push(...jumpPlans(player, { tunables: view.tunables, resets: at.world.resets, dive }));
   return moves;
 }
 
-const airDives: readonly Vec2[] = [
-  { x: 0, y: -1 },
-  ...SIDES.flatMap((x) => [
-    { x, y: 0 },
-    { x: x * DIAGONAL, y: -DIAGONAL },
-  ]),
-];
+/** The rest of the move it is in: its stick, and the headbutt it still has to press. */
+function carryOn(view: BotView, move: BotMove): PlanChoice[] {
+  if (!move.dive || move.dive.at < view.timeSeconds) return [];
+  const { direction, at } = move.dive;
+  const dive = { direction, after: at - view.timeSeconds };
+  return [{ plan: { ...STILL, moveX: move.moveX, dive }, effort: -CARRY_ON_WORTH }];
+}
 
-function airMoves(view: BotView, self: BotSelf): Candidate[] {
+function airMoves(view: BotView, self: BotSelf, at: Moment): PlanChoice[] {
   const { player } = self;
-  const p = view.tunables.player;
-  const moves: Candidate[] = [-1, 0, 1].map((moveX) => ({ plan: { ...still, moveX }, cost: 0 }));
+  const underWay = diveUnderWay(view, player);
+  const steers = [...airPlans, ...climbOnPlans].map(({ plan, effort }) => ({
+    plan: { ...plan, dive: underWay },
+    effort,
+  }));
+  const moves: PlanChoice[] = [...steers, ...carryOn(view, at.move)];
+  const { resets } = at.world;
   // Just off an edge, or resting on a ball or kart: a jump still counts.
   const mayJump = player.coyoteTimer > 0 && !player.prevJump && !player.jumpLocked;
-  if (mayJump) moves.push(...jumpMoves(p.jumpSpeed, false));
-  if (player.wallDir !== 0 && !player.prevJump) {
-    const away = -player.wallDir;
-    const plan = { ...still, moveX: away, jumpSpeed: p.wallJumpSpeedY, jumpHold: FULL_JUMP_HOLD };
-    moves.push({ plan: { ...plan, launchX: away * p.wallJumpSpeedX }, cost: COST.wallJump });
+  if (mayJump) moves.push(...jumpPlans(player, { tunables: view.tunables, resets, dive: false }));
+  if (player.wallDir !== 0 && !player.jumpLocked) {
+    moves.push(...wallJumpPlans(player.wallDir, view.tunables));
   }
-  if (!canDive(view, player)) return moves;
-  for (const direction of airDives) {
-    const plan = { ...still, moveX: Math.sign(direction.x), dive: { after: 0, direction } };
-    moves.push({ plan, cost: COST.dive });
-  }
+  const readyIn = diveReadyIn(view, player);
+  if (readyIn !== null && !underWay) moves.push(...airDivePlans(readyIn));
   return moves;
 }
 
@@ -166,57 +157,117 @@ function dangerAt(view: BotView, end: Vec2): number {
   return (burning ? FIRE_COST : 0) + (bombed ? BOMB_COST : 0);
 }
 
+/** What a bot goes by when it picks a move. */
 interface Scoring {
   view: BotView;
   self: BotSelf;
   goal: BotGoal;
+  route: Route;
 }
 
-function costOf(candidate: Candidate, end: Forecast, { view, self, goal }: Scoring): number {
-  // Nothing survives: the move that stays up longest leaves the most time for another way out.
-  if (end.lethal) return LETHAL_COST - end.seconds;
-  const douses = candidate.plan.dive !== null && isBurning(view.blobFire, self.player);
-  const base = candidate.cost + dangerAt(view, end) - (douses ? DOUSE_WORTH : 0);
-  if (goal.touch && end.nearest.distance < TOUCH_DISTANCE) return base + end.nearest.atSeconds;
-  const { runSpeed, height } = view.tunables.player;
-  const left = travelSeconds({ x: end.x, y: end.y - height / 2 }, goal.at, runSpeed);
-  const idles = candidate.plan === still && Math.abs(end.x - goal.at.x) > ARRIVED;
-  const missed = goal.touch ? MISSED_PICKUP_COST : 0;
+/** The moment of the choice: how it plays, what it is doing, and what it runs through. */
+interface Moment {
+  profile: BotProfile;
+  move: BotMove;
+  world: ForecastWorld;
+}
+
+/** Seconds a landing's dangers and gains weigh. */
+function toll({ plan }: PlanChoice, end: Forecast, { view, self }: Scoring): number {
+  const douses = plan.dive !== null && isBurning(view.blobFire, self.player);
+  return dangerAt(view, end) + (end.crushedLater ? CRUSH_COST : 0) - (douses ? DOUSE_WORTH : 0);
+}
+
+/** Extra seconds for standing about short of the goal. */
+function idleCost({ plan }: PlanChoice, end: Forecast, { goal }: Scoring): number {
+  if (plan !== STILL || Math.abs(end.x - goal.at.x) <= ARRIVED) return 0;
   // A detour is there to get it moving: standing where it got nowhere is the one thing not to do.
-  const idleCost = goal.key === DETOUR_KEY ? COST.idleDetour : COST.idle;
-  return base + end.seconds + left + missed + (idles ? idleCost : 0);
+  return goal.key === DETOUR_KEY ? IDLE_DETOUR_COST : IDLE_COST;
+}
+
+function costOf(choice: PlanChoice, end: Forecast, scoring: Scoring): number {
+  const { view, goal, route } = scoring;
+  const { runSpeed, height } = view.tunables.player;
+  const crow = travelSeconds({ x: end.x, y: end.y - height / 2 }, goal.at, runSpeed);
+  // Nothing survives: the move that stays up longest leaves the most time for another way out.
+  if (end.lethal) return LETHAL_COST - end.seconds + crow * LETHAL_CROW_SHARE;
+  const base = choice.effort + toll(choice, end, scoring);
+  if (goal.touch && end.nearest.distance < TOUCH_DISTANCE) return base + end.nearest.atSeconds;
+  const left = route.after(end) ?? crow + NO_WAY_COST;
+  const missed = goal.touch ? MISSED_PICKUP_COST : 0;
+  return base + end.seconds + left + missed + idleCost(choice, end, scoring);
 }
 
 export function forecastWorld(view: BotView, player: PlayerState): ForecastWorld {
   const { terrain } = view.arena;
   const feet = { x: player.x - player.width / 2, y: player.y, w: player.width };
-  const grip = player.grounded ? groundFrictionBelow(terrain, feet) : 1;
-  const chill = chillSlow(view.ice, player, view.tunables);
-  return { terrain, killZone: view.killZone, tunables: view.tunables, grip, chill };
+  return {
+    terrain: staticTerrain(terrain),
+    killZone: view.killZone,
+    tunables: view.tunables,
+    grip: player.grounded ? groundFrictionBelow(terrain, feet) : 1,
+    chill: chillSlow(view.ice, player, view.tunables),
+    parts: partsNear(terrain.movers, player, PART_RANGE),
+    safeFor: PART_LOOKAHEAD,
+    poses: { startsAt: view.timeSeconds, steps: [] },
+    resets: view.fixedPickups
+      .filter(({ itemId, respawnTimer }) => itemId === "dive-reset" && respawnTimer <= 0)
+      .map(({ pointIndex, x, y }) => ({ id: pointIndex, x, y })),
+  };
 }
 
-/** The bot's best move toward `goal` right now. */
-export function chooseMove(scoring: Scoring, profile: BotProfile): MoveChoice {
+const forecastStart = (view: BotView, player: PlayerState): ForecastStart => ({
+  x: player.x,
+  y: player.y,
+  vx: player.vx,
+  vy: player.vy,
+  grounded: player.grounded,
+  diveSpent: diveReadyIn(view, player) === null,
+});
+
+const moveOf = (plan: MovePlan, view: BotView, player: PlayerState): BotMove => {
+  const now = view.timeSeconds;
+  const isAhead = plan.dive !== null && plan.dive.after >= 0;
+  return {
+    moveX: plan.moveX,
+    jumpUntil: plan.jumpSpeed > 0 ? now + plan.jumpHold : 0,
+    freshJump: plan.jumpSpeed > 0 && player.prevJump,
+    dive: isAhead ? { direction: plan.dive!.direction, at: now + plan.dive!.after } : null,
+    climbs: plan.climbs,
+  };
+};
+
+/** The bot's best move toward its goal right now. */
+export function chooseMove(
+  scoring: Scoring,
+  mind: { profile: BotProfile; move: BotMove }
+): BotMove {
   const { view, self, goal } = scoring;
   const { player } = self;
   const world = forecastWorld(view, player);
-  const moves = player.grounded ? groundMoves(view, self, profile) : airMoves(view, self);
-  let best = { candidate: moves[0]!, cost: Infinity };
-  for (const candidate of moves) {
-    const end = forecastMove(player, candidate.plan, { world, watch: goal.at });
-    const cost = costOf(candidate, end, scoring);
-    if (cost < best.cost) best = { candidate, cost };
+  const at = { ...mind, world };
+  const start = forecastStart(view, player);
+  const moves = player.grounded ? groundMoves(view, self, at) : airMoves(view, self, at);
+  let best = { choice: moves[0]!, cost: Infinity };
+  for (const choice of moves) {
+    const cost = costOf(
+      choice,
+      forecastMove(start, choice.plan, { world, watch: goal.at }),
+      scoring
+    );
+    if (cost < best.cost) best = { choice, cost };
   }
-  const { plan } = best.candidate;
-  return {
-    move: {
-      moveX: plan.moveX,
-      jumpUntil: plan.jumpSpeed > 0 ? view.timeSeconds + plan.jumpHold : 0,
-      // A later headbutt is decided again in the air, from where the jump really is.
-      dive: plan.dive?.after === 0 ? plan.dive.direction : null,
-    },
-    cost: travelSeconds(hurtCenter(player), goal.at, view.tunables.player.runSpeed),
-  };
+  return moveOf(best.choice.plan, view, player);
+}
+
+/** The jump off the wall it touches, up a shaft it climbs; null while it still rises fast. */
+export function climbOn(view: BotView, player: PlayerState, move: BotMove): BotMove | null {
+  const isReady = player.wallDir !== 0 && !player.jumpLocked && player.vy > -CLIMB_BELOW_RISE;
+  if (!move.climbs || player.grounded || !isReady || player.wallDir === 0) return null;
+  const climb = wallJumpPlans(player.wallDir, view.tunables).find(
+    ({ plan }) => plan.climbs === move.climbs
+  );
+  return climb ? moveOf(climb.plan, view, player) : null;
 }
 
 /**
@@ -226,18 +277,23 @@ export function chooseMove(scoring: Scoring, profile: BotProfile): MoveChoice {
 export function jumpOver(view: BotView, player: PlayerState, moveX: number): BotMove | null {
   if (!player.grounded || player.prevJump || player.jumpLocked) return null;
   const { jumpSpeed } = view.tunables.player;
-  const plan = { ...still, moveX, jumpSpeed, jumpHold: FULL_JUMP_HOLD };
+  const plan = { ...STILL, moveX, jumpSpeed, jumpHold: FULL_JUMP_HOLD };
   const at = { world: forecastWorld(view, player), watch: player };
-  if (forecastMove(player, plan, at).lethal) return null;
-  return { moveX, jumpUntil: view.timeSeconds + FULL_JUMP_HOLD, dive: null };
+  if (forecastMove(forecastStart(view, player), plan, at).lethal) return null;
+  return moveOf(plan, view, player);
 }
 
-/** True when a headbutt from here in `direction` would end off the map. */
-export function diveIsLethal(view: BotView, player: PlayerState, direction: Vec2): boolean {
-  const plan = { ...still, dive: { after: 0, direction } };
-  const at = { world: forecastWorld(view, player), watch: direction };
-  // Afterwards it can steer back, so it is lethal only when steering either way or not is.
-  return [-Math.sign(direction.x), 0].every(
-    (moveX) => forecastMove(player, { ...plan, moveX }, at).lethal
+/** A headbutt at a rival keeps this far from the edge its forecast needs, world units. */
+const DIVE_MARGIN = 60;
+
+/** True when a headbutt from here along `aim` could end off the map, even when it steers back. */
+export function diveIsLethal(view: BotView, player: PlayerState, aim: Vec2): boolean {
+  const direction = diveDirection(aim);
+  const back = -Math.sign(direction.x);
+  const plan = { ...STILL, moveX: back, dive: { after: 0, direction } };
+  const at = { world: forecastWorld(view, player), watch: aim };
+  const start = forecastStart(view, player);
+  return [0, -back * DIVE_MARGIN].some(
+    (further) => forecastMove({ ...start, x: start.x + further }, plan, at).lethal
   );
 }
