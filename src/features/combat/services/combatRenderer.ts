@@ -262,6 +262,10 @@ function healthBarFor(view: CombatView, playerId: string): HealthBar {
 const barZoomScale = (zoom: number): number =>
   Math.max(1, PIP.minPx / (PIP.w * (zoom > 0 && Number.isFinite(zoom) ? zoom : 1)));
 
+/** World y of the top of a blob's heart row at rest: anything floating over a blob starts above it. */
+export const healthRowTop = (player: Pick<PlayerState, "y" | "height">, zoom: number): number =>
+  player.y - player.height - PIP.lift - PIP.h * barZoomScale(zoom);
+
 /** Redraws a bar when its health or outline step changed; a loss or a heal starts the pop. */
 function redrawBar(bar: HealthBar, look: PipsLook & { key: string; timeSeconds: number }): void {
   if (bar.shown === look.key) return;
@@ -410,7 +414,7 @@ function syncPlayerExtras(view: CombatView, frame: CombatFrame): void {
     const key = `${health}:${outline.step}`;
     redrawBar(bar, { health, slot, max: maxHealth, outline: outline.width, key, timeSeconds });
     Object.assign(bar, { slot, grow, outline: outline.width }).pips.visible = true;
-    bar.pips.position.set(player.x, player.y - player.height - PIP.lift - PIP.h * grow);
+    bar.pips.position.set(player.x, healthRowTop(player, frame.zoom));
     const pop = barPopScale((timeSeconds - bar.poppedAt) / frame.hurt.barPopSeconds);
     bar.pips.scale.set(pop * grow);
   }

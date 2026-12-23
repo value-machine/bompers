@@ -5,7 +5,7 @@ import { cn } from "@/shared/utils/cn";
 const PLACEMENT = {
   /** Lobby: the free top-right corner. */
   "top-right": "top-2 right-2",
-  /** Match: clear of the HUD player cards along the top, above the controls hint. */
+  /** Match: clear of the HUD player cards along the top. */
   "bottom-right": "bottom-10 right-2",
 } as const;
 

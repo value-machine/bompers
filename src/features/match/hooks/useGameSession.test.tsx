@@ -29,7 +29,11 @@ vi.mock("@/features/match/services/gameSim", () => ({
     players: [{ slot: 0 }, { slot: 1 }],
     survival: null,
   })),
+  playersInPlay: vi.fn(() => []),
   stepGame: vi.fn(),
+}));
+vi.mock("@/features/move-hints/api/moveHintsApi", () => ({
+  createMoveCoach: () => ({ observe: vi.fn(() => []), newRound: vi.fn() }),
 }));
 vi.mock("@/features/match/services/matchSound", () => ({
   createMatchSound: () => ({ hear: vi.fn(), newRound: vi.fn(), dispose: vi.fn() }),

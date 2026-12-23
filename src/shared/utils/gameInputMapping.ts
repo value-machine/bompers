@@ -105,6 +105,15 @@ const PAD_BUTTON = {
   dpadRight: 15,
 } as const;
 
+/** The pad's match buttons (any of the listed ones). The sticks are read in `mapGamepadInput`. */
+export const GAMEPAD_LAYOUT = {
+  jump: [PAD_BUTTON.a],
+  fire: [PAD_BUTTON.rt, PAD_BUTTON.rb, PAD_BUTTON.x],
+  pause: [PAD_BUTTON.start],
+  crouch: [PAD_BUTTON.dpadDown],
+  respawn: [PAD_BUTTON.back],
+} as const;
+
 /** A stick must pass this far to count as a menu direction (firmer than the play deadzone). */
 const MENU_STICK_THRESHOLD = 0.5;
 
@@ -153,6 +162,9 @@ export function mapKeyboardInput(
 
 const pressed = (pad: GamepadSnapshot, index: number): boolean => pad.buttons[index] === true;
 
+const anyPressed = (pad: GamepadSnapshot, buttons: readonly number[]): boolean =>
+  buttons.some((button) => pressed(pad, button));
+
 /** Rescales the part of `magnitude` past the deadzone to 0–1. */
 const pastDeadzone = (magnitude: number): number =>
   Math.min(1, Math.max(0, (magnitude - GAMEPAD_DEADZONE) / (1 - GAMEPAD_DEADZONE)));
@@ -178,17 +190,16 @@ export function mapGamepadInput(pad: GamepadSnapshot | null): PlayerInput {
   const move = stickPastDeadzone(pad, 0);
   const aim = stickPastDeadzone(pad, 2);
   const usesAimStick = aim.x !== 0 || aim.y !== 0;
-  const fireButtons = [PAD_BUTTON.rt, PAD_BUTTON.rb, PAD_BUTTON.x];
   return {
     connected: true,
     moveX,
     aimX: usesAimStick ? aim.x : moveX,
     aimY: usesAimStick ? aim.y : move.y,
-    jump: pressed(pad, PAD_BUTTON.a),
-    fire: fireButtons.some((button) => pressed(pad, button)),
-    pause: pressed(pad, PAD_BUTTON.start),
-    crouch: pressed(pad, PAD_BUTTON.dpadDown) || stickCrouches(move),
-    respawn: pressed(pad, PAD_BUTTON.back),
+    jump: anyPressed(pad, GAMEPAD_LAYOUT.jump),
+    fire: anyPressed(pad, GAMEPAD_LAYOUT.fire),
+    pause: anyPressed(pad, GAMEPAD_LAYOUT.pause),
+    crouch: anyPressed(pad, GAMEPAD_LAYOUT.crouch) || stickCrouches(move),
+    respawn: anyPressed(pad, GAMEPAD_LAYOUT.respawn),
   };
 }
 

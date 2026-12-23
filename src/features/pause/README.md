@@ -18,7 +18,7 @@ The in-match pause menu (FEEDBACK_ROUND_2 § 2.2): any player in the match press
 ## Dependencies
 
 - `sound` through `api/soundApi.ts` (settings helpers, engine, `useSoundSettings`).
-- Shared: `gameInput.types` (`MenuInput`, `PlayerInput`), `components/common/Button`, `cn`.
+- Shared: `gameInputLabels`, `gameInput.types` (`MenuInput`, `PlayerInput`), `components/common/Button`, `cn`.
 - Mounted by `match` (`GameView` renders the overlay; `useGameSession` reads its frames through `createPausableInput`).
 
 ## Decisions
@@ -30,5 +30,6 @@ The in-match pause menu (FEEDBACK_ROUND_2 § 2.2): any player in the match press
 - D5 Pause opens on the round-result screen too (one rule everywhere); the restart lock waits while paused.
 - D6 The opening press is consumed (pad Start is also menu confirm), the closing frame does nothing else, and jump / fire held when the menu closes are hidden from the sim per slot until released (Space confirms Resume and would jump).
 - D7 The cursor row's mark (an ink ring with the sky wash, `menu-focus-row` in `index.css`) shows only after a key or pad press and hides after pointer use, like `:focus-visible` (owner, controller-focus D1–D2). Presses report to the shared `menuFocusModality`; `PauseMenu` reads it through `useMenuFocus`, which also scrolls the cursor row into view when the menu doesn't fit (shared with the lobby).
+- The last line names the match controls no teaching bubble covers: hold to respawn, pause, sound on/off, from the real bindings (`gameInputLabels`, `MUTE_KEY_CODE`). It took over from the removed controls hint line (orchestrator pick, teaching-bubbles D12; the owner has not judged it yet).
 - The menu-row look is a second copy of the lobby's `Row` / `Stepper` (marked in `PauseMenu.tsx`); a third such menu extracts a shared menu-row primitive.
 - The match can open the menu without a press through `PauseLink.open` (hidden tab, repeated frame errors); an already open menu keeps its cursor. The match music is held while the menu is open or the tab is hidden; `usePauseMenu` is the only writer during a match (match-robustness, v0.45.0).

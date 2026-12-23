@@ -14,7 +14,13 @@ import type {
   RoundResultLink,
 } from "@/features/round-result/api/roundResultApi";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
-import { createGameState, stepGame, type GameState } from "@/features/match/services/gameSim";
+import { createMoveCoach } from "@/features/move-hints/api/moveHintsApi";
+import {
+  createGameState,
+  playersInPlay,
+  stepGame,
+  type GameState,
+} from "@/features/match/services/gameSim";
 import {
   createGameRenderer,
   destroyGameRenderer,
@@ -165,7 +171,7 @@ function startSession(
 ): () => void {
   const { tunables, inputSources } = setup;
   const stepSeconds = 1 / tunables.sim.stepHz;
-  const sound = createMatchSound(engine);
+  const [sound, coach] = [createMatchSound(engine), createMoveCoach(inputSources)];
   /** A fresh round on `level` with the same settings; its first frame cues the round start. */
   const startRound = (level: LevelDefinition): Round => {
     const state = createGameState({
@@ -178,6 +184,7 @@ function startSession(
     const renderer = createGameRenderer(app, state);
     // Last: a round that fails to start must not replay the finished one's sounds.
     sound.newRound();
+    coach.newRound();
     return {
       level,
       state,
@@ -239,7 +246,12 @@ function startSession(
     previousInputs = inputs;
     if (restarted) return;
     for (let i = 0; i < advance.steps; i += 1) stepGame(round.state, inputs, stepSeconds);
-    renderGame(round.renderer, { state: round.state, app, dt: frameSeconds });
+    renderGame(round.renderer, {
+      state: round.state,
+      app,
+      dt: frameSeconds,
+      moveHints: coach.observe(round.state, { players: playersInPlay(round.state), inputs }),
+    });
     // After the render: the knockouts step there, so a splat is heard on the frame it shows.
     sound.hear(round.state, round.renderer.knockout.bursts);
   };

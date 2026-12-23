@@ -101,7 +101,18 @@ import {
   type IceView,
 } from "@/features/ice/api/iceApi";
 import { isReadyPhase, playersInPlay, type GameState } from "@/features/match/services/gameSim";
-import { createHudView, syncHudView, type HudView } from "@/features/match/services/hudRenderer";
+import {
+  createMoveHintsView,
+  syncMoveHintsView,
+  type MoveHint,
+  type MoveHintsView,
+} from "@/features/move-hints/api/moveHintsApi";
+import {
+  createHudView,
+  hudBandHeight,
+  syncHudView,
+  type HudView,
+} from "@/features/match/services/hudRenderer";
 
 /** The element layers: fire on the ground, blobs on fire, frozen ground and its ray. */
 const createElementViews = () => ({
@@ -130,6 +141,7 @@ const createElementViews = () => ({
  *   │  │             players blink inside a dashed ring)
  *   │  ├─ effects front (the front puffs of a blast, the one effect drawn over players — effects)
  *   │  └─ combat overlay (health chunks above each player, popping on a loss)
+ *   ├─ move hints (screen units: key bubbles over the players' own blobs — move-hints)
  *   └─ hud     (screen units: timer card, player cards, opening words — hudRenderer)
  * Players waiting to respawn are not drawn and not framed by the camera. A knocked-out blob that is
  * still flying or squashing (knockout feature) is drawn by the player layer under its own id.
@@ -163,6 +175,7 @@ export interface GameRenderer {
   ice: IceView;
   physicsObjects: PhysicsObjectsView;
   karts: KartsView;
+  moveHints: MoveHintsView;
   hud: HudView;
   camera: CameraView | null;
   feel: FeelState;
@@ -227,8 +240,8 @@ export function createGameRenderer(app: Application, state: GameState): GameRend
     combat.overlay
   );
 
-  const hud = createHudView();
-  app.stage.addChild(backdrop.root, world, hud.root);
+  const [moveHints, hud] = [createMoveHintsView(), createHudView()];
+  app.stage.addChild(backdrop.root, world, moveHints.root, hud.root);
   return {
     backdrop,
     world,
@@ -248,6 +261,7 @@ export function createGameRenderer(app: Application, state: GameState): GameRend
     ice,
     physicsObjects,
     karts,
+    moveHints,
     hud,
     camera: null,
     feel: createFeelState(),
@@ -258,7 +272,8 @@ export function createGameRenderer(app: Application, state: GameState): GameRend
 /** Takes the round's own layers off the stage, with the textures it baked. */
 export function destroyGameRenderer(renderer: GameRenderer): void {
   destroyBackdropView(renderer.backdrop);
-  for (const root of [renderer.world, renderer.hud.root]) root.destroy({ children: true });
+  const { world, moveHints, hud } = renderer;
+  for (const root of [world, moveHints.root, hud.root]) root.destroy({ children: true });
 }
 
 /** Bakes the round's textures again (after a lost WebGL context); everything else recovers itself. */
@@ -633,6 +648,8 @@ export interface RenderFrame {
   nowMs?: number;
   /** A fixed view instead of framing the players in play. */
   camera?: CameraView;
+  /** Key bubbles to show (the session's coach); none when left out. */
+  moveHints?: readonly MoveHint[];
 }
 
 /** Draws the latest state (no interpolation, lap D6). Call once per rendered frame. */
@@ -644,6 +661,7 @@ export function renderGame(renderer: GameRenderer, frame: RenderFrame): void {
 
   if (frozen && renderer.camera) {
     applyCameraView(renderer.world, renderer.camera, { viewport, offset });
+    // The bubbles hold still with the blobs they point at.
     syncHudView(renderer.hud, { state, viewport });
     return;
   }
@@ -661,6 +679,14 @@ export function renderGame(renderer: GameRenderer, frame: RenderFrame): void {
     hits: renderer.feel.hits,
   });
   applyCameraView(renderer.world, camera, { viewport, offset });
+  syncMoveHintsView(renderer.moveHints, {
+    hints: frame.moveHints ?? [],
+    players: inPlay,
+    world: renderer.world,
+    viewport,
+    topInset: hudBandHeight(viewport),
+    dt,
+  });
   syncHudView(renderer.hud, { state, viewport });
 }
 
