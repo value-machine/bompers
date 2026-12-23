@@ -119,7 +119,7 @@ describe("round recorder", () => {
     expect(tallies.alone.falls).toBe(0);
   });
 
-  it("should keep the earlier attack's credit when a later hit takes no health", () => {
+  it("should count a fall as knocked off by the last hit when a crouch blocked that hit", () => {
     const { step, tallies } = recorded();
     step(undefined, (game) => hitOn(game, {}));
     step(undefined, (game) => {
@@ -129,8 +129,8 @@ describe("round recorder", () => {
     step(undefined, (game) => {
       game.players[1]!.y = 2000;
     });
-    expect(tallies.attacks.headbutt?.knockedOff).toBe(1);
-    expect(tallies.attacks.kart?.knockedOff).toBe(0);
+    expect(tallies.attacks.kart).toMatchObject({ damage: 0, knockedOff: 1 });
+    expect(tallies.attacks.headbutt?.knockedOff).toBe(0);
   });
 
   it("should count a fall as alone when the last hit is older than the credit window", () => {

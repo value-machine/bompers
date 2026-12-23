@@ -38,7 +38,7 @@ export interface FighterState {
    */
   sprayRecoilLeft: number;
   /**
-   * The other player who last took health off this one or had it frozen, and when (sim seconds;
+   * The other player who last hit this one or had it frozen, and when (sim seconds;
    * a freeze lasts until the block ends), for elimination credit.
    */
   lastHitBySlot: number | null;

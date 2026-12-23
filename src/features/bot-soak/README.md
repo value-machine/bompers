@@ -30,7 +30,7 @@ Run it: `pnpm soak:bots` (`--rounds 10 --bots 2 --skill 0.7 --levels start-arena
 - Torch = fire someone gets credit for, also when a burning blob passes it on. `burning-ground` = fire nobody gets credit for.
 - The extra chunk of a shattered ice block counts for the freeze ray, the rest for what broke it.
 - A fall within the credit window after an ice block counts as knocked off by the freeze ray (crouch-and-freeze-credit D2).
-- A push that deals no damage (a crouch that blocked it, spawn protection, a rocket jump of one's own, chill) earns no credit, so a fall after it counts for an earlier attack or as alone.
+- A push that deals no damage (spawn protection, a rocket jump of one's own, chill) is no hit and earns no credit, so a fall after it counts for an earlier attack or as alone.
 - `stuck`: the blob hardly moves whatever it presses; look at the game. `lost`: it moves but finds no way; the bot's limit.
 
 ## Decisions

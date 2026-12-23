@@ -1701,7 +1701,34 @@ describe("gameSim — who gets a fall after a freeze", () => {
     expect(shoveOff(frozen())).toEqual([0, kill, 0]);
   });
 
-  it("should score for nobody when a blob nobody hurt is shoved off", () => {
+  it.each(["rocket", "headbutt"] as const)(
+    "should score for the attacker when a %s knocks a crouching blob off the map",
+    (attack) => {
+      const state = run(newGame(), 3);
+      const [victim, attacker] = state.players;
+      Object.assign(victim!, { x: 785, y: 320, vx: 0, vy: 0 });
+      Object.assign(attacker!, { x: 735, y: 320, vx: 0, vy: 0, facing: 1 });
+      if (attack === "rocket")
+        state.combat.fighters.get("p1")!.weapon = { itemId: "rocket-launcher", ammo: 1 };
+      const inputs = (fire: boolean) =>
+        three().map((input, slot) => {
+          if (slot === VICTIM) return { ...input, crouch: true };
+          return slot === FREEZER ? { ...input, aimX: 1, aimY: 0.2, fire } : input;
+        });
+      stepFor(state, 0.1, inputs(false));
+      expect(victim!.crouching).toBe(true);
+      const damages: number[] = [];
+      for (let t = 0; t < 3 && state.rules.scores[FREEZER] === 0; t += dt) {
+        stepGame(state, inputs(t < 0.05), dt);
+        for (const event of state.combat.events)
+          if (event.type === "playerHit") damages.push(event.damage);
+      }
+      expect(new Set(damages)).toEqual(new Set([0]));
+      expect(state.rules.scores.slice(0, 3)).toEqual([0, kill, 0]);
+    }
+  );
+
+  it("should score for nobody when a blob nobody hit is shoved off", () => {
     expect(shoveOff(run(newGame(), 3))).toEqual([-fallPenalty, 0, 0]);
   });
 

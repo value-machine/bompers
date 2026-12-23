@@ -215,6 +215,18 @@ describe("combat — blasts on a crouching blob (crouch-and-freeze-credit D1)", 
     expect(after(true)).toMatchObject({ rollSource: "hit", crouching: false });
   });
 
+  it("should report the push and roll the body when the blast takes the last heart", () => {
+    const world = crouched();
+    const victim = world.players[1]!;
+    victim.crouching = false;
+    world.combat.fighters.get("p1")!.health = 1;
+    explode(world.ctx(), p0Blast({ x: 300, y: FLOOR_Y - 10 }));
+    const { x, y, vx, vy } = victim;
+    expect(vx).toBeGreaterThan(0);
+    expect(eventsOfLive(world.combat, "playerEliminated")[0]).toMatchObject({ x, y, vx, vy });
+    expect(victim).toMatchObject({ rollSource: "hit", crouching: false });
+  });
+
   it("should take a heart when the blast ignores the crouch", () => {
     const world = crouched();
     explode(world.ctx(), { ...p0Blast({ x: 300, y: FLOOR_Y - 10 }), ignoresCrouch: true });

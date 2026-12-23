@@ -281,8 +281,8 @@ export function creditAttacker(
 }
 
 /**
- * Takes the damage off (never below 0) and records the attacker for credit. A hit that takes
- * nothing (crouched) is only a shove and earns none (crouch-and-freeze-credit D2). Returns true for an
+ * Takes the damage off (never below 0) and records the attacker for credit, also when a crouch
+ * blocked the hit: that is still an attack (crouch-and-freeze-credit D3). Returns true for an
  * overkill: the hit would have taken health below 0 (owner, elimination-goo lap), so the
  * knockout bursts on the spot instead of flying first.
  */
@@ -296,7 +296,7 @@ function takeDamage(
 ): boolean {
   const overkill = damage > fighter.health;
   fighter.health = Math.max(0, fighter.health - damage);
-  if (damage > 0) creditAttacker(fighter, { attackerSlot, timeSeconds });
+  creditAttacker(fighter, { attackerSlot, timeSeconds });
   return overkill;
 }
 

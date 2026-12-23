@@ -8,7 +8,7 @@ import type { AttackId, AttackTally, RoundResult } from "@/features/bot-soak/typ
 /**
  * Turns a round's combat events into the balance tallies. It only reads the round: call
  * `beforeStep` and `afterStep` around each `stepGame`. What is not in the events cannot be
- * credited: a push without damage (crouched, spawn protection, a rocket jump of one's own, chill) that ends
+ * credited: a push without damage (spawn protection, a rocket jump of one's own, chill) that ends
  * in a fall counts for an earlier attack or for nobody.
  */
 export interface RoundRecorder {
@@ -118,8 +118,8 @@ export function createRoundRecorder(): RoundRecorder {
       tallyOf("freeze-ray").damage += frost;
     }
     memory.health.set(hit.victimSlot, hit.healthLeft);
-    // As combat does: only another player's hit that took health takes over the credit for a fall.
-    if (hit.damage > 0 && hit.byPlayerSlot !== null && hit.byPlayerSlot !== hit.victimSlot) {
+    // As combat does: only another player's hit takes over the credit for a later fall.
+    if (hit.byPlayerSlot !== null && hit.byPlayerSlot !== hit.victimSlot) {
       memory.lastAttack.set(hit.victimSlot, attack);
     }
     if (hit.healthLeft === 0) tally.knockouts += 1;

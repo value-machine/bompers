@@ -194,7 +194,7 @@ describe("hits — who gets the credit (fair-credit-respawns D2)", () => {
   });
 });
 
-describe("hits — credit without damage (crouch-and-freeze-credit D2)", () => {
+describe("hits — what counts as a hit for credit (crouch-and-freeze-credit D2, D3)", () => {
   const creditOfFall = ({ world, victim }: ReturnType<typeof createHitWorld>) => {
     const { combat, tunables, timeSeconds } = world;
     eliminateFighter({ combat, player: victim, cause: "out-of-bounds", tunables, timeSeconds });
@@ -202,19 +202,18 @@ describe("hits — credit without damage (crouch-and-freeze-credit D2)", () => {
     return fall?.type === "playerEliminated" ? fall.byPlayerSlot : undefined;
   };
 
-  it("should credit nobody when the only hit before the fall took no heart", () => {
+  it("should credit the attacker when a crouch blocked the hit before the fall", () => {
     const hit = createHitWorld();
     hit.victim.crouching = true;
     expect(applyHit(hit.world, dive(1)).damage).toBe(0);
-    expect(creditOfFall(hit)).toBeNull();
+    expect(creditOfFall(hit)).toBe(0);
   });
 
-  it("should keep the earlier attacker's credit when a later player's hit takes no heart", () => {
+  it("should credit nobody when the push came during spawn protection", () => {
     const hit = createHitWorld();
-    applyHit(hit.world, dive(1));
-    hit.victim.crouching = true;
-    applyHit(hit.world, { ...dive(1), attackerSlot: 2 });
-    expect(creditOfFall(hit)).toBe(0);
+    hit.world.combat.fighters.get("p1")!.invulnerableUntil = hit.world.timeSeconds + 1;
+    applyHit(hit.world, { ...dive(1), kind: "blast", source: "rocket" });
+    expect(creditOfFall(hit)).toBeNull();
   });
 
   it("should give nobody credit for themselves when a blob is its own attacker", () => {
