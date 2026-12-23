@@ -6,6 +6,16 @@ History of the decisions jobs made: what was chosen, what was rejected, and why.
 - **Cite with the job key:** `(skill-loop D53)`. Ids restart at D1 in every job, so a bare `D53` is ambiguous.
 - **Who writes it:** `loop-ship` appends the lap's closed rows from its scratch `DECISIONS.md` in the ship commit ([`loop-ship`](../.agents/skills/loop-ship/SKILL.md)). Earlier job logs were deleted in #16; only the ones still cited are restored below from `a920c0d^`.
 
+## ball-standing — claude/ball-standing
+
+A blob resting on a ball can jump off it (found by the bot soak).
+
+| id | topic | status | choice | source | notes |
+|----|-------|--------|--------|--------|-------|
+| D1 | what standing on a physics object means | closed | jump grace only; `grounded` stays false | loop-plan | clear-winner. As a kart's rider (kart K8), and an object is never terrain to a blob (physics-objects D2). Setting `grounded` would run the terrain walk on a ball and bring crouch, landings and headbutt recharge with it |
+| D2 | when a blob rests on one | closed | the object is under it (contact normal within about 53° of straight down) and it is not moving off it | loop-plan | clear-winner: a side bump, a ball from above and a bounce stay as they were |
+| D3 | does the jump push the ball down | closed | no | loop-plan | the contact code gives no such push; adding one would change how balls feel |
+
 ## bot-brain — claude/bot-brain
 
 A computer player that gives normal `PlayerInput`, and a headless soak runner that tables balance and trouble. Not reachable in the game.

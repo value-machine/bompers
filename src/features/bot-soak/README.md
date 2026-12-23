@@ -62,5 +62,5 @@ What likely skews it (read from traces, not measured apart): an unarmed bot head
 - Bobsled Run: rarely reaches a crate; it does not know the roll the level is built around.
 - Piston Works: about one crush by the pistons per round, few crates.
 - Crystal Gap: few orbs and 1.6 falls per round over its wide gaps.
-- Ball Playground: fine on the flat, but bots hang on the balls in the pit. A blob lying on a ball is not `grounded`, so it cannot jump there; that is the game's doing (player / physics-objects), not only the bot's.
+- Ball Playground: bots hung on the balls in the pit (1 stuck, 8 lost). A blob resting on a ball could not jump; since ball-standing it can, and the bot uses it: 0 stuck, 0 lost in the same 8 rounds.
 - Bomb Meadow: it steps out from under bombs only a little; rounds end after about 35 s.

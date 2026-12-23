@@ -1358,6 +1358,99 @@ describe("gameSim — physics objects", () => {
   });
 });
 
+/**
+ * A blob resting on a ball stands on it for a jump (ball-standing). The pit's sides hold the ball
+ * (64 wide in a 72-wide pit), so it cannot roll away under the blob.
+ */
+describe("gameSim — standing on a physics object", () => {
+  const pitLevel: LevelDefinition = {
+    ...level,
+    settings: { ...level.settings, cellSize: 4 },
+    terrain: [
+      { shape: { type: "rect", x: 0, y: 320, w: 800, h: 32 }, materialId: "stone" },
+      { shape: { type: "rect", x: 300, y: 256, w: 64, h: 64 }, materialId: "stone" },
+      { shape: { type: "rect", x: 436, y: 256, w: 64, h: 64 }, materialId: "stone" },
+    ],
+    objects: [
+      {
+        kind: "ball",
+        variant: "beach",
+        box: { x: 368, y: 256, w: 64, h: 64 },
+        seed: 1,
+        terrainIndices: [],
+      },
+    ],
+  };
+  const JUMP = ["Space"];
+
+  /** Player 1 dropped onto the ball's top and settled there. */
+  const onBall = () => {
+    const state = createGameState({ level: pitLevel, tunables: DEFAULT_GAME_TUNABLES });
+    stepFor(state, 0.1);
+    const p = state.players[0]!;
+    Object.assign(p, { x: 400, y: 250, vx: 0, vy: 0 });
+    stepFor(state, 2);
+    return { state, p, ball: state.physicsObjects.objects[0]! };
+  };
+
+  it("should jump once per press when a blob resting on a ball presses jump 12 times", () => {
+    for (let press = 1; press <= 12; press += 1) {
+      const { state, p } = onBall();
+      expect(p.grounded).toBe(false);
+      // Every round rests a little longer, so no lucky moment decides it.
+      stepFor(state, press * 0.03);
+      const rested = p.y;
+      stepFor(state, 0.3, keys(...JUMP));
+      expect(p.jumpCount).toBe(1);
+      expect(rested - p.y).toBeGreaterThan(100);
+      // Let go and press again on the way up: no second jump in the air.
+      stepFor(state, 0.05);
+      stepFor(state, 0.05, keys(...JUMP));
+      expect(p.jumpCount).toBe(1);
+    }
+  });
+
+  it("should not count as standing when the blob leans on the ball from the side", () => {
+    const { state, p, ball } = onBall();
+    // Hung beside the ball, high enough to be off the ground, pushing into it.
+    Object.assign(ball, { x: 400, y: 100, vx: 0, vy: 0 });
+    Object.assign(p, { x: ball.x - ball.radius - p.width / 2 + 1, y: 114, vx: 0, vy: 0 });
+    p.coyoteTimer = 0;
+    stepGame(state, keys("KeyD"), dt);
+    expect(p.coyoteTimer).toBe(0);
+    stepGame(state, keys("KeyD", ...JUMP), dt);
+    expect(p.jumpCount).toBe(0);
+  });
+
+  it("should not count as standing when the ball lies on top of the blob in the air", () => {
+    const { state, p, ball } = onBall();
+    Object.assign(ball, { x: 400, y: 100, vx: 0, vy: 0 });
+    Object.assign(p, { x: 400, y: ball.y + ball.radius + p.height - 1, vx: 0, vy: 0 });
+    p.coyoteTimer = 0;
+    stepGame(state, keys(), dt);
+    expect(p.coyoteTimer).toBe(0);
+  });
+
+  it("should not count as standing while the blob bounces off the ball", () => {
+    const { state, p, ball } = onBall();
+    Object.assign(p, { y: ball.y - ball.radius + 1, vy: 600 });
+    p.coyoteTimer = 0;
+    stepGame(state, keys(), dt);
+    expect(p.vy).toBeLessThan(ball.vy);
+    expect(p.coyoteTimer).toBe(0);
+  });
+
+  it("should keep a spent headbutt spent and not count a landing while the blob rests on the ball", () => {
+    const { state, p } = onBall();
+    const landed = p.landCount;
+    state.dive.motions[p.id]!.charged = false;
+    stepFor(state, 1);
+    expect(state.dive.motions[p.id]!.charged).toBe(false);
+    expect(p.landCount).toBe(landed);
+    expect(p.grounded).toBe(false);
+  });
+});
+
 // A 64 × 32 go-kart resting on the floor (top y = 320), middle x = 408; p0 spawns at x 100.
 const kartLevel: LevelDefinition = {
   ...level,

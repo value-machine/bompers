@@ -132,6 +132,9 @@ function airMoves(view: BotView, self: BotSelf): Candidate[] {
   const { player } = self;
   const p = view.tunables.player;
   const moves: Candidate[] = [-1, 0, 1].map((moveX) => ({ plan: { ...still, moveX }, cost: 0 }));
+  // Just off an edge, or resting on a ball or kart: a jump still counts.
+  const mayJump = player.coyoteTimer > 0 && !player.prevJump && !player.jumpLocked;
+  if (mayJump) moves.push(...jumpMoves(p.jumpSpeed, false));
   if (player.wallDir !== 0 && !player.prevJump) {
     const away = -player.wallDir;
     const plan = { ...still, moveX: away, jumpSpeed: p.wallJumpSpeedY, jumpHold: FULL_JUMP_HOLD };

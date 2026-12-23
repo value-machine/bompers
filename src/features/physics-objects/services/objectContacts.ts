@@ -15,7 +15,13 @@ import type {
  * **The object always gives way:** the overlap is taken out of the object first, with a move that
  * never enters terrain; only what it could not take moves the blob, with the blob's own terrain-
  * safe move. An object is never terrain to a blob, so it can never trap one (owner never-stuck).
+ * A blob at rest on top of one may still jump off it (`restsOn`).
  */
+
+/** The object is under the blob when the normal toward it points down more than this. */
+const UNDERFOOT = 0.6;
+/** Moving off the object faster than this (units / s) is a bounce, not rest. */
+const REST_SPEED = 1;
 
 const blobCenter = (player: PlayerState): Vec2 => ({
   x: player.x,
@@ -78,6 +84,12 @@ function separate(
   moveAxis(player, { axis: "y", delta: -normal.y * left }, contact);
 }
 
+/** After the bump: the object is under the blob and the blob is not on its way off it. */
+function restsOn(object: PhysicsObject, player: PlayerState, normal: Vec2): boolean {
+  const leaving = (object.vx - player.vx) * normal.x + (object.vy - player.vy) * normal.y;
+  return normal.y > UNDERFOOT && leaving <= REST_SPEED;
+}
+
 /** One blob touching one object: bump, dive kick, separation; the contact, or null. */
 function bumpPair(
   object: PhysicsObject,
@@ -95,6 +107,9 @@ function bumpPair(
     object.vy += normal.y * kick;
   }
   separate(object, player, { normal, overlap, terrain, tunables });
+  // Standing for a jump and nothing more: `grounded` stays terrain's word. Second copy (code-style
+  // F2) of the kart chassis giving its rider a jump, `standOn` in `karts/services/kartContacts.ts`.
+  if (restsOn(object, player, normal)) player.coyoteTimer = tunables.player.coyoteTime;
   const reach = blobRadius(player) - overlap / 2;
   const center = blobCenter(player);
   const at = { x: center.x + normal.x * reach, y: center.y + normal.y * reach };
