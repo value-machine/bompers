@@ -237,6 +237,41 @@ describe("move hints: when a bubble would be wrong", () => {
     expect(asked()).toMatchObject({ move: "headbutt" });
   });
 
+  // Crouching helps against bashes, karts and rockets; not against sky bombs or fire damage.
+  const crouchAskedAfter = (...hits: Partial<Hit>[]) => {
+    const { play, asked, state, learnBasics } = match();
+    learnBasics();
+    for (const hit of hits) {
+      const { players, combat, tunables, timeSeconds } = state();
+      applyHit({ players, combat, tunables, timeSeconds }, { ...HEADBUTT, ...hit });
+      play(0.1);
+    }
+    return asked()?.move === "crouch";
+  };
+  const SKY_BOMB: Partial<Hit> = {
+    attackerSlot: null,
+    kind: "blast",
+    source: "bomb",
+    ignoresCrouch: true,
+  };
+
+  it.each<[string, Partial<Hit>, boolean]>([
+    ["headbutt", {}, true],
+    ["kart", { source: "kart" }, true],
+    ["rocket", { kind: "blast", source: "rocket" }, true],
+    ["sky bomb", SKY_BOMB, false],
+    ["burn", { kind: "burn", source: "fire" }, false],
+  ])(
+    "should ask for the crouch after a %s only when crouching helps against it",
+    (_, hit, asks) => {
+      expect(crouchAskedAfter(hit)).toBe(asks);
+    }
+  );
+
+  it("should drop the crouch bubble when a sky bomb hits after a headbutt", () => {
+    expect(crouchAskedAfter({}, SKY_BOMB)).toBe(false);
+  });
+
   it("should show nothing when the blob is out", () => {
     const { play, asked, player } = match();
     player().y = 5000;
@@ -249,7 +284,7 @@ describe("move hints: when a bubble would be wrong", () => {
     const { play, asked, player, state } = match();
     const { ice, tunables, timeSeconds: now, arena } = state();
     for (let i = 0; i < 60; i += 1)
-      chillBlob(ice, player(), { now, dt: 1 / 60, tunables, terrain: arena.terrain });
+      chillBlob(ice, player(), { bySlot: 1, now, dt: 1 / 60, tunables, terrain: arena.terrain });
     expect(isFrozen(ice, player())).toBe(true);
     play(0.1);
     expect(asked()).toBeUndefined();

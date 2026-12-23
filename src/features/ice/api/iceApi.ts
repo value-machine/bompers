@@ -3,6 +3,7 @@ export type { FreezeSpray, IceBlob, IceBlobMoment, IceState } from "@/features/i
 export {
   chillBlob,
   chillSlow,
+  freezerOf,
   holdIcedBlobs,
   icedInputs,
   isFrozen,

@@ -103,8 +103,8 @@ export interface EliminateArgs {
 }
 
 /**
- * Eliminates a player for a non-combat cause (falling out of bounds, crushed by a moving part). The last hitter within
- * `killCreditSeconds` gets the credit. No-op when the fighter is already eliminated.
+ * Eliminates a player for a non-combat cause (falling out of bounds, crushed by a moving part). The last attacker
+ * (`creditAttacker`) within `killCreditSeconds` gets the credit. No-op when the fighter is already eliminated.
  */
 export function eliminateFighter(args: EliminateArgs): void {
   const { combat, player, cause, tunables, timeSeconds } = args;
@@ -212,6 +212,9 @@ export const hitDamageFor = (
 /** Damage a crouching victim takes: scaled and rounded down, so a 1-chunk hit deals 0 (crouch D1). */
 export const crouchDamage = (damage: number, scale: number): number => Math.floor(damage * scale);
 
+/** Fire (fire-burn D5) and hits marked so by their attack take the same from a crouching victim. */
+const ignoresCrouch = (hit: Hit): boolean => hit.kind === "burn" || hit.ignoresCrouch === true;
+
 const playerInSlot = (world: HitWorld, slot: number): PlayerState | undefined =>
   world.players.find((player) => player.slot === slot);
 
@@ -232,6 +235,7 @@ function emitHit(
       damage: result.damage,
       healthLeft: result.healthLeft,
       ...(result.bonus > 0 ? { bonus: true as const } : {}),
+      ...(ignoresCrouch(hit) ? { ignoresCrouch: true as const } : {}),
       x: hit.contactPoint.x,
       y: hit.contactPoint.y,
     },
@@ -263,9 +267,22 @@ function eliminate(world: HitWorld, { hit, fighter, victim, overkill }: Eliminat
 }
 
 /**
- * Takes the damage off (never below 0) and records the attacker for credit. Only another player's
- * hit is recorded: one by nobody (a bomb) or by the victim itself leaves the earlier attacker's
- * credit and its window alone (fair-credit-respawns D2). Returns true for an
+ * Records who gets the credit if this fighter falls within `killCreditSeconds`. Only another
+ * player counts: nobody (a bomb) or the victim itself leaves the earlier attacker's credit and
+ * its window alone (fair-credit-respawns D2).
+ */
+export function creditAttacker(
+  fighter: FighterState,
+  { attackerSlot, timeSeconds }: { attackerSlot: number | null; timeSeconds: number }
+): void {
+  if (attackerSlot === null || attackerSlot === fighter.slot) return;
+  fighter.lastHitBySlot = attackerSlot;
+  fighter.lastHitAt = timeSeconds;
+}
+
+/**
+ * Takes the damage off (never below 0) and records the attacker for credit, also when a crouch
+ * blocked the hit: that is still an attack (crouch-and-freeze-credit D3). Returns true for an
  * overkill: the hit would have taken health below 0 (owner, elimination-goo lap), so the
  * knockout bursts on the spot instead of flying first.
  */
@@ -279,23 +296,21 @@ function takeDamage(
 ): boolean {
   const overkill = damage > fighter.health;
   fighter.health = Math.max(0, fighter.health - damage);
-  if (attackerSlot !== null && attackerSlot !== fighter.slot) {
-    fighter.lastHitBySlot = attackerSlot;
-    fighter.lastHitAt = timeSeconds;
-  }
+  creditAttacker(fighter, { attackerSlot, timeSeconds });
   return overkill;
 }
 
 /**
- * Chunks a hit takes: the table's for its kind and zone, halved while crouching (not fire:
- * fire-burn D5), plus the slot's `bonusDamage` (not fire either: it melts, it does not break).
+ * Chunks a hit takes: the table's for its kind and zone, halved while crouching (unless the hit
+ * ignores that), plus the slot's `bonusDamage` (not fire either: it melts, it does not break).
  */
 function damageOf(world: HitWorld, hit: Hit, at: { victim: PlayerState; zone: HitZone }) {
   const { combat } = world.tunables;
   const base = hitDamageFor(combat.hitDamage, hit.kind, at.zone);
   if (hit.kind === "burn") return { damage: base, bonus: 0 };
   const bonus = world.combat.bonusDamage.get(hit.victimSlot) ?? 0;
-  const own = at.victim.crouching ? crouchDamage(base, combat.crouchDamageScale) : base;
+  const isReduced = at.victim.crouching && !ignoresCrouch(hit);
+  const own = isReduced ? crouchDamage(base, combat.crouchDamageScale) : base;
   return { damage: own + bonus, bonus };
 }
 

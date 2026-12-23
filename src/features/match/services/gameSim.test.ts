@@ -566,6 +566,7 @@ describe("gameSim — ice blocks (ice-frozen-blobs D1–D7)", () => {
     const state = stepFor(newGame(), 3);
     const player = state.players[0]!;
     const chill = {
+      bySlot: 1,
       now: state.timeSeconds,
       dt: B.freezeSeconds,
       terrain: state.arena.terrain,
@@ -640,6 +641,7 @@ describe("gameSim — ice blocks (ice-frozen-blobs D1–D7)", () => {
     const player = state.players[0]!;
     catchFire(state.blobFire, player, { now: state.timeSeconds, fromX: player.x - 50, bySlot: 1 });
     chillBlob(state.ice, player, {
+      bySlot: 1,
       now: state.timeSeconds,
       dt,
       terrain: state.arena.terrain,
@@ -1602,6 +1604,170 @@ describe("gameSim — kart hits, riders and whole-object state", () => {
  * player whose last life is spent stays out, and the last blob standing ends the round on top by
  * seconds survived (bomb-survival-level D4, D8–D10).
  */
+describe("gameSim — crouching under a bomb from the sky (crouch-and-freeze-credit D1)", () => {
+  it("should take a heart from a crouching blob when a bomb falls on it", () => {
+    const state = createGameState({
+      level: { ...level, settings: { ...level.settings, roundRule: "survival" } },
+      tunables: {
+        ...DEFAULT_GAME_TUNABLES,
+        // No bombs but the one below.
+        bombs: { ...DEFAULT_GAME_TUNABLES.bombs, firstWaveDelaySeconds: 600 },
+      },
+    });
+    stepFor(state, 3, keys("KeyS"));
+    const player = state.players[0]!;
+    expect(player.crouching).toBe(true);
+    const at = { x: player.x, y: player.y - 150, vy: 0, spawnedAt: state.timeSeconds };
+    state.bombs!.list.push({ id: 999, ...at });
+    stepFor(state, 1, keys("KeyS"));
+    expect(state.bombs!.detonationCount).toBe(1);
+    const { maxHealth } = DEFAULT_GAME_TUNABLES.combat;
+    expect(state.combat.fighters.get("p0")!.health).toBe(maxHealth - 1);
+  });
+});
+
+/** Owner, crouch-and-freeze-credit D2: a freeze counts for a later fall, a shove does not. */
+describe("gameSim — who gets a fall after a freeze", () => {
+  const { ice, combat, match } = DEFAULT_GAME_TUNABLES;
+  const VICTIM = 0;
+  const FREEZER = 1;
+  const three = (runRight = false) =>
+    keys().map((input, slot) =>
+      slot === 2 ? { ...input, connected: true, moveX: runRight ? 1 : 0 } : input
+    );
+  const run = (state: ReturnType<typeof createGameState>, seconds: number) =>
+    stepFor(state, seconds, three());
+  /** Three blobs past spawn protection; the freezer's ray has been on the victim for `seconds`. */
+  const chilled = (seconds: number) => {
+    const state = run(newGame(), 3);
+    chillBlob(state.ice, state.players[VICTIM]!, {
+      bySlot: FREEZER,
+      now: state.timeSeconds,
+      dt: seconds,
+      terrain: state.arena.terrain,
+      tunables: state.tunables,
+    });
+    return state;
+  };
+  const frozen = () => {
+    const state = chilled(ice.blob.freezeSeconds);
+    run(state, 2 * dt);
+    expect(isFrozen(state.ice, state.players[VICTIM]!)).toBe(true);
+    return state;
+  };
+  const scoresAfterFall = (state: ReturnType<typeof createGameState>) => {
+    state.players[VICTIM]!.y = 2000;
+    run(state, 2 * dt);
+    return state.rules.scores.slice(0, 3);
+  };
+  const { kill, fallPenalty } = match.scoring;
+
+  it("should score for the freezer when the frozen blob falls off", () => {
+    expect(scoresAfterFall(frozen())).toEqual([0, kill, 0]);
+  });
+
+  it("should count the credit window from the end of the block when the blob falls later", () => {
+    const fallAfter = (sinceFree: number) => {
+      const state = frozen();
+      run(state, ice.blob.frozenSeconds);
+      expect(isFrozen(state.ice, state.players[VICTIM]!)).toBe(false);
+      run(state, sinceFree);
+      return scoresAfterFall(state);
+    };
+    expect(fallAfter(combat.killCreditSeconds - 0.2)).toEqual([0, kill, 0]);
+    expect(fallAfter(combat.killCreditSeconds + 0.2)).toEqual([-fallPenalty, 0, 0]);
+  });
+
+  it("should score for nobody when the blob was only chilled before it fell", () => {
+    const state = chilled(ice.blob.freezeSeconds / 2);
+    run(state, 2 * dt);
+    expect(isIced(state.ice, state.players[VICTIM]!)).toBe(true);
+    expect(scoresAfterFall(state)).toEqual([-fallPenalty, 0, 0]);
+  });
+
+  /** Player 2 runs into the victim near the right edge until it is over it; returns the scores. */
+  const shoveOff = (state: ReturnType<typeof createGameState>) => {
+    const [victim, , shover] = state.players;
+    Object.assign(victim!, { x: 790, y: 320, vx: 0, vy: 0 });
+    Object.assign(shover!, { x: 710, y: 320, vx: 300, vy: 0 });
+    for (let t = 0; t < 2 && state.rules.scores.every((score) => score === 0); t += dt)
+      stepGame(state, three(true), dt);
+    expect(victim!.x).toBeGreaterThan(800);
+    expect(state.combat.fighters.get("p0")!.eliminated).toBe(true);
+    return state.rules.scores.slice(0, 3);
+  };
+
+  it("should score for the freezer when a third player shoves the frozen blob off", () => {
+    expect(shoveOff(frozen())).toEqual([0, kill, 0]);
+  });
+
+  it.each(["rocket", "headbutt"] as const)(
+    "should score for the attacker when a %s knocks a crouching blob off the map",
+    (attack) => {
+      const state = run(newGame(), 3);
+      const [victim, attacker] = state.players;
+      Object.assign(victim!, { x: 785, y: 320, vx: 0, vy: 0 });
+      Object.assign(attacker!, { x: 735, y: 320, vx: 0, vy: 0, facing: 1 });
+      if (attack === "rocket")
+        state.combat.fighters.get("p1")!.weapon = { itemId: "rocket-launcher", ammo: 1 };
+      const inputs = (fire: boolean) =>
+        three().map((input, slot) => {
+          if (slot === VICTIM) return { ...input, crouch: true };
+          return slot === FREEZER ? { ...input, aimX: 1, aimY: 0.2, fire } : input;
+        });
+      stepFor(state, 0.1, inputs(false));
+      expect(victim!.crouching).toBe(true);
+      const damages: number[] = [];
+      for (let t = 0; t < 3 && state.rules.scores[FREEZER] === 0; t += dt) {
+        stepGame(state, inputs(t < 0.05), dt);
+        for (const event of state.combat.events)
+          if (event.type === "playerHit") damages.push(event.damage);
+      }
+      expect(new Set(damages)).toEqual(new Set([0]));
+      expect(state.rules.scores.slice(0, 3)).toEqual([0, kill, 0]);
+    }
+  );
+
+  it("should score for nobody when a blob nobody hit is shoved off", () => {
+    expect(shoveOff(run(newGame(), 3))).toEqual([-fallPenalty, 0, 0]);
+  });
+
+  it("should score for the later attacker when someone else hits the blob after the freeze", () => {
+    const state = frozen();
+    const { combat: fight, players, tunables, timeSeconds } = state;
+    applyHit(
+      { combat: fight, players, tunables, timeSeconds },
+      {
+        victimSlot: VICTIM,
+        attackerSlot: 2,
+        kind: "contact",
+        source: "dive",
+        contactPoint: { x: 0, y: 0 },
+        direction: { x: 1, y: 0 },
+      }
+    );
+    run(state, 0.5);
+    expect(scoresAfterFall(state)).toEqual([0, 0, kill]);
+  });
+
+  it("should score for the freezer when the freeze comes after someone else's hit", () => {
+    const state = run(newGame(), 3);
+    Object.assign(state.combat.fighters.get("p0")!, {
+      lastHitBySlot: 2,
+      lastHitAt: state.timeSeconds,
+    });
+    chillBlob(state.ice, state.players[VICTIM]!, {
+      bySlot: FREEZER,
+      now: state.timeSeconds,
+      dt: ice.blob.freezeSeconds,
+      terrain: state.arena.terrain,
+      tunables: state.tunables,
+    });
+    run(state, 2 * dt);
+    expect(scoresAfterFall(state)).toEqual([0, kill, 0]);
+  });
+});
+
 describe("gameSim — bomb survival (bomb-survival-level)", () => {
   const survivalLevel: LevelDefinition = {
     ...level,

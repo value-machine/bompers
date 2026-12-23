@@ -32,6 +32,8 @@ export interface Blast {
   power: number;
   /** The weapon's crater shape (terrain-field D5). */
   craterShape: CraterShape;
+  /** Crouching does not reduce its damage: it falls from the sky (crouch-and-freeze-credit D1). */
+  ignoresCrouch?: true;
 }
 
 const UP: Vec2 = { x: 0, y: -1 };
@@ -71,7 +73,7 @@ function hitPlayers(ctx: CombatContext, blast: Blast): void {
     const push = pushPlayer(ctx, player, blast);
     // The shooter is only pushed: no damage and no roll, so rocket jumps stay in control.
     if (!push || player.id === blast.ownerId) continue;
-    reactToHit(player, { impulse: push.impulse }, ctx.tunables);
+    // Damage before the roll: the roll ends the crouch the damage depends on.
     applyHit(ctx, {
       victimSlot: player.slot,
       attackerSlot: blast.ownerSlot,
@@ -79,7 +81,9 @@ function hitPlayers(ctx: CombatContext, blast: Blast): void {
       source: blast.source,
       contactPoint: blast.at,
       direction: push.direction,
+      ...(blast.ignoresCrouch && { ignoresCrouch: true }),
     });
+    reactToHit(player, { impulse: push.impulse }, ctx.tunables);
   }
 }
 

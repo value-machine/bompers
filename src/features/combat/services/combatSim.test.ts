@@ -168,6 +168,76 @@ describe("combat — blasts with no owner (bomb-survival-level)", () => {
   });
 });
 
+describe("combat — blasts on a crouching blob (crouch-and-freeze-credit D1)", () => {
+  /** Player 1 crouches 120 to the right of player 0. */
+  const crouched = () => {
+    const at = [200, 320].map((x) => ({ x, y: FLOOR_Y }));
+    const world = createWorld({ at });
+    world.step([{}, { crouch: true }], 5);
+    expect(world.players[1]!.crouching).toBe(true);
+    return world;
+  };
+
+  it.each(["rocket-launcher", "homing-launcher"] as const)(
+    "should take no heart but still push and roll when a %s shot hits a crouching blob",
+    (weapon) => {
+      const world = crouched();
+      arm(world, 0, weapon);
+      // Aimed a little down: a level shot flies over a crouched blob.
+      const aim = { aimX: 1, aimY: 0.12 };
+      world.step([{ ...aim, fire: true }, { crouch: true }]);
+      let isRolled = false;
+      for (let i = 0; i < 120; i += 1) {
+        world.step([aim, { crouch: true }]);
+        isRolled ||= world.players[1]!.rollSource === "hit";
+      }
+      expect(eventsOf(world, "playerHit")).toEqual([
+        expect.objectContaining({ victimSlot: 1, source: "rocket", damage: 0 }),
+      ]);
+      expect(health(world, 1)).toBe(C.maxHealth);
+      expect(isRolled).toBe(true);
+      expect(world.players[1]!.x).toBeGreaterThan(330);
+    }
+  );
+
+  it("should push and roll a crouching blob as hard as a standing one when a blast hits it", () => {
+    const after = (isCrouching: boolean) => {
+      const world = crouched();
+      const victim = world.players[1]!;
+      // Same hurt box for both, so only the crouch differs.
+      victim.crouchHeight = victim.height;
+      victim.crouching = isCrouching;
+      explode(world.ctx(), p0Blast({ x: 300, y: FLOOR_Y - 10 }));
+      const { vx, vy, rollLockSeconds, rollSource, crouching } = victim;
+      return { vx, vy, rollLockSeconds, rollSource, crouching };
+    };
+    expect(after(true)).toEqual(after(false));
+    expect(after(true)).toMatchObject({ rollSource: "hit", crouching: false });
+  });
+
+  it("should report the push and roll the body when the blast takes the last heart", () => {
+    const world = crouched();
+    const victim = world.players[1]!;
+    victim.crouching = false;
+    world.combat.fighters.get("p1")!.health = 1;
+    explode(world.ctx(), p0Blast({ x: 300, y: FLOOR_Y - 10 }));
+    const { x, y, vx, vy } = victim;
+    expect(vx).toBeGreaterThan(0);
+    expect(eventsOfLive(world.combat, "playerEliminated")[0]).toMatchObject({ x, y, vx, vy });
+    expect(victim).toMatchObject({ rollSource: "hit", crouching: false });
+  });
+
+  it("should take a heart when the blast ignores the crouch", () => {
+    const world = crouched();
+    explode(world.ctx(), { ...p0Blast({ x: 300, y: FLOOR_Y - 10 }), ignoresCrouch: true });
+    expect(health(world, 1)).toBe(C.maxHealth - 1);
+    expect(eventsOfLive(world.combat, "playerHit")[0]).toMatchObject({
+      damage: 1,
+      ignoresCrouch: true,
+    });
+  });
+});
+
 describe("combat — rockets and explosions", () => {
   it("should remove exactly one chunk from the target and none from the shooter when a rocket hits", () => {
     const world = createWorld({

@@ -37,7 +37,10 @@ export interface FighterState {
    * (spray-recoil D2, `combat.sprayRecoil.airBudget`; refilled while grounded).
    */
   sprayRecoilLeft: number;
-  /** The last other player to hit this one and when (sim seconds), for elimination credit. */
+  /**
+   * The other player who last hit this one or had it frozen, and when (sim seconds;
+   * a freeze lasts until the block ends), for elimination credit.
+   */
   lastHitBySlot: number | null;
   lastHitAt: number;
 }
@@ -89,6 +92,8 @@ export interface Hit {
   contactPoint: Vec2;
   /** Direction the hit travels, from the attacker / blast into the victim (need not be unit). */
   direction: Vec2;
+  /** Crouching does not reduce the damage (a bomb from the sky). A `burn` hit never is reduced. */
+  ignoresCrouch?: true;
 }
 
 /** Sim events. The sound lap maps `type` (and the material IDs) to sounds; match rules read hits / eliminations. */
@@ -104,6 +109,8 @@ export type CombatEventBody =
       damage: number;
       /** Set when the hit took `bonusDamage` (a shattered ice block): reads as a hard hit. */
       bonus?: true;
+      /** Set when crouching would not have reduced the damage (fire, a bomb from the sky). */
+      ignoresCrouch?: true;
       healthLeft: number;
       x: number;
       y: number;

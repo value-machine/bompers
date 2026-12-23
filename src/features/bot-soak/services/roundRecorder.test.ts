@@ -3,6 +3,7 @@ import { DEFAULT_GAME_TUNABLES } from "@/shared/config/gameTunables";
 import type { PlayerInput } from "@/shared/types/gameInput.types";
 import { EMPTY_PLAYER_INPUT } from "@/shared/utils/gameInputMapping";
 import { applyHit, type Hit } from "@/features/combat/api/combatApi";
+import { chillBlob } from "@/features/ice/api/iceApi";
 import type { LevelDefinition } from "@/features/level/api/levelApi";
 import { createGameState, stepGame, type GameState } from "@/features/match/api/matchApi";
 import { createRoundRecorder } from "@/features/bot-soak/services/roundRecorder";
@@ -101,6 +102,35 @@ describe("round recorder", () => {
     const bombed = fallAfter({ attackerSlot: null, source: "bomb", kind: "blast" });
     expect(bombed.attacks.headbutt?.knockedOff).toBe(1);
     expect(bombed.alone.falls).toBe(0);
+  });
+
+  it("should count a fall as knocked off by the freeze ray when the blob was frozen", () => {
+    const { step, tallies } = recorded();
+    step(undefined, ({ ice, players, timeSeconds: now, arena, tunables: t }) => {
+      const dt = t.ice.blob.freezeSeconds * 2;
+      const { terrain } = arena;
+      chillBlob(ice, players[1]!, { bySlot: 0, now, dt, terrain, tunables: t });
+    });
+    step();
+    step(undefined, (game) => {
+      game.players[1]!.y = 2000;
+    });
+    expect(tallies.attacks["freeze-ray"]).toMatchObject({ hits: 0, knockedOff: 1 });
+    expect(tallies.alone.falls).toBe(0);
+  });
+
+  it("should count a fall as knocked off by the last hit when a crouch blocked that hit", () => {
+    const { step, tallies } = recorded();
+    step(undefined, (game) => hitOn(game, {}));
+    step(undefined, (game) => {
+      game.players[1]!.crouching = true;
+      hitOn(game, { source: "kart" });
+    });
+    step(undefined, (game) => {
+      game.players[1]!.y = 2000;
+    });
+    expect(tallies.attacks.kart).toMatchObject({ damage: 0, knockedOff: 1 });
+    expect(tallies.attacks.headbutt?.knockedOff).toBe(0);
   });
 
   it("should count a fall as alone when the last hit is older than the credit window", () => {

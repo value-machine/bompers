@@ -33,6 +33,7 @@ export {
   applyHit,
   classifyHitZone,
   createCombatState,
+  creditAttacker,
   hitDamageFor,
   type HitResult,
   type HitWorld,

@@ -1,6 +1,7 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import { isWeaponItemId } from "@/shared/config/weaponItems";
 import type { CombatEvent, RocketKind } from "@/features/combat/api/combatApi";
+import { freezerOf } from "@/features/ice/api/iceApi";
 import type { GameState } from "@/features/match/api/matchApi";
 import type { AttackId, AttackTally, RoundResult } from "@/features/bot-soak/types/botSoak.types";
 
@@ -32,7 +33,7 @@ interface Memory {
   rockets: Flying[];
   nextRocketId: number;
   health: Map<number, number>;
-  /** The attack behind each slot's last credited hit. */
+  /** The attack behind each slot's last credited hit or freeze. */
   lastAttack: Map<number, AttackId>;
 }
 
@@ -134,6 +135,15 @@ export function createRoundRecorder(): RoundRecorder {
     memory.lastAttack.delete(out.victimSlot);
   };
 
+  /** As the match does: a standing block's freezer holds the credit, until a hit takes it over. */
+  const recordFreezes = ({ ice, players }: GameState): void => {
+    for (const player of players) {
+      const bySlot = freezerOf(ice, player);
+      if (bySlot === null || bySlot === player.slot) continue;
+      memory.lastAttack.set(player.slot, "freeze-ray");
+    }
+  };
+
   const recordPickup = ({ itemId }: EventOf<"pickupCollected">): void => {
     if (isWeaponItemId(itemId)) tallies.pickups[itemId] = (tallies.pickups[itemId] ?? 0) + 1;
   };
@@ -148,6 +158,7 @@ export function createRoundRecorder(): RoundRecorder {
       }
     },
     afterStep: (state) => {
+      recordFreezes(state);
       const events = state.combat.events.filter((event) => event.seq > memory.lastSeq);
       if (events.length === 0) return;
       const launchers = launchersByExplosion(memory, events, state);

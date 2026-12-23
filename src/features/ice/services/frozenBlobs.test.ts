@@ -21,8 +21,10 @@ import {
 } from "@/features/ice/services/blobIceRenderer";
 import { sprayFreezeRay, stepFreezeSprays } from "@/features/ice/services/freezeRay";
 import {
+  chillBlob,
   chillSlow,
   CRACK_HOP_SECONDS,
+  freezerOf,
   icedInputs,
   holdIcedBlobs,
   isFrozen,
@@ -49,6 +51,25 @@ const level: LevelDefinition = {
   collectibles: [],
   bounds: { x: 0, y: 0, w: 1200, h: 300 },
 };
+
+describe("frozen blobs — whose freeze it is (crouch-and-freeze-credit D2)", () => {
+  it("should name the ray that completed the block when two rays chilled the blob", () => {
+    const terrain = buildTerrainFromLevel(level);
+    const ice = createIceState(terrain);
+    const victim = createPlayer(1, { x: 260, y: FLOOR }, TUNABLES);
+    const step = { now: 0, terrain, tunables: TUNABLES };
+    chillBlob(ice, victim, { ...step, bySlot: 0, dt: B.freezeSeconds * 0.9 });
+    expect(freezerOf(ice, victim)).toBeNull();
+    chillBlob(ice, victim, { ...step, bySlot: 2, dt: B.freezeSeconds * 0.2 });
+    expect(freezerOf(ice, victim)).toBe(2);
+  });
+
+  it("should name the ray's holder when a held ray freezes a blob", () => {
+    const { ice, step, victim } = scene();
+    step(B.freezeSeconds + 0.1, true);
+    expect(freezerOf(ice, victim)).toBe(0);
+  });
+});
 
 /** A holder aiming right at a victim 60 units away, both standing on the floor. */
 function scene(floor = "stone") {
