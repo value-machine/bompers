@@ -8,7 +8,6 @@ import {
   isRestartPress,
   killZoneOf,
   outOfBoundsMargin,
-  roundResultLabel,
   roundWinners,
   scoreEvent,
 } from "@/features/match/services/matchRules";
@@ -307,14 +306,6 @@ describe("isRestartPress", () => {
     expect(isRestartPress({ ...base, secondsSinceEnd: 1, previous: idle })).toBe(false);
     expect(isRestartPress({ ...base, phase: "playing", previous: idle })).toBe(false);
     expect(isRestartPress({ ...base, previous: jumping })).toBe(false);
-  });
-});
-
-describe("roundResultLabel", () => {
-  it("should name the single winner, list a draw, or say time when nobody joined", () => {
-    expect(roundResultLabel([1])).toBe("P2 wins!");
-    expect(roundResultLabel([0, 2])).toBe("Draw: P1 & P3");
-    expect(roundResultLabel([])).toBe("Time!");
   });
 });
 

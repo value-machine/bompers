@@ -36,12 +36,17 @@ const activityKey = (activity: readonly DeviceActivity[]): string =>
 
 /**
  * Reads every keyboard half and gamepad once per animation frame while mounted and hands
- * each new button press to `onPress`. Returns per-device activity (re-rendering only when it
+ * each new button press to `onPress`, then the held buttons to `onFrame`. Returns per-device activity (re-rendering only when it
  * changes), so players can see which input the game hears.
  */
-export function useLobbyInput(onPress: (action: LobbyAction) => void): DeviceActivity[] {
+export function useLobbyInput(
+  onPress: (action: LobbyAction) => void,
+  onFrame: (menus: readonly MenuInput[]) => void
+): DeviceActivity[] {
   const onPressRef = useRef(onPress);
   onPressRef.current = onPress;
+  const onFrameRef = useRef(onFrame);
+  onFrameRef.current = onFrame;
   const [activity, setActivity] = useState<DeviceActivity[]>(() =>
     INPUT_DEVICES.map(() => ({ present: false, active: false }))
   );
@@ -52,7 +57,7 @@ export function useLobbyInput(onPress: (action: LobbyAction) => void): DeviceAct
     let previous = reader.sampleMenus();
     let shownKey = "";
     let frame = 0;
-    const onFrame = (): void => {
+    const readFrame = (): void => {
       const menus = reader.sampleMenus();
       pressesOf(menus, previous).forEach((action) => {
         // Key and pad presses show the menu focus mark; pointer use hides it (controller-focus D2).
@@ -66,9 +71,10 @@ export function useLobbyInput(onPress: (action: LobbyAction) => void): DeviceAct
         shownKey = key;
         setActivity(next);
       }
-      frame = requestAnimationFrame(onFrame);
+      onFrameRef.current(menus);
+      frame = requestAnimationFrame(readFrame);
     };
-    frame = requestAnimationFrame(onFrame);
+    frame = requestAnimationFrame(readFrame);
     return () => {
       cancelAnimationFrame(frame);
       reader.dispose();

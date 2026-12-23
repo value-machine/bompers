@@ -1,3 +1,4 @@
+import { keepFocus } from "@/shared/utils/keepFocus";
 import { useEffect, useRef } from "react";
 import { cn } from "@/shared/utils/cn";
 import type { WorldTabView } from "@/features/lobby/types/lobby.types";
@@ -6,9 +7,6 @@ export interface WorldTabsProps {
   worlds: readonly WorldTabView[];
   onSelect: (worldId: string) => void;
 }
-
-/** Pointer clicks must not move focus: Space / Enter belong to the players, not a button. */
-const keepFocus = (event: { preventDefault: () => void }): void => event.preventDefault();
 
 /**
  * The World row (owner pick A, world-switcher Q1): one tab per world that has levels, each with

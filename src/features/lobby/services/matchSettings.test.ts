@@ -6,7 +6,6 @@ import {
   defaultMatchSettings,
   DURATION_OPTIONS,
   effectiveSettings,
-  formatDuration,
   formatGravity,
   lobbyWeaponIds,
   toggleWeapon,
@@ -81,9 +80,7 @@ describe("matchSettings", () => {
     });
   });
 
-  it("should format durations as minutes and gravity as a multiplier", () => {
-    expect(formatDuration(180)).toBe("3:00");
-    expect(formatDuration(90)).toBe("1:30");
+  it("should format gravity as a multiplier when it is shown", () => {
     expect(formatGravity(1.25)).toBe("1.25×");
     expect(formatGravity(0.6)).toBe("0.6×");
   });

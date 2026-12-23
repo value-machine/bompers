@@ -33,7 +33,7 @@ const BODY_PATH =
   "M0,-21 C13,-21 20,-8 20,4 C20,15 12,18 0,18 C-12,18 -20,15 -20,4 C-20,-8 -13,-21 0,-21 Z";
 
 /**
- * The player's blob as a small SVG for the lobby: body colour, feet in the shade, cream
+ * The player's blob as a small SVG for menus (lobby, round result): body colour, feet in the shade, cream
  * helmet with the slot's emblem in the body colour, one ink silhouette line (style E).
  */
 export const BlobBadge = ({ slot, size = 64 }: { slot: number; size?: number }) => {

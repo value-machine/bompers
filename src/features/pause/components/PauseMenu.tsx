@@ -1,3 +1,4 @@
+import { keepFocus } from "@/shared/utils/keepFocus";
 import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
@@ -12,9 +13,6 @@ export interface PauseMenuProps {
   sound: SoundSettings;
   onAction: (action: PauseAction) => void;
 }
-
-/** Pointer clicks must not move focus: Space / Enter belong to the players, not a button. */
-const keepFocus = (event: { preventDefault: () => void }): void => event.preventDefault();
 
 // Second copy of the menu-row look: LobbyMenu's `Row` / `Stepper` (lobby feature). A third
 // keyboard-and-pad menu extracts both into a shared menu-row primitive (code-style F2).

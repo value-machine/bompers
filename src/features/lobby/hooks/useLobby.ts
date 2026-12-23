@@ -66,6 +66,18 @@ const entriesOfWorld = (
 ): readonly LevelLibraryEntry[] =>
   world ? levels.filter((entry) => world.levelIds.includes(entry.id)) : levels;
 
+/** Every playable level, world by world like the lobby's tabs: what the round result offers. */
+const levelChoicesOf = (
+  levels: readonly LevelLibraryEntry[],
+  { worlds }: LobbyContext
+): MatchSetup["levels"] =>
+  worlds
+    .flatMap((world) => world.levelIds)
+    .flatMap((id) => {
+      const level = levels.find((entry) => entry.id === id)?.level;
+      return level ? [{ id, level }] : [];
+    });
+
 /**
  * Lobby state that outlives the screen: players, level choice and settings survive a round,
  * so "back to the lobby" keeps them. Held in a ref too, so several presses in one frame
@@ -119,9 +131,11 @@ export function useLobby(levels: readonly LevelLibraryEntry[]): Lobby {
     const current = stateRef.current;
     const id = selectedLevelId(current, contextRef.current);
     const level = levels.find((entry) => entry.id === id)?.level;
-    if (!level) return null;
+    if (!id || !level) return null;
     return {
       level,
+      levelId: id,
+      levels: levelChoicesOf(levels, contextRef.current),
       tunables: applyMatchSettings(DEFAULT_GAME_TUNABLES, current.settings),
       inputSources: slotSources(current.slots),
     };
