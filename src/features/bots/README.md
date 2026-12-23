@@ -34,6 +34,7 @@ A computer player. `botInput(view, slot, memory)` returns the `PlayerInput` a pe
 - Skill is one number, 0–1 (bot-brain D5).
 - Rivals are seen late; its own blob, the ground, crates, orbs and rockets' positions are read fresh, and a rocket counts only once it has flown for a reaction time (bot-brain D6).
 - It never holds respawn, so the soak sees stuck states instead of having them cleaned up (bot-brain D8).
+- It jumps whenever a person could: on the ground and while jump grace runs, so also off a ball or kart it rests on (ball-standing).
 
 ## Known limits
 
