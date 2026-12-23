@@ -13,7 +13,10 @@ Updated: 2026-12-23
 | D4 | movement | closed | local rules: probe the ground ahead, simulate the jump arc, no pathfinder | loop-refine | asked for by the task |
 | D5 | skill | closed | one number 0–1, linear between an easy and a hard profile | loop-refine | clear-winner over named levels: a later lap can name points on it |
 | D6 | what a bot sees | closed | decisions use a snapshot of the opponents that is one reaction delay old; its own body and the ground are always fresh | loop-refine | agent-pick. A person feels their own blob at once but reacts late to others |
-| D7 | bots per round in the soak | closed | 2 by default, `--players` 2–4 | loop-refine | agent-pick: "bot versus bot" |
+| D7 | bots per round in the soak | closed | 2 by default, `--bots` 2–4 | loop-refine | agent-pick: "bot versus bot" |
+| D8 | does a bot respawn on purpose | closed | never | loop-build | agent-pick: holding respawn would hide the stuck states the soak looks for |
+| D9 | survival in the report | closed | its own attack table | loop-plan | clear-winner: survival scores seconds, not orbs and knockouts |
+| D10 | stuck or lost | closed | two findings: hardly moves (game) and moves but gets nowhere (bot) | loop-build | clear-winner: one list mixed game findings with the bot's way-finding |
 
 ## Open
 

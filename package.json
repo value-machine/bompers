@@ -60,6 +60,7 @@
     "tokens:build": "tz build -c scripts/terrazzo.config.js",
     "level-kit:sync": "node scripts/sync-level-kit.mjs",
     "level-kit:check": "node scripts/sync-level-kit.mjs --check",
+    "soak:bots": "node scripts/bot-soak.mjs",
     "tokens:check": "tz check -c scripts/terrazzo.config.js"
   },
   "dependencies": {
