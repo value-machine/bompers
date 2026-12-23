@@ -19,6 +19,8 @@
  *   out: a real session has worse single frames than the `worst` here.
  * - Every scene runs once unmeasured first: it warms the code up and builds the shapes the game
  *   shares for the life of the page.
+ * - `worst` is one frame and moves by a third between sessions. Before trusting a small gain, run
+ *   both versions in turn a few times (`--json`) and compare all the runs.
  * - A scene's first drawn frame builds the whole level; it is reported apart.
  */
 import { readFileSync, writeFileSync } from "node:fs";
