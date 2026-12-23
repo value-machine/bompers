@@ -1,9 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { Container, Ticker, type Application } from "pixi.js";
-import { renderWithProviders } from "tests/test-utils";
+import {
+  renderHookWithProviders,
+  renderWithProviders,
+  resetPageHidden,
+  setPageHidden,
+} from "tests/test-utils";
 import { GameView } from "@/features/match/components/GameView";
 import type { MatchSetup } from "@/features/match/hooks/useGameSession";
+import { useAudioEngine } from "@/features/sound/api/soundApi";
 import { REPEATED_ERROR_LIMIT } from "@/shared/services/frameGuard";
 
 const fail = vi.hoisted(() => (): never => {
@@ -71,12 +77,13 @@ async function brokenMatch(source: object) {
   return { frames, tapPad, tapKey, onExitToLobby };
 }
 
-describe("GameView when every frame throws", () => {
-  afterEach(() => {
-    Reflect.deleteProperty(navigator, "getGamepads");
-    vi.restoreAllMocks();
-  });
+afterEach(() => {
+  Reflect.deleteProperty(navigator, "getGamepads");
+  resetPageHidden();
+  vi.restoreAllMocks();
+});
 
+describe("GameView when every frame throws", () => {
   it("should reach the lobby through Main menu when the player uses a gamepad", async () => {
     const match = await brokenMatch({ kind: "gamepad", padIndex: 0 });
     expect(screen.queryByTestId("pause-menu")).not.toBeInTheDocument();
@@ -97,5 +104,35 @@ describe("GameView when every frame throws", () => {
     match.tapKey("KeyW");
     match.tapKey("KeyF");
     expect(match.onExitToLobby).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("GameView music hold", () => {
+  /** A match on the app's own engine; `held` is the last thing the music was told. */
+  async function hiddenMatch() {
+    const { result } = renderHookWithProviders(() => useAudioEngine());
+    const setPaused = vi.spyOn(result.current, "setMusicPaused");
+    await brokenMatch({ kind: "keyboard", layout: "left" });
+    act(() => setPageHidden(true));
+    return { held: () => setPaused.mock.calls.slice(-1)[0]?.[0] };
+  }
+  const resume = (): void => void fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+
+  it("should stay held until Resume when the player comes back to the tab", async () => {
+    const { held } = await hiddenMatch();
+    expect(held()).toBe(true);
+    act(() => setPageHidden(false));
+    expect(screen.getByTestId("pause-menu")).toBeInTheDocument();
+    expect(held()).toBe(true);
+    resume();
+    expect(held()).toBe(false);
+  });
+
+  it("should stay held until the tab is back when the menu closes while hidden", async () => {
+    const { held } = await hiddenMatch();
+    resume();
+    expect(held()).toBe(true);
+    act(() => setPageHidden(false));
+    expect(held()).toBe(false);
   });
 });
