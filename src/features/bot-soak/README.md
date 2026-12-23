@@ -54,7 +54,7 @@ Run it: `pnpm soak:bots` (`--rounds 10 --bots 2 --skill 0.7 --levels start-arena
 
 Points: 1618 from knockouts, 444 from orbs. No thrown error, no NaN. Skill 1 beat skill 0 in 11 of 12 rounds.
 
-What skews it: an unarmed bot headbutts at every chance, which also blows its flames off before the torch hurts; and a bot has to walk up close for the torch and the freeze ray, which costs it most of their three seconds.
+What likely skews it (read from traces, not measured apart): an unarmed bot headbutts at every chance, which also blows its flames off before the torch hurts; and a bot has to walk up close for the torch and the freeze ray, which costs it most of their three seconds.
 
 **Levels it plays badly**
 
