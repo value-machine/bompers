@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { sampleIndexAt } from "tests/test-utils";
 import { DEFAULT_GAME_TUNABLES } from "@/shared/config/gameTunables";
 import type { PlayerInput } from "@/shared/types/gameInput.types";
 import { buildTerrainFromLevel, type TerrainGrid } from "@/features/arena/api/arenaApi";
@@ -45,10 +46,8 @@ const level = (terrain: TerrainPiece[]): LevelDefinition => ({
 const blobAt = (slot: number, x: number): PlayerState =>
   createPlayer(slot, { x, y: FLOOR }, DEFAULT_GAME_TUNABLES);
 
-const sampleAt = (grid: TerrainGrid, x: number, y: number): number =>
-  Math.floor(y / CELL) * grid.widthCells + Math.floor(x / CELL);
 /** A sample of a moving part's own grid, by a point in that grid. */
-const sampleIn = sampleAt;
+const sampleIn = sampleIndexAt;
 
 interface World {
   terrain: TerrainGrid;
@@ -101,10 +100,22 @@ const input = (patch: Partial<PlayerInput> = {}): PlayerInput => ({
 });
 
 describe("burning blobs — catching (fire-burn D6)", () => {
+  it("should burn for whoever lit the ground when the blob catches from it", () => {
+    const w = world([rect([160, FLOOR, 80, 8], "cardboard")], [blobAt(0, 200)]);
+    const index = sampleIndexAt(w.terrain, 201, FLOOR + 1);
+    ignite(w.fire, w.terrain, { body: 0, index, time: 0, bySlot: 3 });
+    step(w, 0);
+    expect(w.blobFire.blobs.get(w.players[0]!.id)).toMatchObject({ bySlot: 3 });
+  });
+
   it("should catch fire when the blob stands on burning cardboard", () => {
     const w = world([rect([160, FLOOR, 80, 8], "cardboard")], [blobAt(0, 200)]);
     expect(
-      ignite(w.fire, w.terrain, { body: 0, index: sampleAt(w.terrain, 201, FLOOR + 1), time: 0 })
+      ignite(w.fire, w.terrain, {
+        body: 0,
+        index: sampleIndexAt(w.terrain, 201, FLOOR + 1),
+        time: 0,
+      })
     ).toBe(true);
     step(w, 0);
     expect(w.blobFire.blobs.get(w.players[0]!.id)).toMatchObject({ since: 0, bySlot: null });
@@ -122,7 +133,11 @@ describe("burning blobs — catching (fire-burn D6)", () => {
 
   it("should not catch fire when the burning cardboard is out of reach", () => {
     const w = world([rect([300, FLOOR, 40, 8], "cardboard")], [blobAt(0, 200)]);
-    ignite(w.fire, w.terrain, { body: 0, index: sampleAt(w.terrain, 301, FLOOR + 1), time: 0 });
+    ignite(w.fire, w.terrain, {
+      body: 0,
+      index: sampleIndexAt(w.terrain, 301, FLOOR + 1),
+      time: 0,
+    });
     step(w, 0);
     expect(w.blobFire.blobs.size).toBe(0);
   });

@@ -16,7 +16,7 @@ import type { Bomb, BombsState, BombWave, Detonation } from "@/features/bombs/ty
  */
 type BombTunables = GameTunables["bombs"];
 
-/** An empty bomb sky before the first wave; `seed` fixes the drop positions (the level id's hash). */
+/** An empty bomb sky before the first wave; `seed` fixes the drop positions (the match mixes the level id and the round). */
 export const createBombsState = (seed: number): BombsState => ({
   list: [],
   nextId: 1,

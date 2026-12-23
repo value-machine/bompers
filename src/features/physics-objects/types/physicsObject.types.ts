@@ -7,7 +7,7 @@ import type { RoundBodySpec } from "@/shared/types/physicsBody.types";
  */
 export type WholeObjectState =
   | { kind: "none" }
-  /** `bySlot`: who lit it (a burning blob passing it on), credited when it lights a blob. */
+  /** `bySlot`: who lit it (torch, their ground fire, a burning blob), credited when it lights a blob. */
   | { kind: "burning"; since: number; bySlot: number | null }
   | { kind: "frozen"; since: number };
 
