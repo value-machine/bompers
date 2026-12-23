@@ -1,0 +1,177 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_GAME_TUNABLES } from "@/shared/config/gameTunables";
+import type { PlayerInput } from "@/shared/types/gameInput.types";
+import type { WeaponItemId } from "@/shared/types/weaponItems.types";
+import { EMPTY_PLAYER_INPUT } from "@/shared/utils/gameInputMapping";
+import { clearCrater } from "@/features/arena/api/arenaApi";
+import { catchFire, isBurning } from "@/features/blob-fire/api/blobFireApi";
+import type { LevelDefinition } from "@/features/level/api/levelApi";
+import { createGameState, stepGame, type GameState } from "@/features/match/api/matchApi";
+import { botInput, createBotMemory, type BotMemory } from "@/features/bots/api/botsApi";
+
+// The match runs the round here because the brain only makes sense in it; the brain itself never
+// imports match. Floor at y = 320 from x 100 to 1100, nothing under it: walking off is lethal.
+const level: LevelDefinition = {
+  formatVersion: 1,
+  meta: { levelId: "bots", title: "Bots" },
+  settings: { cellSize: 8, gravity: 1 },
+  worldSize: { w: 1200, h: 600 },
+  terrain: [{ shape: { type: "rect", x: 100, y: 320, w: 1000, h: 32 }, materialId: "earth" }],
+  spawns: [
+    { x: 300, y: 320 },
+    { x: 900, y: 320 },
+  ],
+  drops: [],
+  collectibles: [],
+  bounds: { x: 0, y: -200, w: 1200, h: 800 },
+};
+const dt = 1 / 120;
+const idle: PlayerInput = { ...EMPTY_PLAYER_INPUT, connected: true };
+
+interface Game {
+  state: GameState;
+  memory: BotMemory;
+  inputs: PlayerInput[];
+  /** Plays on: the bot in slot 0, `other` in slot 1; stops early when `until` holds. */
+  play: (seconds: number, until?: () => boolean) => void;
+  blob: (slot: number) => GameState["players"][number];
+  arm: (itemId: WeaponItemId) => void;
+}
+
+function newGame({ skill = 0.7, seed = 1, other = true } = {}): Game {
+  const state = createGameState({ level, tunables: DEFAULT_GAME_TUNABLES });
+  const game: Game = {
+    state,
+    memory: createBotMemory({ skill, seed }),
+    inputs: [],
+    blob: (slot) => state.players.find((player) => player.slot === slot)!,
+    arm: (itemId) => {
+      state.combat.fighters.get("p0")!.weapon = { itemId, ammo: 3 };
+    },
+    play: (seconds, until) => {
+      for (let t = 0; t < seconds && !until?.(); t += dt) {
+        const turn = botInput(state, 0, game.memory);
+        game.memory = turn.memory;
+        game.inputs.push(turn.input);
+        stepGame(state, other ? [turn.input, idle] : [turn.input], dt);
+      }
+    },
+  };
+  for (let i = 0; i < 20; i += 1) stepGame(state, other ? [idle, idle] : [idle], dt);
+  return game;
+}
+
+const falls = (state: GameState): number => Math.abs(Math.min(0, state.rules.scores[0] ?? 0));
+
+/** A crate lying at `x`: something for the bot to want. */
+const dropCrate = (state: GameState, x: number): void => {
+  state.collectibles.crates.list.push({
+    id: 99,
+    itemId: "torch",
+    x,
+    y: 320,
+    vy: 0,
+    grounded: true,
+    ageSeconds: 1,
+    groundedSeconds: 1,
+  });
+};
+
+describe("bot input", () => {
+  it("should change neither the round nor its memory when it decides", () => {
+    const { state, memory } = newGame();
+    state.timeSeconds = 5;
+    const before = structuredClone({ state, memory });
+    const first = botInput(state, 0, memory);
+    expect(structuredClone({ state, memory })).toEqual(before);
+    expect(botInput(state, 0, memory)).toEqual(first);
+  });
+
+  it("should stay connected when its blob is not in the round yet", () => {
+    const state = createGameState({ level, tunables: DEFAULT_GAME_TUNABLES });
+    const { input } = botInput(state, 0, createBotMemory({ skill: 1, seed: 1 }));
+    expect(input).toEqual(idle);
+  });
+
+  it("should fetch a weapon crate when it is unarmed", () => {
+    const game = newGame({ other: false });
+    dropCrate(game.state, 700);
+    game.play(4, () => game.state.combat.fighters.get("p0")!.weapon !== null);
+    expect(game.state.combat.fighters.get("p0")!.weapon?.itemId).toBe("torch");
+  });
+
+  it("should never walk off when what it wants lies past the edge", () => {
+    const game = newGame({ other: false });
+    dropCrate(game.state, 1180);
+    game.play(20);
+    expect(falls(game.state)).toBe(0);
+    expect(game.blob(0).y).toBeLessThanOrEqual(321);
+  });
+
+  it("should jump over a hole when the ground on its way is destroyed", () => {
+    const game = newGame({ other: false });
+    for (const y of [325, 345]) {
+      clearCrater(game.state.arena.terrain, { x: 550, y, reach: 60, shape: "round" });
+    }
+    dropCrate(game.state, 800);
+    game.play(8, () => game.state.combat.fighters.get("p0")!.weapon !== null);
+    expect(game.state.combat.fighters.get("p0")!.weapon?.itemId).toBe("torch");
+    expect(falls(game.state)).toBe(0);
+  });
+
+  it("should not react to a rival before its reaction time has passed", () => {
+    const game = newGame({ skill: 0 });
+    game.blob(1).x = game.blob(0).x + 100;
+    game.play(game.memory.profile.reactionSeconds - 2 * dt);
+    expect(game.inputs.every((input) => !input.fire && input.aimX === 0)).toBe(true);
+    game.play(0.1);
+    expect(game.inputs.some((input) => input.aimX !== 0)).toBe(true);
+  });
+
+  it("should headbutt a rival when it is unarmed", () => {
+    const game = newGame();
+    game.blob(1).x = 500;
+    const victim = game.state.combat.fighters.get("p1")!;
+    game.play(6, () => victim.health < 4);
+    expect(victim.health).toBeLessThan(4);
+  });
+
+  it("should not headbutt a rival when the flight would carry it off the edge", () => {
+    const game = newGame({ skill: 1 });
+    game.blob(0).x = 930;
+    game.play(10, () => {
+      // The rival hangs past the edge, always in reach of a headbutt.
+      Object.assign(game.blob(1), { x: 1140, y: 320, vx: 0, vy: 0 });
+      return false;
+    });
+    expect(falls(game.state)).toBe(0);
+  });
+
+  it("should let go of fire between two shots when it holds a rocket launcher", () => {
+    const game = newGame();
+    game.arm("rocket-launcher");
+    game.blob(1).x = 550;
+    game.play(4, () => game.state.combat.fighters.get("p0")!.weapon === null);
+    expect(game.state.combat.fighters.get("p0")!.weapon).toBeNull();
+    const held = game.inputs.some((input, i) => input.fire && game.inputs[i + 1]?.fire);
+    expect(held).toBe(false);
+  });
+
+  it("should walk up close before it sprays when it holds the torch", () => {
+    const game = newGame();
+    game.arm("torch");
+    game.play(6, () => game.inputs[game.inputs.length - 1]?.fire === true);
+    const gap = Math.abs(game.blob(1).x - game.blob(0).x);
+    expect(gap).toBeLessThan(DEFAULT_GAME_TUNABLES.combat.torch.length + 40);
+    expect(gap).toBeGreaterThan(0);
+  });
+
+  it("should blow its flames off with a headbutt when it burns", () => {
+    const game = newGame({ other: false });
+    const { state } = game;
+    catchFire(state.blobFire, game.blob(0), { now: state.timeSeconds, fromX: 0, bySlot: null });
+    game.play(0.9, () => !isBurning(state.blobFire, game.blob(0)));
+    expect(isBurning(state.blobFire, game.blob(0))).toBe(false);
+    expect(state.combat.fighters.get("p0")!.health).toBe(4);
+  });
+});
