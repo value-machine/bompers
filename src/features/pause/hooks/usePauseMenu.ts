@@ -9,6 +9,7 @@ import {
   type SoundSettings,
 } from "@/features/sound/api/soundApi";
 import { getMenuFocusModality } from "@/shared/services/menuFocusModality";
+import { watchPageHidden } from "@/shared/utils/pageVisibility";
 import {
   CLOSED_PAUSE_MENU,
   PAUSE_ROWS,
@@ -69,12 +70,17 @@ export function usePauseMenu(onMainMenu: () => void): PauseMenuControl {
   );
 
   // The music pauses with the game and continues in sync (pause D2): leaving for the lobby
-  // switches tracks, which ends the hold, so unmount needs no cleanup.
-  useEffect(() => engine.setMusicPaused(menu.open), [engine, menu.open]);
+  // switches tracks, which ends the hold. A hidden tab holds it too, whatever the menu does; this
+  // is the match's only writer (the lobby's is `useMusicTrack`, never mounted together with it).
+  useEffect(
+    () => watchPageHidden((hidden) => engine.setMusicPaused(menu.open || hidden)),
+    [engine, menu.open]
+  );
 
   const link = useMemo<PauseLink>(
     () => ({
       isOpen: () => stateRef.current.open,
+      open: () => dispatch({ type: "open" }),
       press: (button) => dispatch({ type: "press", button }),
     }),
     [dispatch]

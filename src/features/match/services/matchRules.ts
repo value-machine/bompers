@@ -135,7 +135,8 @@ export function killZoneOf(bounds: Rect, tunables: GameTunables): Rect {
   };
 }
 
-const isOutside = (player: PlayerState, zone: Rect): boolean =>
+/** The player left `zone` (the kill zone). */
+export const isOutside = (player: PlayerState, zone: Rect): boolean =>
   player.x < zone.x ||
   player.x > zone.x + zone.w ||
   player.y < zone.y ||
@@ -221,12 +222,4 @@ export const isPastRestartLock = (args: Omit<RestartPressArgs, "inputs" | "previ
 export function isRestartPress(args: RestartPressArgs): boolean {
   if (!isPastRestartLock(args)) return false;
   return args.inputs.some((input, slot) => input.jump && !args.previous[slot]?.jump);
-}
-
-/** The round-result title: one winner, a draw between several, or nobody joined. */
-export function roundResultLabel(winners: readonly number[]): string {
-  const names = winners.map((slot) => `P${slot + 1}`);
-  if (names.length === 0) return "Time!";
-  if (names.length === 1) return `${names[0]} wins!`;
-  return `Draw: ${names.join(" & ")}`;
 }

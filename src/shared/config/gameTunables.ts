@@ -26,6 +26,8 @@ export const DEFAULT_GAME_TUNABLES: GameTunables = {
     respawnDelaySeconds: 2.0,
     spawnProtectionSeconds: 2.5,
     restartLockSeconds: 2,
+    // "GO!" lands after the countdown ticks of the round-start takes (round-flow D11).
+    readySeconds: 1.3,
     // Hold the respawn button this long to respawn on purpose (owner, never-stuck): long enough
     // that a stray press never fires, short enough for a stuck blob.
     selfRespawnHoldSeconds: 1,

@@ -41,12 +41,15 @@ function rig() {
       presses.push(button);
       if (button === "pause" || button === "back") open = !open && button === "pause";
     },
+    open: () => {
+      open = true;
+    },
   };
   const next = createPausableInput(
     { sample: () => frame.players, sampleMenus: () => frame.menus },
     { pause, sources: SOURCES }
   );
-  return { set, next, presses, isOpen: () => open };
+  return { set, next, presses, isOpen: () => open, openMenu: pause.open };
 }
 
 describe("createPausableInput", () => {
@@ -58,6 +61,15 @@ describe("createPausableInput", () => {
     expect(isOpen()).toBe(true);
     set(-1, -1);
     expect(next()).toBeNull();
+  });
+
+  it("should hold the match and report a resume when the match itself opened the menu", () => {
+    const { set, next, openMenu } = rig();
+    openMenu();
+    expect(next()).toBeNull();
+    set(0, 0, { menu: { back: true } });
+    expect(next()).toBeNull();
+    expect(next()?.resumed).toBe(true);
   });
 
   it("should not confirm a menu row when pad Start opens the menu", () => {
@@ -91,5 +103,18 @@ describe("createPausableInput", () => {
     expect(resumed?.inputs[0]?.jump).toBe(false);
     set(-1, -1);
     expect(next()?.resumed).toBe(false);
+  });
+
+  it("should steer once per fresh left or right press when a player of the match pushes", () => {
+    const { set, next } = rig();
+    next();
+    set(1, PAD0, { menu: { right: true } });
+    expect(next()?.steer).toBe(1);
+    expect(next()?.steer).toBe(0);
+    set(0, 0, { menu: { left: true } });
+    expect(next()?.steer).toBe(-1);
+    // A pad without a slot in this match steers nothing.
+    set(-1, PAD0 + 1, { menu: { right: true } });
+    expect(next()?.steer).toBe(0);
   });
 });

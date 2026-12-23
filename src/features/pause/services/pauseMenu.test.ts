@@ -26,6 +26,14 @@ describe("reducePauseMenu", () => {
     expect(result.effect).toBeNull();
   });
 
+  it("should open on Resume when the match asks and keep an open menu as it is", () => {
+    const opened = reducePauseMenu(CLOSED_PAUSE_MENU, { type: "open" });
+    expect(opened.state).toEqual({ open: true, cursor: rowIndex("resume") });
+    expect(opened.effect).toBeNull();
+    const moved = open(rowIndex("sfx"));
+    expect(reducePauseMenu(moved, { type: "open" }).state).toBe(moved);
+  });
+
   it("should ignore menu buttons when the menu is closed", () => {
     for (const button of ["up", "down", "confirm", "back", "left"] as const) {
       expect(reducePauseMenu(CLOSED_PAUSE_MENU, { type: "press", button }).state.open).toBe(false);

@@ -39,8 +39,11 @@ export interface SpawnGround {
   bounds: Rect;
 }
 
-/** Something solid (terrain or a moving part where it is now) straight below `x`, from `y` down. */
-const hasGroundBelow = ({ terrain, bounds }: SpawnGround, { x, y }: Vec2): boolean =>
+/**
+ * Something solid (terrain or a moving part where it is now) straight below the spawn's middle.
+ * `hasGroundBelow` in `gameSim.ts` asks the same for a body in play, under its whole width.
+ */
+const isOverGround = ({ terrain, bounds }: SpawnGround, { x, y }: Vec2): boolean =>
   surfaceBelow(terrain, { x: x - 0.5, y, w: 1, range: bounds.y + bounds.h - y }) !== null;
 
 /**
@@ -68,7 +71,7 @@ function sidewaysToTerrain({ terrain, bounds }: SpawnGround, spawn: Vec2): numbe
  * of them when no ground is left (fair-credit-respawns D4, D5).
  */
 export function spawnsOverGround(spawns: readonly Vec2[], ground: SpawnGround): readonly Vec2[] {
-  const safe = spawns.filter((spawn) => hasGroundBelow(ground, spawn));
+  const safe = spawns.filter((spawn) => isOverGround(ground, spawn));
   if (safe.length > 0) return safe;
   const ways = spawns.map((spawn) => sidewaysToTerrain(ground, spawn));
   const shortest = Math.min(...ways);

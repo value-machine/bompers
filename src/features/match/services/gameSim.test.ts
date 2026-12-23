@@ -1675,3 +1675,102 @@ describe("built-in levels — spawns (fair-credit-respawns D4)", () => {
     expect(spawnsOverGround(built.spawns, { terrain, bounds: built.bounds })).toEqual(built.spawns);
   });
 });
+
+/**
+ * Acceptance test of the round-flow lap, the opening (BRIEF.md § Success check): players move
+ * before "GO!", nothing hurts them, and the round's clock, scores and bombs wait.
+ */
+describe("gameSim — Ready, GO! (round-flow D1, D9, D10)", () => {
+  const { readySeconds } = DEFAULT_GAME_TUNABLES.match;
+  const opening = (settings: Partial<LevelDefinition["settings"]> = {}) =>
+    createGameState({
+      level: { ...level, settings: { ...level.settings, ...settings } },
+      tunables: DEFAULT_GAME_TUNABLES,
+      opensReady: true,
+    });
+  const readyFor = (state: ReturnType<typeof createGameState>) =>
+    stepFor(state, readySeconds - state.timeSeconds - 2 * dt);
+
+  it("should hold the clock but let players run until GO when a round opens ready", () => {
+    const state = opening();
+    stepFor(state, 0.1);
+    const startX = state.players[0]!.x;
+    stepFor(state, 0.5, keys("KeyD"));
+    expect(state.players[0]!.x).toBeGreaterThan(startX + 10);
+    const full = state.round.remainingSeconds;
+    expect(full).toBe(state.tunables.match.durationSeconds);
+    stepFor(state, readySeconds);
+    expect(state.round.remainingSeconds).toBeLessThan(full);
+  });
+
+  it("should do no damage before GO and full damage after it when a player is hit", () => {
+    const state = opening();
+    stepFor(state, 0.2);
+    const hit = () => {
+      const { combat, players, tunables, timeSeconds } = state;
+      return applyHit(
+        { combat, players, tunables, timeSeconds },
+        {
+          victimSlot: 1,
+          attackerSlot: 0,
+          kind: "contact",
+          source: "dive",
+          contactPoint: { x: 0, y: 0 },
+          direction: { x: 1, y: 0 },
+        }
+      ).landed;
+    };
+    expect(hit()).toBe(false);
+    stepFor(state, readySeconds);
+    expect(hit()).toBe(true);
+  });
+
+  it("should put a player back on its spawn, unscored, when it falls out before GO", () => {
+    const state = opening();
+    stepFor(state, 0.1);
+    const player = state.players[0]!;
+    player.y = state.killZone.y + state.killZone.h + 50;
+    stepFor(state, 2 * dt);
+    expect(Math.abs(player.y - level.spawns[0]!.y)).toBeLessThan(60);
+    readyFor(state);
+    expect(state.rules.scores[0]).toBe(0);
+    expect(state.combat.events.some((event) => event.type === "playerEliminated")).toBe(false);
+  });
+
+  it("should start a player from its spawn when it has no ground under it at GO", () => {
+    const state = opening();
+    stepFor(state, 0.1);
+    readyFor(state);
+    const player = state.players[0]!;
+    player.x = level.bounds.x - 300;
+    stepFor(state, 4 * dt);
+    expect(state.timeSeconds).toBeGreaterThan(readySeconds);
+    expect(player.x).toBeCloseTo(level.spawns[0]!.x, 0);
+  });
+
+  it("should leave a player in its jump when it is high over solid ground at GO", () => {
+    const state = opening();
+    stepFor(state, 0.1);
+    readyFor(state);
+    const player = state.players[0]!;
+    Object.assign(player, { x: 400, y: 20, grounded: false });
+    stepFor(state, 4 * dt);
+    expect(state.timeSeconds).toBeGreaterThan(readySeconds);
+    expect(player.x).toBeCloseTo(400, 0);
+  });
+
+  it("should count bomb waves from GO when a survival round opens ready", () => {
+    const state = opening({ roundRule: "survival" });
+    const { firstWaveDelaySeconds } = DEFAULT_GAME_TUNABLES.bombs;
+    stepFor(state, firstWaveDelaySeconds + readySeconds / 2);
+    expect(state.bombs!.wave.number).toBe(0);
+    stepFor(state, readySeconds);
+    expect(state.bombs!.wave.number).toBe(1);
+  });
+
+  it("should play from the first step when a round is made without the opening", () => {
+    const state = newGame();
+    stepFor(state, 0.1);
+    expect(state.round.remainingSeconds).toBeLessThan(state.tunables.match.durationSeconds);
+  });
+});

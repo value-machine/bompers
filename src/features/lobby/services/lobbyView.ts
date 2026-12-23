@@ -1,5 +1,6 @@
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { INPUT_DEVICES, inputSourceKey } from "@/shared/utils/gameInputMapping";
+import { clockText } from "@/shared/utils/clockText";
 import type { LevelDefinition } from "@/features/level/api/levelApi";
 import { VOLUME_STEPS, type SoundSettings } from "@/features/sound/api/soundApi";
 import { canStart, LOBBY_ROWS, selectedWorld } from "@/features/lobby/services/lobbyMenu";
@@ -11,7 +12,6 @@ import {
 } from "@/features/lobby/services/lobbySlots";
 import {
   effectiveSettings,
-  formatDuration,
   formatGravity,
   lobbyWeaponIds,
   type EffectiveSettings,
@@ -87,9 +87,11 @@ export function lobbyView(
       label: deviceLabel(device),
       slot: slotOfDevice(state.slots, device),
     })),
-    duration: formatDuration(state.settings.durationSeconds),
+    duration: clockText(Math.round(state.settings.durationSeconds)),
     gravity: formatGravity(state.settings.gravityScale),
-    levelDuration: effective?.durationSetByLevel ? formatDuration(effective.durationSeconds) : null,
+    levelDuration: effective?.durationSetByLevel
+      ? clockText(Math.round(effective.durationSeconds))
+      : null,
     ...weaponsView(state, effective),
     levelGravity:
       effective && levelGravity !== 1

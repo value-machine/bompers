@@ -9,6 +9,7 @@ import {
   fieldNormalAt,
   moverAt,
   moversDistanceAt,
+  surfaceBelow,
   type ArenaState,
   type TerrainGrid,
 } from "@/features/arena/api/arenaApi";
@@ -42,6 +43,7 @@ import {
   applyHit,
   explode,
   eliminateFighter,
+  fighterFor,
   type EliminateArgs,
   healFighter,
   reportPartSound,
@@ -110,6 +112,7 @@ import {
 import {
   createPlayer,
   escapeSolid,
+  placePlayer,
   reactToHit,
   resolveBodyContacts,
   stepPlayers,
@@ -121,6 +124,7 @@ import {
   isDiveSpent,
   refillDive,
   requestDive,
+  resetDive,
   stepDives,
   type DiveState,
 } from "@/features/dive/api/diveApi";
@@ -128,6 +132,7 @@ import {
   awardOrbs,
   createMatchRulesState,
   isInPlay,
+  isOutside,
   killZoneOf,
   roundWinners,
   stepMatchRules,
@@ -191,12 +196,20 @@ import { spawnsOverGround } from "@/features/match/services/spawnChoice";
  *                        The survival rule has no clock: `endWhenLastStanding` ends the round
  *                        when at most one player is left standing (survival feature)
  *
+ * Before "GO!" (`isReadyPhase`, round-flow D1) steps 3i, 3a, 4 (orbs), 5 and 6 wait, hits do no
+ * damage, and what would knock a player out puts it back on its spawn.
+ *
  * Steps 2–4 receive only the players in play: a player waiting to respawn is not moved, bumped,
  * hit or able to collect.
  */
 /** Round progress (GDD § 5: points within a timed round). */
 export interface MatchRoundState {
   phase: "playing" | "ended";
+  /**
+   * Sim time of "GO!" (round-flow D1): before it players move but nothing hurts, scores, drops or
+   * counts down (`isReadyPhase`). 0 = the round starts at once.
+   */
+  goAt: number;
   remainingSeconds: number;
   /** Sim time the round ended, or null while playing. */
   endedAt: number | null;
@@ -267,6 +280,8 @@ export interface CreateGameStateArgs {
    * round. The game draws one per round; left out = 0, for tests and the director.
    */
   roundSeed?: number;
+  /** Open with "Ready… GO!" (`match.readySeconds`); left out = the round starts at once. */
+  opensReady?: boolean;
 }
 
 /** Per-level settings on top of the engine tunables (gravity is a multiplier). */
@@ -287,6 +302,7 @@ export function createGameState({
   level,
   tunables,
   roundSeed = 0,
+  opensReady = false,
 }: CreateGameStateArgs): GameState {
   const normalized = normalizeLevelDefinition(level);
   const matchTunables = applyLevelSettings(tunables, normalized.level.settings);
@@ -314,6 +330,7 @@ export function createGameState({
     rules: createMatchRulesState(matchTunables.match.maxPlayers),
     round: {
       phase: "playing",
+      goAt: opensReady ? matchTunables.match.readySeconds : 0,
       remainingSeconds: matchTunables.match.durationSeconds,
       endedAt: null,
       winners: [],
@@ -336,6 +353,60 @@ function survivalSlices(
   };
 }
 
+/** Before "GO!": players move, nothing can hurt them and the round has not begun (round-flow D1). */
+export const isReadyPhase = ({ round, timeSeconds }: GameState): boolean =>
+  timeSeconds < round.goAt;
+
+/** Seconds since "GO!" (the round's own time: bomb waves count from it); negative before it. */
+export const secondsSinceGo = ({ round, timeSeconds }: GameState): number =>
+  timeSeconds - round.goAt;
+
+/** Puts a player back on its own spawn, standing still, without a knockout (round-flow D9). */
+const returnToSpawn = (state: GameState, player: PlayerState): void => {
+  placePlayer(player, spawnPointFor(state, player.slot));
+  resetDive(state.dive, player);
+};
+
+/**
+ * Knocks a player out; before "GO!" the player goes back to its spawn instead (round-flow D9).
+ */
+function knockOut(
+  state: GameState,
+  args: Pick<EliminateArgs, "player" | "cause" | "squeeze">
+): void {
+  if (isReadyPhase(state)) {
+    returnToSpawn(state, args.player);
+    return;
+  }
+  const { combat, tunables, timeSeconds } = state;
+  eliminateFighter({ combat, tunables, timeSeconds, ...args });
+}
+
+/** Before "GO!": hits do no damage, and whoever falls out of the level stands on its spawn again. */
+function keepPlayersSafe(state: GameState): void {
+  for (const player of state.players) {
+    const fighter = fighterFor(state.combat, player, state.tunables);
+    fighter.invulnerableUntil = Math.max(fighter.invulnerableUntil, state.round.goAt);
+    if (isOutside(player, state.killZone)) returnToSpawn(state, player);
+  }
+}
+
+/** Terrain anywhere under the player, however high it jumps, down to where falling is lethal. */
+function hasGroundBelow({ arena, killZone }: GameState, player: PlayerState): boolean {
+  const { x, y, width } = player;
+  const range = killZone.y + killZone.h - y;
+  return surfaceBelow(arena.terrain, { x: x - width / 2, y, w: width, range }) !== null;
+}
+
+/** At "GO!" a blob with no ground under it (knocked off a moment ago) starts from its spawn. */
+function startPlay(state: GameState): void {
+  const seated = driverIds(state.karts);
+  for (const player of state.players) {
+    if (player.grounded || seated.has(player.id)) continue;
+    if (!hasGroundBelow(state, player)) returnToSpawn(state, player);
+  }
+}
+
 /** A joining player's spawn: its slot among the spawns that are safe now (level-orbit D4). */
 const spawnPointFor = (state: GameState, slot: number): Vec2 => {
   const points = openSpawns(state);
@@ -347,11 +418,12 @@ function joinSlots(state: GameState, inputs: PlayerInputs): void {
   for (let slot = 0; slot < maxSlots; slot += 1) {
     if (!inputs[slot]?.connected) continue;
     if (state.players.some((player) => player.slot === slot)) continue;
-    if (state.survival && state.timeSeconds > 0) {
+    if (state.survival && secondsSinceGo(state) > 0) {
       joinSurvivor(state.survival, slot, joinedSlots(state));
     }
     state.players.push(createPlayer(slot, spawnPointFor(state, slot), state.tunables));
   }
+  if (isReadyPhase(state)) keepPlayersSafe(state);
 }
 
 /** Players in play: not waiting to respawn and not eliminated earlier in this step. */
@@ -401,7 +473,8 @@ function stepBombBlasts(state: GameState, dt: number): void {
     terrain: state.arena.terrain,
     players,
     tunables,
-    timeSeconds,
+    // Waves count from "GO!", not from the round's first frame.
+    timeSeconds: secondsSinceGo(state),
     dt,
   });
   for (const detonation of detonations) {
@@ -634,18 +707,11 @@ function crushPinnedPlayers(
   players: readonly PlayerState[],
   pinned: readonly PinnedBody[]
 ): void {
-  const { tunables } = state;
   for (const pin of pinned) {
     const player = players[pin.index];
     if (!player) continue;
-    eliminateFighter({
-      combat: state.combat,
-      player,
-      cause: "crush",
-      squeeze: { nx: pin.nx, ny: pin.ny, mover: pin.mover },
-      tunables,
-      timeSeconds: state.timeSeconds,
-    });
+    const squeeze = { nx: pin.nx, ny: pin.ny, mover: pin.mover };
+    knockOut(state, { player, cause: "crush", squeeze });
   }
 }
 
@@ -665,14 +731,7 @@ function freeStuckPlayers(state: GameState, players: readonly PlayerState[]): vo
     if (seated.has(player.id)) continue;
     const minScale = state.tunables.player.crushGapFraction;
     if (escapeSolid(player, terrain, { minScale }) !== "trapped") continue;
-    eliminateFighter({
-      combat: state.combat,
-      player,
-      cause: "crush",
-      ...trappedSqueeze(state, player),
-      tunables: state.tunables,
-      timeSeconds: state.timeSeconds,
-    });
+    knockOut(state, { player, cause: "crush", ...trappedSqueeze(state, player) });
   }
 }
 
@@ -700,17 +759,11 @@ function holdToRespawn(
 ): void {
   const { tunables } = state;
   for (const player of step.players) {
-    const held = step.inputs[player.slot]?.respawn === true;
+    const held = step.inputs[player.slot]?.respawn === true && !isReadyPhase(state);
     player.respawnHoldSeconds = held ? player.respawnHoldSeconds + step.dt : 0;
     if (player.respawnHoldSeconds < tunables.match.selfRespawnHoldSeconds) continue;
     player.respawnHoldSeconds = 0;
-    eliminateFighter({
-      combat: state.combat,
-      player,
-      cause: "self",
-      tunables,
-      timeSeconds: state.timeSeconds,
-    });
+    knockOut(state, { player, cause: "self" });
   }
 }
 
@@ -1119,13 +1172,15 @@ function stepPlay(state: GameState, rawInputs: PlayerInputs, dt: number): void {
     // neither (spray-recoil D4).
     steadyShooter: (shooter) => seated.has(shooter.id) || isDiving(state, shooter),
   });
-  stepBombBlasts(state, dt);
+  // Bombs, drops, scoring and the clock wait for "GO!" (round-flow D10).
+  const started = !isReadyPhase(state);
+  if (started) stepBombBlasts(state, dt);
   // The karts read their drivers' stick and jump (the inputs before the seat took them).
   stepElements(state, { players, contacts, inputs: iced, dt });
-  stepCratePickups(state, dt);
+  if (started) stepCratePickups(state, dt);
   stepDivesAndBlocks(state, { players, contacts, inputs, dt });
   stepFixedPickupTakes(state, dt);
-  stepOrbsAndRules(state, dt);
+  if (started) stepOrbsAndRules(state, dt);
 }
 
 /** Steps 4–6: point orbs, then the round rule's step 5 and its round end. */
@@ -1151,8 +1206,10 @@ function stepOrbsAndRules(state: GameState, dt: number): void {
 
 /** Advances the game one fixed step of `dt` seconds. */
 export function stepGame(state: GameState, inputs: PlayerInputs, dt: number): GameState {
+  const wasReady = isReadyPhase(state);
   if (state.round.phase === "playing") stepPlay(state, inputs, dt);
   state.tick += 1;
   state.timeSeconds += dt;
+  if (wasReady && !isReadyPhase(state)) startPlay(state);
   return state;
 }
