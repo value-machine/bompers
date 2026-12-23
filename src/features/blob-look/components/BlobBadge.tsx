@@ -34,9 +34,19 @@ const BODY_PATH =
 
 /**
  * The player's blob as a small SVG for menus (lobby, round result): body colour, feet in the shade, cream
- * helmet with the slot's emblem in the body colour, one ink silhouette line (style E).
+ * helmet with the slot's emblem in the body colour, one ink silhouette line (style E). A computer's
+ * antenna sticks out above the badge's box, so every blob keeps its size and place.
  */
-export const BlobBadge = ({ slot, size = 64 }: { slot: number; size?: number }) => {
+export const BlobBadge = ({
+  slot,
+  size = 64,
+  antenna = false,
+}: {
+  slot: number;
+  size?: number;
+  /** A computer plays this slot (lobby-computers D3). */
+  antenna?: boolean;
+}) => {
   const body = pick(GAME_PALETTE.players, slot);
   const shade = pick(GAME_PALETTE.playerShades, slot);
   const ink = toCssColor(GAME_PALETTE.ink);
@@ -48,8 +58,15 @@ export const BlobBadge = ({ slot, size = 64 }: { slot: number; size?: number }) 
       width={size}
       height={size}
       role="img"
-      aria-label={`P${slot + 1} blob, ${PLAYER_EMBLEM_NAMES[slot % 4]} emblem`}
+      overflow="visible"
+      aria-label={`P${slot + 1} blob, ${PLAYER_EMBLEM_NAMES[slot % 4]} emblem${antenna ? ", computer" : ""}`}
     >
+      {antenna && (
+        <g stroke={ink} data-testid="blob-antenna">
+          <path d="M9,-20 Q14,-26 14,-32" fill="none" strokeWidth={3} strokeLinecap="round" />
+          <circle cx={14} cy={-34} r={3.6} fill={body} strokeWidth={2.5} />
+        </g>
+      )}
       <g stroke={ink} strokeWidth={2.5}>
         <ellipse cx={-9} cy={19} rx={8} ry={5} fill={shade} />
         <ellipse cx={9} cy={19} rx={8} ry={5} fill={shade} />

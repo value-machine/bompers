@@ -3,7 +3,11 @@ import { bestText, resultTitle } from "@/features/round-result/services/resultTe
 
 const outcome = (winners: number[], count: number) => ({
   winners,
-  players: Array.from({ length: count }, (_, slot) => ({ slot, deviceKey: `${slot}` })),
+  players: Array.from({ length: count }, (_, slot) => ({
+    slot,
+    winsKey: `${slot}`,
+    isComputer: false,
+  })),
   soloSurvivalSeconds: null,
 });
 

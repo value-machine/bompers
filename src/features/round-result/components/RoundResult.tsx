@@ -27,9 +27,9 @@ const winsLabel = (wins: number): string => (wins === 1 ? "1 win" : `${wins} win
 
 const Wins = ({ wins }: Pick<RoundResultView, "wins">) => (
   <ul className="flex justify-center gap-5" aria-label="Wins so far">
-    {wins.map(({ slot, wins: count }) => (
+    {wins.map(({ slot, isComputer, wins: count }) => (
       <li key={slot} className="flex flex-col items-center" data-testid={`result-wins-${slot}`}>
-        <BlobBadge slot={slot} size={56} />
+        <BlobBadge slot={slot} size={56} antenna={isComputer} />
         <span className="font-bold">{winsLabel(count)}</span>
       </li>
     ))}

@@ -33,9 +33,37 @@ describe("lobbyView", () => {
       sound: DEFAULT_SOUND_SETTINGS,
     });
     expect(view.players).toBe(1);
-    expect(view.slots[0]).toEqual({ slot: 0, deviceIndex: 3, deviceLabel: "Pad 2", leaveKey: "B" });
+    expect(view.slots[0]).toEqual({
+      slot: 0,
+      deviceIndex: 3,
+      deviceLabel: "Pad 2",
+      leaveKey: "B",
+      computer: null,
+    });
     expect(view.devices.find((d) => d.key === "gamepad:1")?.slot).toBe(0);
     expect(view.startable).toBe(true);
+  });
+
+  it("should show a computer's skill, count it as a player and grey out a closed world when one joins", () => {
+    const closed = { ...context, peopleOnlyLevelIds: new Set(["a"]) };
+    const { state } = reduceLobby(
+      createLobbyState(DEFAULT_GAME_TUNABLES),
+      { type: "cycle", row: "computers", step: 1 },
+      closed
+    );
+    const view = lobbyView(state, {
+      tunables: DEFAULT_GAME_TUNABLES,
+      context: closed,
+      level: null,
+      sound: DEFAULT_SOUND_SETTINGS,
+    });
+    expect(view).toMatchObject({ players: 1, people: 0, computers: 1, startable: false });
+    expect(view.slots[0]).toMatchObject({
+      deviceIndex: -1,
+      computer: { label: "Normal", level: 2, levels: 3 },
+    });
+    expect(view.worlds[0]).toMatchObject({ peopleOnly: true, picked: false });
+    expect(view.blockedLevelIds.has("a")).toBe(true);
   });
 
   it("should show every crate on with an All weapons note when the lobby opens", () => {

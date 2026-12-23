@@ -6,15 +6,17 @@ import { groupByWorld } from "@/features/worlds/api/worldsApi";
 import { useAudioEngine, useSoundSettings, withVolumeStep } from "@/features/sound/api/soundApi";
 import {
   channelOfVolumeRow,
+  blockedLevelIds,
   createLobbyState,
   reduceLobby,
   selectedLevelId,
   selectedWorld,
 } from "@/features/lobby/services/lobbyMenu";
 import { readLastWorld, writeLastWorld } from "@/features/lobby/services/lastWorldMemory";
-import { slotSources } from "@/features/lobby/services/lobbySlots";
+import { computerSlots, slotSources } from "@/features/lobby/services/lobbySlots";
 import { lobbyView } from "@/features/lobby/services/lobbyView";
-import { applyMatchSettings } from "@/features/lobby/services/matchSettings";
+import { applyMatchSettings, skillNumber } from "@/features/lobby/services/matchSettings";
+import { PEOPLE_ONLY_LEVELS } from "@/features/lobby/services/peopleOnlyLevels";
 import type {
   LobbyAction,
   LobbyContext,
@@ -42,11 +44,20 @@ export interface Lobby {
   matchSetup: () => MatchSetup | null;
 }
 
+const isPeopleOnly = (level: LevelLibraryEntry["level"]): boolean =>
+  level !== null && level !== undefined && PEOPLE_ONLY_LEVELS.has(level.meta.levelId);
+
 /** What the lobby's rules need from the library: playable ids and the worlds they fall into. */
 function lobbyContextOf(levels: readonly LevelLibraryEntry[]): LobbyContext {
   const playable = levels.filter((entry) => entry.level);
   return {
     playableLevelIds: playable.map((entry) => entry.id),
+    // Only levels we ship were measured; a player's own level is always open (lobby-computers D10).
+    peopleOnlyLevelIds: new Set(
+      playable
+        .filter(({ origin, level }) => origin === "built-in" && isPeopleOnly(level))
+        .map((entry) => entry.id)
+    ),
     // Themes = worlds (world-switcher Q2): the level's backdrop theme decides its world.
     worlds: groupByWorld(playable, (entry) => entry.level?.settings.themeId).map(
       ({ world, items }) => ({
@@ -66,13 +77,15 @@ const entriesOfWorld = (
 ): readonly LevelLibraryEntry[] =>
   world ? levels.filter((entry) => world.levelIds.includes(entry.id)) : levels;
 
-/** Every playable level, world by world like the lobby's tabs: what the round result offers. */
+/** Every level that can be picked now, world by world like the lobby's tabs: what the round result offers. */
 const levelChoicesOf = (
   levels: readonly LevelLibraryEntry[],
-  { worlds }: LobbyContext
+  { worlds }: LobbyContext,
+  blocked: ReadonlySet<string>
 ): MatchSetup["levels"] =>
   worlds
     .flatMap((world) => world.levelIds)
+    .filter((id) => !blocked.has(id))
     .flatMap((id) => {
       const level = levels.find((entry) => entry.id === id)?.level;
       return level ? [{ id, level }] : [];
@@ -135,9 +148,17 @@ export function useLobby(levels: readonly LevelLibraryEntry[]): Lobby {
     return {
       level,
       levelId: id,
-      levels: levelChoicesOf(levels, contextRef.current),
+      levels: levelChoicesOf(
+        levels,
+        contextRef.current,
+        blockedLevelIds(current, contextRef.current)
+      ),
       tunables: applyMatchSettings(DEFAULT_GAME_TUNABLES, current.settings),
       inputSources: slotSources(current.slots),
+      computers: {
+        slots: computerSlots(current.slots),
+        skill: skillNumber(current.computerSkill),
+      },
     };
   }, [levels]);
 

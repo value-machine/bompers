@@ -170,6 +170,32 @@ export const drawBodyInk = (
 export const drawHelmetInk = (g: Graphics, m: BlobMetrics, width: number): Graphics =>
   helmetPath(g.clear(), m).stroke(blobInk(width));
 
+/**
+ * A computer's antenna (owner, lobby-computers D3), torso space, on the right half of the helmet:
+ * a bent stem with a ball in the player colour. It starts and leans far enough out that a barrel
+ * pointing straight up, fins and all, passes beside it, and its tip stays under the heart row.
+ */
+const ANTENNA = { rootX: 17, rootY: -24, bendX: 28, bendY: -34, tipX: 29, tipY: -46, ball: 4.5 };
+/** Stem width without outline of its own: it is ink all through. */
+const ANTENNA_STEM = 4;
+
+/** Ink pass of the antenna: the stem, and the ball's outline. */
+export function drawAntennaInk(g: Graphics, m: BlobMetrics, width: number): Graphics {
+  const { u } = m;
+  const a = ANTENNA;
+  g.clear()
+    .moveTo(a.rootX * u, a.rootY * u)
+    .quadraticCurveTo(a.bendX * u, a.bendY * u, a.tipX * u, a.tipY * u)
+    .stroke({ ...blobInk(ANTENNA_STEM * u), cap: "round" });
+  return g.circle(a.tipX * u, a.tipY * u, a.ball * u).stroke(blobInk(width));
+}
+
+/** Fill pass of the antenna: the ball in the player colour. */
+export const drawAntennaFill = (slot: number, m: BlobMetrics): Graphics =>
+  new Graphics()
+    .circle(ANTENNA.tipX * m.u, ANTENNA.tipY * m.u, ANTENNA.ball * m.u)
+    .fill(slotColor(GAME_PALETTE.players, slot));
+
 export const drawFootInk = (g: Graphics, m: BlobMetrics, width: number): Graphics =>
   footPath(g.clear(), m).stroke(blobInk(width));
 
@@ -301,9 +327,13 @@ export function drawShutEye(u: number, side: -1 | 1): Graphics {
  * A helmet off the blob (knockout): ink pass, gradient dome, gloss and emblem in one container,
  * centred on the dome so it can spin as a loose piece.
  */
-export function drawLooseHelmet(slot: number, height: number, width: number): Container {
+export function drawLooseHelmet(
+  slot: number,
+  { height, width, antenna = false }: { height: number; width: number; antenna?: boolean }
+): Container {
   const m = blobMetrics(height);
   const piece = new Container();
+  if (antenna) piece.addChild(drawAntennaInk(new Graphics(), m, width), drawAntennaFill(slot, m));
   piece.addChild(
     drawHelmetInk(new Graphics(), m, width),
     drawHelmetFill(m),

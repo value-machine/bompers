@@ -12,11 +12,22 @@ export interface MatchSettings {
   weaponsOff: readonly WeaponItemId[];
 }
 
-/** Player slots 0–3: the device that claimed each slot, or null when free. */
-export type LobbySlots = readonly (InputSource | null)[];
+/** How good every computer plays (owner, lobby-computers D2). */
+export type ComputerSkill = "easy" | "normal" | "hard";
+
+/** A slot a computer plays. */
+export interface ComputerPlayer {
+  kind: "computer";
+}
+
+/** Player slots 0–3: the device that claimed each slot, a computer, or null when free. */
+export type LobbySlots = readonly (InputSource | ComputerPlayer | null)[];
 
 /** The lobby menu, top to bottom. */
 export type LobbyRow =
+  | "computers"
+  /** Only there while a computer has joined. */
+  | "computerSkill"
   | "world"
   | "level"
   | "loadFile"
@@ -35,6 +46,7 @@ export interface LobbyState {
   /** Chosen level library id; null (or not in the world) = the world's first level. */
   levelId: string | null;
   settings: MatchSettings;
+  computerSkill: ComputerSkill;
   /** Index into `ALL_WEAPON_ITEM_IDS` of the crate the in-row cursor is on (weapons row). */
   weaponCursor: number;
 }
@@ -93,6 +105,8 @@ export interface LobbyContext {
   playableLevelIds: readonly string[];
   /** Worlds that hold at least one playable level, in world order (world-switcher D3). */
   worlds: readonly LobbyWorld[];
+  /** Levels nobody can pick while a computer has joined (lobby-computers D4). */
+  peopleOnlyLevelIds?: ReadonlySet<string>;
   /** The chosen level sets its own weapons, so the weapons row cannot change them. */
   weaponsSetByLevel?: boolean;
 }
@@ -107,12 +121,21 @@ export interface WeaponToggleView {
   focused: boolean;
 }
 
+/** The computers' skill as text and as filled dots. */
+export interface SkillView {
+  label: string;
+  level: number;
+  levels: number;
+}
+
 export interface SlotView {
   slot: number;
   /** Index into `INPUT_DEVICES` of the device in this slot, or -1 when free. */
   deviceIndex: number;
   deviceLabel: string | null;
   leaveKey: string | null;
+  /** The computer's skill when one plays this slot, else null. */
+  computer: SkillView | null;
 }
 
 export interface DeviceView {
@@ -129,10 +152,18 @@ export interface WorldTabView {
   label: string;
   color: string;
   picked: boolean;
+  /** It has only people-only levels, and a computer has joined. */
+  peopleOnly: boolean;
 }
 
 export interface LobbyView {
+  /** Everyone who has joined, computers included. */
   players: number;
+  people: number;
+  computers: number;
+  computerSkill: SkillView;
+  /** Levels that cannot be picked now, by id. */
+  blockedLevelIds: ReadonlySet<string>;
   /** The World row's tabs. */
   worlds: WorldTabView[];
   startable: boolean;

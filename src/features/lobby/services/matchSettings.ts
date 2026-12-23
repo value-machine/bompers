@@ -3,13 +3,39 @@ import type { WeaponItemId } from "@/shared/types/weaponItems.types";
 import { ALL_WEAPON_ITEM_IDS } from "@/shared/config/weaponItems";
 import type { LevelSettings } from "@/features/level/api/levelApi";
 import { applyLevelSettings } from "@/features/match/api/matchApi";
-import type { MatchSettings } from "@/features/lobby/types/lobby.types";
+import type { ComputerSkill, MatchSettings, SkillView } from "@/features/lobby/types/lobby.types";
 
 /** Match lengths players can pick, in seconds. Must contain the engine default (180). */
 export const DURATION_OPTIONS: readonly number[] = [60, 90, 120, 180, 300];
 
 /** Gravity multipliers players can pick, light to heavy. */
 export const GRAVITY_OPTIONS: readonly number[] = [0.6, 0.8, 1, 1.25, 1.5];
+
+/**
+ * The computers' skills, weakest first: the name on the row and the number the brain plays by
+ * (0–1, `bots`; lobby-computers D2, D8).
+ */
+const COMPUTER_SKILLS: readonly { id: ComputerSkill; label: string; skill: number }[] = [
+  { id: "easy", label: "Easy", skill: 0.2 },
+  { id: "normal", label: "Normal", skill: 0.5 },
+  { id: "hard", label: "Hard", skill: 0.85 },
+];
+
+const skillIndex = (id: ComputerSkill): number =>
+  COMPUTER_SKILLS.findIndex((option) => option.id === id);
+
+/** The brain's skill number. */
+export const skillNumber = (id: ComputerSkill): number =>
+  COMPUTER_SKILLS[skillIndex(id)]?.skill ?? 0.5;
+
+export const skillView = (id: ComputerSkill): SkillView => ({
+  label: COMPUTER_SKILLS[skillIndex(id)]?.label ?? id,
+  level: skillIndex(id) + 1,
+  levels: COMPUTER_SKILLS.length,
+});
+
+/** Skills players can pick, weakest first. */
+export const SKILL_OPTIONS: readonly ComputerSkill[] = COMPUTER_SKILLS.map(({ id }) => id);
 
 /** The lobby's starting settings: the engine defaults. */
 export const defaultMatchSettings = (tunables: GameTunables): MatchSettings => ({
@@ -31,7 +57,7 @@ export function toggleWeapon(settings: MatchSettings, weaponId: WeaponItemId): M
 }
 
 /** The next option after `current` in `step` direction, wrapping; an unknown value starts over. */
-export function cycleOption(options: readonly number[], current: number, step: 1 | -1): number {
+export function cycleOption<T>(options: readonly T[], current: T, step: 1 | -1): T {
   const index = options.indexOf(current);
   if (index === -1) return options[0] ?? current;
   return options[(index + step + options.length) % options.length] ?? current;
