@@ -21,6 +21,7 @@ export {
   type ClearedBodies,
 } from "@/features/arena/services/terrainBodies";
 export {
+  boxFrostVersion,
   boxShapeVersion,
   burnOut,
   clearCrater,
@@ -55,11 +56,14 @@ export {
   drawContour,
   drawOutline,
   markedRegion,
+  overlayTiles,
+  redrawStaleTiles,
   surfaceTiles,
   terrainContour,
   terrainRings,
   type MaskShapes,
   type OutlineRing,
+  type OverlayTile,
   type SampleBox,
   type SampleRegion,
 } from "@/features/arena/services/terrainSurfaces";

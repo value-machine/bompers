@@ -80,6 +80,7 @@ export function createTerrainGrid(size: TerrainGridSize): TerrainGrid {
     chunkVersions: new Uint32Array(chunksX * chunksY),
     frozen: new Uint8Array(count),
     frozenVersion: 0,
+    chunkFrozenVersions: new Uint32Array(chunksX * chunksY),
     frozenFriction: size.frozenFriction ?? 1,
     movers: [],
   };
@@ -142,12 +143,18 @@ export function writeSample(grid: TerrainGrid, write: SampleWrite): boolean {
   grid.cells[index] = slot;
   grid.distance[index] = distance;
   // Terrain that is gone is not frozen terrain.
-  if (slot === EMPTY_CELL && grid.frozen[index] === 1) {
-    grid.frozen[index] = 0;
-    grid.frozenVersion += 1;
-  }
+  if (slot === EMPTY_CELL && grid.frozen[index] === 1) writeFrozen(grid, index, 0);
   markShapeChanged(grid, chunkIndexOfCell(grid, cx, cy));
   return true;
+}
+
+/** The one write of a frozen flag: the versions that tell layers about it change with it. */
+function writeFrozen(grid: TerrainGrid, index: number, flag: 0 | 1): void {
+  grid.frozen[index] = flag;
+  grid.frozenVersion += 1;
+  const cy = Math.floor(index / grid.widthCells);
+  const chunk = chunkIndexOfCell(grid, index % grid.widthCells, cy);
+  grid.chunkFrozenVersions[chunk] = (grid.chunkFrozenVersions[chunk] ?? 0) + 1;
 }
 
 /** Records a changed sample in `chunk`: dirty for the renderer, and every shape version bumped. */
@@ -171,8 +178,7 @@ export function setSampleFrozen(grid: TerrainGrid, index: number, frozen: boolea
   const next = frozen ? 1 : 0;
   if (grid.frozen[index] === next) return false;
   if (frozen && (grid.cells[index] ?? EMPTY_CELL) === EMPTY_CELL) return false;
-  grid.frozen[index] = next;
-  grid.frozenVersion += 1;
+  writeFrozen(grid, index, next);
   return true;
 }
 
@@ -618,10 +624,18 @@ function partFrictionAt(grid: TerrainGrid, p: Vec2): number | null {
  * exactly when a sample there does, so a layer can tell that its part of the terrain changed
  * without taking the terrain renderer's dirty chunks.
  */
-export function boxShapeVersion(
-  grid: TerrainGrid,
-  box: { minX: number; minY: number; maxX: number; maxY: number }
-): number {
+export const boxShapeVersion = (grid: TerrainGrid, box: SampleBox): number =>
+  sumChunksInBox(grid, grid.chunkVersions, box);
+
+/**
+ * How often what a layer over the frozen ground draws from has changed in a box: its samples or
+ * their frozen flags.
+ */
+export const boxFrostVersion = (grid: TerrainGrid, box: SampleBox): number =>
+  boxShapeVersion(grid, box) + sumChunksInBox(grid, grid.chunkFrozenVersions, box);
+
+/** The sum of a per-chunk count over the chunks a box of samples touches. */
+function sumChunksInBox(grid: TerrainGrid, perChunk: Uint32Array, box: SampleBox): number {
   const last = { x: grid.chunksX - 1, y: grid.chunksY - 1 };
   const x0 = Math.max(0, Math.floor(box.minX / grid.chunkCells));
   const x1 = Math.min(last.x, Math.floor(box.maxX / grid.chunkCells));
@@ -629,7 +643,7 @@ export function boxShapeVersion(
   const y1 = Math.min(last.y, Math.floor(box.maxY / grid.chunkCells));
   let sum = 0;
   for (let y = y0; y <= y1; y += 1) {
-    for (let x = x0; x <= x1; x += 1) sum += grid.chunkVersions[y * grid.chunksX + x] ?? 0;
+    for (let x = x0; x <= x1; x += 1) sum += perChunk[y * grid.chunksX + x] ?? 0;
   }
   return sum;
 }

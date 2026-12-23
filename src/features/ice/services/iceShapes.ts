@@ -67,10 +67,11 @@ export interface GlossStreak {
 /**
  * Gloss streaks on the frozen blocks (by `by * stride + bx`): one block in `glossEvery`, and
  * only blocks with frozen ground all round, so a streak never pokes out of the frozen shape.
+ * `owns` keeps the streaks of some blocks only (one tile's; the others are there as neighbours).
  */
 export function frostGloss(
   blocks: ReadonlyMap<number, GridBlock>,
-  look: { size: number; stride: number }
+  look: { size: number; stride: number; owns?: (block: GridBlock) => boolean }
 ): GlossStreak[] {
   const { size, stride } = look;
   const has = (bx: number, by: number): boolean =>
@@ -78,6 +79,7 @@ export function frostGloss(
   const glossy = [...blocks.values()].filter(
     (block) =>
       (block.bx * 7 + block.by * 13) % ICE_LOOK.glossEvery === 0 &&
+      (look.owns?.(block) ?? true) &&
       has(block.bx - 1, block.by) &&
       has(block.bx + 1, block.by) &&
       has(block.bx, block.by - 1) &&

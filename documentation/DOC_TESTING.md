@@ -14,6 +14,7 @@ Local git test modes (pre-commit / CI): [`DOC_AGENT_WORKFLOW_LAYERS.md`](./DOC_A
 | `pnpm test` | Vitest watch mode (app tests under `src/`) |
 | `pnpm test:run` | Full Vitest suite — runs in CI weekly, on a manual run, or when the change classifier says full; PRs run the related tests (`documentation/DOC_AGENT_WORKFLOW_LAYERS.md` § CI test scope) |
 | `pnpm test:classify` | `scripts/*.test.cjs` (Node test runner) |
+| `pnpm perf:bench` | Not a test: frame cost with 4 scripted players on real levels (how to read it: `scripts/perf-bench.mjs`) |
 | `pnpm test:staged` | Dry-run pre-commit test mode + paths |
 | `pnpm test:staged:live` | Run pre-commit tests without committing |
 | `pnpm test:coverage` | Vitest coverage report |
