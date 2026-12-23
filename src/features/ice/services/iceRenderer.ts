@@ -7,12 +7,17 @@ import {
   EMPTY_CELL,
   belowLipRegion,
   bodyGrids,
+  boxFrostVersion,
   createPoseLayer,
   drawContour,
   markedRegion,
+  overlayTiles,
   placePoseLayer,
+  redrawStaleTiles,
   terrainContour,
   type MoverBody,
+  type OverlayTile,
+  type SampleBox,
   type TerrainGrid,
 } from "@/features/arena/api/arenaApi";
 import {
@@ -33,7 +38,9 @@ import type { IceState } from "@/features/ice/types/ice.types";
  * - Over the terrain: frozen ground in the ice colours, in the terrain's own shape
  *   (element-overlay-shape D1): the terrain's contour limited to the frozen samples, lighter
  *   along its top (the lip) and with a few gloss streaks. It sits inside the terrain's own ink
- *   line, so it needs none. Redrawn only when the frozen flags or the terrain change. Every
+ *   line, so it needs none. Drawn in the terrain's surface tiles (perf-benchmark D1): a tile is
+ *   redrawn only when the frozen flags or the terrain it reads change, so a ray costs the ground
+ *   it is freezing, not the box around all the ice. Every
  *   body of the arena has its own frost layers (mover-materials lap 2b): a moving part's are
  *   drawn in the part's frame and follow its pose, so the ice rides and turns with the part.
  * - Above the players: each freeze ray as a cold breath ("Cold breath", owner D9), ink first and
@@ -57,14 +64,18 @@ export interface IceView {
 interface FrostView {
   /** Holds the layers; a moving part's follows its pose (the arena's pose layer). */
   layer: Container;
-  /** The whole shape in the lip colour, its body one sample lower, gloss on top. */
-  frostLip: Graphics;
-  frostBody: Graphics;
-  frost: Graphics;
+  /** The tiles' whole shapes in the lip colour, their bodies one sample lower, gloss on top. */
+  frostLip: Container;
+  frostBody: Container;
+  frost: Container;
+  /** The body's surface tiles; made when the body is first drawn. */
+  tiles: FrostTile[];
   /** The body's `frozenVersion` and `shapeVersion` the frost was drawn at. */
   frostVersion: number;
   frostShapeVersion: number;
 }
+
+type FrostTile = OverlayTile<{ lip: Graphics; body: Graphics; gloss: Graphics }>;
 
 export interface IceFrame {
   ice: IceState;
@@ -88,9 +99,9 @@ const INK = inkColor("ice");
 
 /** One body's frost layers; a moving part's sit in its rest pose inside a pose layer. */
 function createFrostView(mover: MoverBody | undefined): FrostView {
-  const frostLip = new Graphics({ label: "ice-frost-lip" });
-  const frostBody = new Graphics({ label: "ice-frost-body" });
-  const frost = new Graphics({ label: "ice-frost-gloss" });
+  const frostLip = new Container({ label: "ice-frost-lip" });
+  const frostBody = new Container({ label: "ice-frost-body" });
+  const frost = new Container({ label: "ice-frost-gloss" });
   const layer = mover
     ? createPoseLayer(mover, "ice-on-part")
     : new Container({ label: "ice-on-terrain" });
@@ -98,7 +109,7 @@ function createFrostView(mover: MoverBody | undefined): FrostView {
   // A part's field starts at its origin in the rest pose.
   if (mover) for (const g of parts) g.position.set(mover.origin.x, mover.origin.y);
   layer.addChild(...parts);
-  return { layer, frostLip, frostBody, frost, frostVersion: -1, frostShapeVersion: -1 };
+  return { layer, frostLip, frostBody, frost, tiles: [], frostVersion: -1, frostShapeVersion: -1 };
 }
 
 export function createIceView(): IceView {
@@ -120,54 +131,104 @@ function frostView(view: IceView, terrain: TerrainGrid, body: number): FrostView
   return made;
 }
 
+/**
+ * The samples a tile reads: its cells' corners, the row above them for the lip, one more all
+ * round for how marked their neighbours are (`markedRegion`), and the blocks around the tile's own
+ * for the gloss (`frostGloss`).
+ */
+const frostTileReads = (cells: SampleBox): SampleBox => ({
+  minX: cells.minX - 2,
+  minY: cells.minY - 2,
+  maxX: cells.maxX + 3,
+  maxY: cells.maxY + 3,
+});
+
+/** The frozen solid samples in a box. */
+function frozenSamples(terrain: TerrainGrid, box: SampleBox): number[] {
+  const frozen: number[] = [];
+  const minX = Math.max(0, box.minX);
+  const maxX = Math.min(terrain.widthCells - 1, box.maxX);
+  const maxY = Math.min(terrain.heightCells - 1, box.maxY);
+  for (let cy = Math.max(0, box.minY); cy <= maxY; cy += 1) {
+    const row = cy * terrain.widthCells;
+    for (let index = row + minX; index <= row + maxX; index += 1) {
+      if (terrain.frozen[index] === 1 && terrain.cells[index] !== EMPTY_CELL) frozen.push(index);
+    }
+  }
+  return frozen;
+}
+
 /** The 2 × 2 blocks that hold a frozen sample, by `by * widthCells + bx`. */
-function frozenBlocks(terrain: TerrainGrid): Map<number, GridBlock> {
+function frozenBlocks(terrain: TerrainGrid, frozen: readonly number[]): Map<number, GridBlock> {
   const blocks = new Map<number, GridBlock>();
-  terrain.frozen.forEach((flag, index) => {
-    if (flag !== 1 || (terrain.cells[index] ?? EMPTY_CELL) === EMPTY_CELL) return;
+  for (const index of frozen) {
     const bx = Math.floor((index % terrain.widthCells) / 2);
     const by = Math.floor(Math.floor(index / terrain.widthCells) / 2);
     const key = by * terrain.widthCells + bx;
     if (!blocks.has(key)) blocks.set(key, { bx, by });
-  });
+  }
   return blocks;
 }
 
-function frozenSamples(terrain: TerrainGrid): number[] {
-  const frozen: number[] = [];
-  terrain.frozen.forEach((flag, index) => {
-    if (flag === 1) frozen.push(index);
-  });
-  return frozen;
+function tileGraphics(view: FrostView, tile: FrostTile) {
+  if (tile.drawn) return tile.drawn;
+  tile.drawn = { lip: new Graphics(), body: new Graphics(), gloss: new Graphics() };
+  view.frostLip.addChild(tile.drawn.lip);
+  view.frostBody.addChild(tile.drawn.body);
+  view.frost.addChild(tile.drawn.gloss);
+  return tile.drawn;
 }
 
-function drawFrost(view: FrostView, terrain: TerrainGrid): void {
-  view.frost.clear();
-  view.frostVersion = terrain.frozenVersion;
-  view.frostShapeVersion = terrain.shapeVersion;
-  const region = markedRegion(terrain, frozenSamples(terrain));
+/** Draws one tile's piece of the frost: its shape in the lip colour, its body and its gloss. */
+function drawFrostTile(view: FrostView, terrain: TerrainGrid, tile: FrostTile): void {
+  const { cells } = tile;
+  const frozen = frozenSamples(terrain, tile.reads);
+  const region = markedRegion(terrain, frozen);
   if (!region) {
-    view.frostLip.clear();
-    view.frostBody.clear();
+    for (const g of Object.values(tile.drawn ?? {})) g.clear();
     return;
   }
-  drawContour(view.frostLip, terrainContour(terrain, { grow: 0, region }), COLORS.lip);
+  const g = tileGraphics(view, tile);
+  drawContour(g.lip, terrainContour(terrain, { grow: 0, region, cells }), COLORS.lip);
   // The shape without its top sample row: drawn over the whole shape, it leaves the lip.
-  const body = terrainContour(terrain, {
-    grow: 0,
-    region: belowLipRegion(terrain, region, "region"),
-  });
-  drawContour(view.frostBody, body, COLORS.body);
-  drawGloss(view.frost, terrain);
+  const below = belowLipRegion(terrain, region, "region");
+  drawContour(g.body, terrainContour(terrain, { grow: 0, region: below, cells }), COLORS.body);
+  drawGloss(g.gloss, terrain, { frozen, cells });
 }
 
-function drawGloss(g: Graphics, terrain: TerrainGrid): void {
+/** The gloss streaks of the blocks whose first sample is one of the tile's cells. */
+function drawGloss(
+  g: Graphics,
+  terrain: TerrainGrid,
+  tile: { frozen: readonly number[]; cells: SampleBox }
+): void {
+  g.clear();
+  const { cells } = tile;
   const size = terrain.cellSize * 2;
-  const gloss = frostGloss(frozenBlocks(terrain), { size, stride: terrain.widthCells });
+  const owns = ({ bx, by }: GridBlock): boolean =>
+    bx * 2 >= cells.minX && bx * 2 <= cells.maxX && by * 2 >= cells.minY && by * 2 <= cells.maxY;
+  const blocks = frozenBlocks(terrain, tile.frozen);
+  const gloss = frostGloss(blocks, { size, stride: terrain.widthCells, owns });
   for (const { a, b } of gloss) g.moveTo(a.x, a.y).lineTo(b.x, b.y);
   if (gloss.length > 0) {
     g.stroke({ width: size * 0.22, color: COLORS.gloss, alpha: 0.6, cap: "round" });
   }
+}
+
+/** Redraws the tiles whose frozen flags or terrain changed. */
+function syncFrost(view: FrostView, terrain: TerrainGrid): void {
+  if (
+    view.frostVersion === terrain.frozenVersion &&
+    view.frostShapeVersion === terrain.shapeVersion
+  )
+    return;
+  view.frostVersion = terrain.frozenVersion;
+  view.frostShapeVersion = terrain.shapeVersion;
+  if (view.tiles.length === 0) view.tiles = overlayTiles(terrain, frostTileReads);
+  redrawStaleTiles(view.tiles, {
+    keyOf: (tile) => String(boxFrostVersion(terrain, tile.reads)),
+    draw: (tile) => drawFrostTile(view, terrain, tile),
+  });
 }
 
 /** Adds each disc to the pending shapes; returns whether there was any. */
@@ -218,9 +279,7 @@ export function syncIceView(view: IceView, frame: IceFrame): void {
     const frost = frostView(view, frame.terrain, body);
     const mover = frame.terrain.movers[body - 1];
     if (mover) placePoseLayer(frost.layer, mover);
-    const stale =
-      frost.frostVersion !== grid.frozenVersion || frost.frostShapeVersion !== grid.shapeVersion;
-    if (stale) drawFrost(frost, grid);
+    syncFrost(frost, grid);
   });
   const ink = outlineWidth("effect", frame.zoom).width;
   view.blocks.clear();

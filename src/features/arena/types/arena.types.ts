@@ -64,6 +64,8 @@ export interface TerrainGrid {
   frozen: Uint8Array;
   /** Bumps whenever a `frozen` flag changes (consumers re-read on change). */
   frozenVersion: number;
+  /** Per chunk (row-major): bumps whenever a `frozen` flag in it changes (`boxFrostVersion`). */
+  chunkFrozenVersions: Uint32Array;
   /** Grip of a frozen sample: the ice material's friction (1 until a level sets it). */
   frozenFriction: number;
   /**

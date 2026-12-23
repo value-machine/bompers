@@ -417,6 +417,43 @@ export const tileSamples = (cells: SampleBox): SampleBox => ({
   maxY: cells.maxY + 1,
 });
 
+/**
+ * One surface tile of a layer drawn over the terrain in the terrain's shape (burning ground,
+ * frozen ground): it is redrawn only when what it draws from changed.
+ */
+export interface OverlayTile<Drawn> {
+  cells: SampleBox;
+  /** Samples whose marks or terrain the tile's drawing reads. */
+  reads: SampleBox;
+  /** What the tile was drawn from; "" before its first draw. */
+  key: string;
+  /** The tile's display objects, made when the layer first reaches it. */
+  drawn: Drawn | null;
+}
+
+/** A layer's tiles over a body; `readsOf` gives the samples a tile's drawing reads. */
+export const overlayTiles = <Drawn>(
+  grid: TerrainGrid,
+  readsOf: (cells: SampleBox) => SampleBox
+): OverlayTile<Drawn>[] =>
+  surfaceTiles(grid).map((cells) => ({ cells, reads: readsOf(cells), key: "", drawn: null }));
+
+/** Draws the tiles whose key is not the one they were last drawn at. */
+export function redrawStaleTiles<Drawn>(
+  tiles: readonly OverlayTile<Drawn>[],
+  layer: {
+    keyOf: (tile: OverlayTile<Drawn>, id: number) => string;
+    draw: (tile: OverlayTile<Drawn>, id: number) => void;
+  }
+): void {
+  tiles.forEach((tile, id) => {
+    const key = layer.keyOf(tile, id);
+    if (key === tile.key) return;
+    tile.key = key;
+    layer.draw(tile, id);
+  });
+}
+
 export const boxesMeet = (a: SampleBox, b: SampleBox): boolean =>
   a.minX <= b.maxX && b.minX <= a.maxX && a.minY <= b.maxY && b.minY <= a.maxY;
 

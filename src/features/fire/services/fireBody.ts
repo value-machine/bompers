@@ -6,9 +6,11 @@ import {
   drawContour,
   drawOutline,
   markedRegion,
-  surfaceTiles,
+  overlayTiles,
+  redrawStaleTiles,
   terrainContour,
   terrainRings,
+  type OverlayTile,
   type SampleBox,
   type TerrainGrid,
 } from "@/features/arena/api/arenaApi";
@@ -38,14 +40,8 @@ export interface FireBodyView {
   key: string;
 }
 
-interface FireBodyTile {
-  cells: SampleBox;
-  /** Samples whose marks or terrain the tile's drawing reads. */
-  reads: SampleBox;
-  /** What the tile was drawn from (its samples, the terrain there and the ink width). */
-  key: string;
-  drawn: { ink: Graphics; fill: Graphics; hot: Graphics } | null;
-}
+/** Its key: the tile's samples, the terrain there and the ink width. */
+type FireBodyTile = OverlayTile<{ ink: Graphics; fill: Graphics; hot: Graphics }>;
 
 /** What one body's fire body is drawn from this frame. */
 export interface FireBodyFrame {
@@ -203,27 +199,19 @@ export function syncFireBody(body: FireBodyView, frame: FireBodyFrame): void {
   const key = `${fire.version}:${terrain.shapeVersion}:${line}:${hotStep}`;
   if (key === body.key) return;
   body.key = key;
-  if (body.tiles.length === 0) {
-    body.tiles = surfaceTiles(terrain).map((cells) => ({
-      cells,
-      reads: fireTileReads(cells),
-      key: "",
-      drawn: null,
-    }));
-  }
+  if (body.tiles.length === 0) body.tiles = overlayTiles(terrain, fireTileReads);
   const freshFor = FLAME_LOOK.cluster.hotUntil * frame.burnSeconds;
   const byTile = bucketByTile(body, terrain, {
     burning: burningSamples(fire),
     isFresh: (index) => frame.timeSeconds - (fire.igniteAt[index] ?? 0) < freshFor,
   });
-  body.tiles.forEach((tile, id) => {
-    const marks = byTile.get(id);
-    if (!marks && !tile.drawn) return;
-    const tileKey = marks
-      ? `${samplesKey(marks.burning)}:${samplesKey(marks.fresh)}:${boxShapeVersion(terrain, tile.reads)}:${line}`
-      : "";
-    if (tileKey === tile.key) return;
-    tile.key = tileKey;
-    drawTile(body, tile, { marks: marks ?? { burning: [], fresh: [] }, frame });
+  redrawStaleTiles(body.tiles, {
+    keyOf: (tile, id) => {
+      const marks = byTile.get(id);
+      if (!marks) return "";
+      return `${samplesKey(marks.burning)}:${samplesKey(marks.fresh)}:${boxShapeVersion(terrain, tile.reads)}:${line}`;
+    },
+    draw: (tile, id) =>
+      drawTile(body, tile, { marks: byTile.get(id) ?? { burning: [], fresh: [] }, frame }),
   });
 }
