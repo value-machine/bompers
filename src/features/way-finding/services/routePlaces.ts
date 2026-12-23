@@ -236,14 +236,3 @@ export function footingAt(terrain: TerrainGrid, at: Vec2): Footing {
   const rest = unposePoint(pose, pivot, at);
   return { x: rest.x, y: rest.y, part: under };
 }
-
-/** Every place on static ground, with how much ground lies about it: 0 (a lone post) … 1. */
-export function groundPlaces(map: RouteMap): { x: number; y: number; breadth: number }[] {
-  const onGround = map.places.filter(({ alive, part, reset }) => alive && part < 0 && !reset);
-  return onGround.map(({ x, y }) => {
-    const about = onGround.filter(
-      (other) => Math.abs(other.x - x) <= COLUMN * 3 && Math.abs(other.y - y) <= SAME_LEVEL * 2
-    );
-    return { x, y, breadth: Math.min(1, (about.length - 1) / 6) };
-  });
-}

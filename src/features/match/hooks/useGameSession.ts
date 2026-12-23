@@ -28,6 +28,11 @@ import {
   renderGame,
   type GameRenderer,
 } from "@/features/match/services/gameRenderer";
+import {
+  createComputerPlayers,
+  type ComputerPlayers,
+  type ComputerSetup,
+} from "@/features/computer-players/api/computerPlayersApi";
 import { isPastRestartLock, isRestartPress } from "@/features/match/services/matchRules";
 import { useAudioEngine, type AudioEngine } from "@/features/sound/api/soundApi";
 import { createMatchSound } from "@/features/match/services/matchSound";
@@ -45,9 +50,13 @@ export interface MatchSetup {
   levels: readonly LevelChoice[];
   /** Engine tunables with the lobby's settings applied; the level's settings go on top. */
   tunables: GameTunables;
-  /** Slot → device; null slots stay empty. */
+  /** Slot → device; null slots stay empty, or are a computer's. */
   inputSources: SlotSources;
+  /** The slots computers play; left out = none. */
+  computers?: ComputerSetup;
 }
+
+const NO_COMPUTERS: ComputerSetup = { slots: [], skill: 0 };
 
 /** Where the round stands for the rematch / lobby choice. */
 const roundLockOf = (state: GameState) => {
@@ -59,17 +68,24 @@ const roundLockOf = (state: GameState) => {
   };
 };
 
+/** Who plays which slot of a match: people by device, computers by slot. */
+type MatchCast = Pick<MatchSetup, "inputSources"> & { computers: ComputerSetup };
+
 /** How the finished round ended, for the result screen. */
-function outcomeOf(state: GameState, sources: SlotSources): RoundOutcome {
-  const players = state.players.flatMap(({ slot }) => {
-    const source = sources[slot];
-    return source ? [{ slot, deviceKey: inputSourceKey(source) }] : [];
+function outcomeOf(state: GameState, { inputSources, computers }: MatchCast): RoundOutcome {
+  const players = state.players.flatMap(({ slot }): RoundOutcome["players"] => {
+    if (computers.slots.includes(slot)) {
+      return [{ slot, winsKey: `computer:${slot}`, isComputer: true }];
+    }
+    const source = inputSources[slot];
+    return source ? [{ slot, winsKey: inputSourceKey(source), isComputer: false }] : [];
   });
   const alone = players.length === 1 ? players[0] : undefined;
   return {
     winners: state.round.winners,
     players,
-    soloSurvivalSeconds: alone ? (state.survival?.survivedSeconds[alone.slot] ?? null) : null,
+    soloSurvivalSeconds:
+      alone && !alone.isComputer ? (state.survival?.survivedSeconds[alone.slot] ?? null) : null,
   };
 }
 
@@ -120,8 +136,18 @@ interface Round {
   level: LevelDefinition;
   state: GameState;
   renderer: GameRenderer;
+  computers: ComputerPlayers;
   /** Shows and steers the round's result once it is over. */
   driveResult: (steer: number) => void;
+}
+
+/** Runs a frame's sim steps; the computers decide anew on every one. */
+function stepRound(
+  { state, computers }: Round,
+  people: PlayerInputs,
+  { steps, stepSeconds }: { steps: number; stepSeconds: number }
+): void {
+  for (let i = 0; i < steps; i += 1) stepGame(state, computers.join(state, people), stepSeconds);
 }
 
 /** Paused before the round's first frame (tab hidden at the start): places its scene once. */
@@ -151,12 +177,12 @@ function watchBrowser(
  * The result screen of one round, called once per frame: nothing while it plays; then the result
  * comes up once, unlocks after the restart lock and takes the players' steering.
  */
-function createResultDriver(result: RoundResultLink, state: GameState, sources: SlotSources) {
+function createResultDriver(result: RoundResultLink, state: GameState, cast: MatchCast) {
   let shown = false;
   return (steer: number): void => {
     const lock = roundLockOf(state);
     if (lock.phase !== "ended") return;
-    if (!shown) result.show(outcomeOf(state, sources));
+    if (!shown) result.show(outcomeOf(state, cast));
     shown = true;
     if (!isPastRestartLock(lock)) return;
     result.unlock();
@@ -169,19 +195,15 @@ function startSession(
   { app, engine, exitRef, pause, result }: SessionDeps,
   setup: MatchSetup
 ): () => void {
-  const { tunables, inputSources } = setup;
+  const { tunables, inputSources, computers = NO_COMPUTERS } = setup;
   const stepSeconds = 1 / tunables.sim.stepHz;
   const [sound, coach] = [createMatchSound(engine), createMoveCoach(inputSources)];
   /** A fresh round on `level` with the same settings; its first frame cues the round start. */
   const startRound = (level: LevelDefinition): Round => {
-    const state = createGameState({
-      level,
-      tunables,
-      opensReady: true,
-      roundSeed: drawRoundSeed(),
-    });
+    const roundSeed = drawRoundSeed();
+    const state = createGameState({ level, tunables, opensReady: true, roundSeed });
     warnAboutLevel(state);
-    const renderer = createGameRenderer(app, state);
+    const renderer = createGameRenderer(app, state, { computerSlots: computers.slots });
     // Last: a round that fails to start must not replay the finished one's sounds.
     sound.newRound();
     coach.newRound();
@@ -189,7 +211,8 @@ function startSession(
       level,
       state,
       renderer,
-      driveResult: createResultDriver(result, state, inputSources),
+      computers: createComputerPlayers(computers, roundSeed),
+      driveResult: createResultDriver(result, state, { inputSources, computers }),
     };
   };
   let round = startRound(setup.level);
@@ -245,7 +268,7 @@ function startSession(
     const restarted = restartIfPressed(inputs, frame.steer);
     previousInputs = inputs;
     if (restarted) return;
-    for (let i = 0; i < advance.steps; i += 1) stepGame(round.state, inputs, stepSeconds);
+    stepRound(round, inputs, { steps: advance.steps, stepSeconds });
     renderGame(round.renderer, {
       state: round.state,
       app,

@@ -21,7 +21,6 @@ export { partsNear } from "@/features/way-finding/services/partForecast";
 export { routeMapOf } from "@/features/way-finding/services/routeMap";
 export {
   footingAt,
-  groundPlaces,
   staticTerrain,
   type RouteMap,
 } from "@/features/way-finding/services/routePlaces";

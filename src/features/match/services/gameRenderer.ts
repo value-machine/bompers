@@ -182,14 +182,18 @@ export interface GameRenderer {
   shake: CameraShake;
 }
 
-export function createGameRenderer(app: Application, state: GameState): GameRenderer {
+export function createGameRenderer(
+  app: Application,
+  state: GameState,
+  { computerSlots = [] }: { computerSlots?: readonly number[] } = {}
+): GameRenderer {
   const world = new Container({ label: "world" });
   const backdrop = createBackdropView(
     app.renderer,
     resolveBackdropTheme(state.arena.level.settings.themeId)
   );
   const terrain = createTerrainView(state.arena);
-  const players = createPlayersView();
+  const players = createPlayersView(computerSlots);
   const combat = createCombatView();
   const effects = createEffectsView();
   const knockouts = createKnockoutView();
@@ -559,6 +563,7 @@ function syncWorldLayers(renderer: GameRenderer, state: GameState, frame: LayerF
     playerHeight: state.tunables.player.height,
     tunables: state.tunables.feel.knockout,
     respawnDelaySeconds: state.tunables.match.respawnDelaySeconds,
+    antennaSlots: renderer.players.antennaSlots,
     terrain: state.arena.terrain,
   });
   syncPlayersView(renderer.players, blobs.players, {

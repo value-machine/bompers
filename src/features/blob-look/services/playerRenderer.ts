@@ -37,6 +37,8 @@ import {
 import {
   blobMetrics,
   FOOT_CENTRE_UNITS,
+  drawAntennaFill,
+  drawAntennaInk,
   drawBodyFill,
   drawBodyFlash,
   drawBodyGloss,
@@ -54,6 +56,11 @@ import {
   helmetCentreY,
   type BlobMetrics,
 } from "@/features/blob-look/services/blobShapes";
+import {
+  createAntennaSide,
+  stepAntennaSide,
+  type AntennaSide,
+} from "@/features/blob-look/services/antennaSide";
 import {
   crouchEyeY,
   crouchGloss,
@@ -91,12 +98,21 @@ export interface PlayersView {
   /** Contact shadows; placed by the match renderer under pickups (DESIGN_LANGUAGE § 5 step 4). */
   shadows: Container;
   sprites: Map<string, BlobSprite>;
+  /** Slots computers play: their helmet wears an antenna (lobby-computers D3). */
+  antennaSlots: readonly number[];
 }
 
 /** One part of the blob in both trees; every transform is applied to both. */
 interface PartPair {
   ink: Container;
   fill: Container;
+}
+
+/** The antenna's two passes, and the side it is on (−1 left … 1 right, moving between them). */
+interface BlobAntenna {
+  ink: Graphics;
+  fill: Graphics;
+  side: AntennaSide;
 }
 
 interface BlobSprite {
@@ -118,6 +134,8 @@ interface BlobSprite {
   helmet: Container[];
   /** The barrel's shot pop: readiness last frame, and when the last shot was seen. */
   pop: { lastReady: number; startMs: number };
+  /** A computer's antenna on the helmet, or null. */
+  antenna: BlobAntenna | null;
   /** White body over the body fill; alpha = hit flash. */
   flash: Graphics;
   /** Body fill and gloss: the crouch reshapes the body and slides the gloss (crouchPose.ts). */
@@ -192,10 +210,11 @@ export interface BlobHitFeel {
   flash: number;
 }
 
-export const createPlayersView = (): PlayersView => ({
+export const createPlayersView = (antennaSlots: readonly number[] = []): PlayersView => ({
   container: new Container({ label: "players" }),
   shadows: new Container({ label: "player-shadows" }),
   sprites: new Map(),
+  antennaSlots,
 });
 
 const pair = (): PartPair => ({ ink: new Container(), fill: new Container() });
@@ -354,7 +373,19 @@ function buildTorso(
   return { eyes, pupils, shutEyes: shut, helmet, flash, bodyFill, gloss, tubeFill, muzzle };
 }
 
-function createBlobSprite(player: PlayerState): BlobSprite {
+/** Puts an antenna under the helmet's dome and barrel, moving with the helmet's spring. */
+function buildAntenna(helmet: readonly Container[], slot: number, m: BlobMetrics): BlobAntenna {
+  const antenna = {
+    ink: new Graphics(),
+    fill: drawAntennaFill(slot, m),
+    side: createAntennaSide(),
+  };
+  helmet[0]!.addChildAt(antenna.ink, 0);
+  helmet[1]!.addChildAt(antenna.fill, 0);
+  return antenna;
+}
+
+function createBlobSprite(player: PlayerState, hasAntenna: boolean): BlobSprite {
   const m = blobMetrics(player.height);
   const inks = {
     body: new Graphics(),
@@ -391,6 +422,7 @@ function createBlobSprite(player: PlayerState): BlobSprite {
     feet,
     tube,
     helmet,
+    antenna: hasAntenna ? buildAntenna(helmet, player.slot, m) : null,
     flash,
     bodyFill,
     gloss,
@@ -423,6 +455,7 @@ function syncInk(sprite: BlobSprite, zoom: number): void {
   const { metrics: m, inks } = sprite;
   drawBodyInk(inks.body, m, { width: outline.width });
   drawHelmetInk(inks.helmet, m, outline.width);
+  if (sprite.antenna) drawAntennaInk(sprite.antenna.ink, m, outline.width);
   inks.feet.forEach((foot) => drawFootInk(foot, m, outline.width));
   sprite.inkStep = outline.step;
   sprite.inkWidth = outline.width;
@@ -616,7 +649,11 @@ function placeEyes(sprite: BlobSprite, player: PlayerState, look: EyeLook): void
  * helmet turns with the root (roll, slope lean, overlays), so the root's turn is taken back out:
  * the barrel points where the weapon fires, swept by a roll (spin-fire D1).
  */
-function placeFace(sprite: BlobSprite, player: PlayerState, armed: boolean): void {
+function placeFace(
+  sprite: BlobSprite,
+  player: PlayerState,
+  { armed, nowMs }: Pick<PoseFrame, "armed" | "nowMs">
+): void {
   const pivotY = helmetCentreY(sprite.metrics);
   const aim = weaponAim(player);
   const angle = Math.atan2(aim.y, aim.x) - sprite.root.rotation;
@@ -625,6 +662,11 @@ function placeFace(sprite: BlobSprite, player: PlayerState, armed: boolean): voi
     c.position.set(0, pivotY);
     c.rotation = angle;
   });
+  if (!sprite.antenna) return;
+  const { ink, fill, side } = sprite.antenna;
+  // Mirrored by its side: always away from the barrel, so both keep their own outline.
+  const x = stepAntennaSide(side, { aimAngle: angle, rolling: player.rollSource !== null, nowMs });
+  for (const part of [ink, fill]) part.scale.x = x;
 }
 
 function applyPose(sprite: BlobSprite, player: PlayerState, frame: PoseFrame): void {
@@ -641,7 +683,7 @@ function applyPose(sprite: BlobSprite, player: PlayerState, frame: PoseFrame): v
     shut: frame.overlay?.eyesShut === true,
     bodyScale: bodyScale(frame),
   });
-  placeFace(sprite, player, frame.armed);
+  placeFace(sprite, player, frame);
   const { shadow } = pose;
   sprite.shadow.visible = shadow !== null;
   if (!shadow) return;
@@ -694,7 +736,7 @@ function applyFeel(sprite: BlobSprite, player: PlayerState, frame: FeelFrame): v
 function spriteFor(view: PlayersView, player: PlayerState, crouch: CrouchTunables): BlobSprite {
   const existing = view.sprites.get(player.id);
   if (existing) return existing;
-  const sprite = createBlobSprite(player);
+  const sprite = createBlobSprite(player, view.antennaSlots.includes(player.slot));
   warmCrouchFit(sprite.metrics, crouch);
   view.sprites.set(player.id, sprite);
   view.container.addChild(sprite.root);

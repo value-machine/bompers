@@ -75,6 +75,8 @@ export interface KnockoutFrame {
   playerHeight: number;
   tunables: KnockoutTunables;
   respawnDelaySeconds: number;
+  /** Slots computers play: their loose helmet keeps its antenna (lobby-computers D3). */
+  antennaSlots?: readonly number[];
   /** The arena's terrain: stains colour its samples and those of its moving parts. */
   terrain: TerrainGrid;
 }
@@ -219,7 +221,11 @@ function placePartLayers(view: KnockoutView, terrain: TerrainGrid): void {
 function drawPiece(piece: KnockoutPiece, frame: KnockoutFrame, width: number): Container {
   if (piece.kind === "tube" && piece.itemId)
     return drawLooseTube(piece.itemId, frame.playerHeight, width);
-  return drawLooseHelmet(piece.slot, frame.playerHeight, width);
+  return drawLooseHelmet(piece.slot, {
+    height: frame.playerHeight,
+    width,
+    antenna: frame.antennaSlots?.includes(piece.slot) === true,
+  });
 }
 
 /** Matches the layer to the knockout world. Call once per rendered frame. */

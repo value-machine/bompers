@@ -3,7 +3,7 @@ import { act } from "@testing-library/react";
 import { Container, Ticker, type Application } from "pixi.js";
 import { renderHookWithProviders, resetPageHidden, setPageHidden } from "tests/test-utils";
 import { useGameSession, type MatchSetup } from "@/features/match/hooks/useGameSession";
-import { createGameState } from "@/features/match/services/gameSim";
+import { createGameState, stepGame } from "@/features/match/services/gameSim";
 import {
   destroyGameRenderer,
   rebakeGameRenderer,
@@ -32,6 +32,14 @@ vi.mock("@/features/match/services/gameSim", () => ({
   playersInPlay: vi.fn(() => []),
   stepGame: vi.fn(),
 }));
+/** A computer that hammers jump and fire, the worst it could do to a menu. */
+vi.mock("@/features/bots/api/botsApi", () => ({
+  createBotMemory: vi.fn(() => ({})),
+  botInput: vi.fn((_view, _slot, memory: { jump?: boolean }) => ({
+    input: { connected: true, jump: memory.jump !== true, fire: true },
+    memory: { jump: memory.jump !== true },
+  })),
+}));
 vi.mock("@/features/move-hints/api/moveHintsApi", () => ({
   createMoveCoach: () => ({ observe: vi.fn(() => []), newRound: vi.fn() }),
 }));
@@ -58,7 +66,7 @@ const SETUP = {
 } as unknown as MatchSetup;
 
 /** A session on a real Pixi ticker, with frames driven by hand. */
-async function startMatch() {
+async function startMatch(setup: MatchSetup = SETUP) {
   const ticker = new Ticker();
   const canvas = document.createElement("canvas");
   const render = vi.fn();
@@ -75,9 +83,9 @@ async function startMatch() {
   const wins = new Map<string, number>();
   const onLevelPlayed = vi.fn();
   const { result, unmount } = renderHookWithProviders(() => {
-    const { levels, levelId } = SETUP;
+    const { levels, levelId } = setup;
     const roundResult = useRoundResult({ levels, levelId, wins, onLevelPlayed });
-    useGameSession(app, SETUP, { onExitToLobby: vi.fn(), pause, result: roundResult.link });
+    useGameSession(app, setup, { onExitToLobby: vi.fn(), pause, result: roundResult.link });
     return roundResult;
   });
   await act(() => Promise.resolve());
@@ -225,8 +233,8 @@ describe("useGameSession round result (round-flow D2, D7)", () => {
     frame();
     expect(view()).toMatchObject({ title: "P2 wins!", sameLevel: true, unlocked: true });
     expect(view()?.wins).toEqual([
-      { slot: 0, wins: 0 },
-      { slot: 1, wins: 1 },
+      { slot: 0, isComputer: false, wins: 0 },
+      { slot: 1, isComputer: false, wins: 1 },
     ]);
     key("keydown", "KeyD");
     frame();
@@ -262,6 +270,49 @@ describe("useGameSession round result (round-flow D2, D7)", () => {
     const { frame, view } = await startMatch();
     endRound(5);
     for (let i = 0; i < 5; i += 1) frame();
-    expect(view()?.wins[1]).toEqual({ slot: 1, wins: 1 });
+    expect(view()?.wins[1]).toEqual({ slot: 1, isComputer: false, wins: 1 });
+  });
+});
+
+describe("useGameSession with computers (lobby-computers D9)", () => {
+  const WITH_COMPUTER = {
+    ...SETUP,
+    inputSources: [{ kind: "keyboard", layout: "left" }, null, null, null],
+    computers: { slots: [1], skill: 0.5 },
+  } as unknown as MatchSetup;
+  const endRound = (): void => {
+    const state = vi.mocked(createGameState).mock.results.slice(-1)[0]?.value as object;
+    Object.assign(state, {
+      round: { phase: "ended", endedAt: 0, winners: [1] },
+      timeSeconds: 5,
+    });
+  };
+
+  it("should give the sim the computer's input beside the person's", async () => {
+    const { frame } = await startMatch(WITH_COMPUTER);
+    frame();
+    frame();
+    const inputs = vi.mocked(stepGame).mock.lastCall?.[1];
+    expect(inputs).toHaveLength(4);
+    expect(inputs?.[0]).toMatchObject({ connected: true, fire: false });
+    expect(inputs?.[1]).toMatchObject({ connected: true, fire: true });
+    expect(inputs?.[2]).toMatchObject({ connected: false });
+  });
+
+  it("should wait for a person when the round is over, however hard the computer jumps", async () => {
+    const { frame, view } = await startMatch(WITH_COMPUTER);
+    const rounds = vi.mocked(createGameState).mock.calls.length;
+    endRound();
+    for (let i = 0; i < 60; i += 1) frame();
+    expect(view()).toMatchObject({ title: "P2 wins!", unlocked: true });
+    expect(view()?.wins).toEqual([
+      { slot: 0, isComputer: false, wins: 0 },
+      { slot: 1, isComputer: true, wins: 1 },
+    ]);
+    expect(createGameState).toHaveBeenCalledTimes(rounds);
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
+    frame();
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyW" }));
+    expect(createGameState).toHaveBeenCalledTimes(rounds + 1);
   });
 });

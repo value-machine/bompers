@@ -1,4 +1,5 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
+import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { groundFrictionBelow } from "@/features/arena/api/arenaApi";
 import { burningGroundNear, isBurning } from "@/features/blob-fire/api/blobFireApi";
 import { chillSlow } from "@/features/ice/api/iceApi";
@@ -14,6 +15,7 @@ import {
   diveDirection,
   forecastMove,
   groundDivePlans,
+  landingBelow,
   jumpPlans,
   partsNear,
   staticTerrain,
@@ -43,6 +45,8 @@ const IDLE_DETOUR_COST = 2;
 /** Seconds a bad landing counts for. */
 const FIRE_COST = 2;
 const BOMB_COST = 3;
+/** A bomb that goes off later than this it can still walk away from. */
+const BOMB_NOTICE = 1.2;
 const CRUSH_COST = 5;
 /** Starting a headbutt blows a blob's flames off: worth this much while burning. */
 const DOUSE_WORTH = 3;
@@ -142,17 +146,40 @@ function airMoves(view: BotView, self: BotSelf, at: Moment): PlanChoice[] {
 const anyFire = (view: BotView): boolean =>
   view.fire.grounds.some((ground) => ground.litHead < ground.lit.length);
 
-/** Extra cost of ending at `end`: burning ground, or under a falling bomb. */
-function dangerAt(view: BotView, end: Vec2): number {
+/** Where a falling bomb goes off if nobody touches it, and in how many seconds. */
+interface Impact extends Vec2 {
+  inSeconds: number;
+}
+
+/** Everyone sees a bomb fall and its landing ring: where each one will go off. */
+function impactsOf({ bombs, tunables, arena, killZone }: BotView): Impact[] {
+  const { gravity } = tunables.world;
+  return (bombs?.list ?? []).map(({ x, y, vy }) => {
+    const ground = landingBelow(arena.terrain, { x, y })?.y ?? killZone.y + killZone.h;
+    const fall = Math.max(0, ground - y);
+    return { x, y: ground, inSeconds: (Math.sqrt(vy * vy + 2 * gravity * fall) - vy) / gravity };
+  });
+}
+
+/** A blob at `centre` would be caught when the bomb goes off, or be what it falls on. */
+function isCaught(bomb: Impact, centre: Vec2, tunables: GameTunables): boolean {
+  const { width } = tunables.player;
+  const reach = tunables.bombs.power * tunables.combat.blast.reachPerPower + width;
+  const isUnder =
+    centre.y < bomb.y && Math.abs(bomb.x - centre.x) < width / 2 + tunables.bombs.size;
+  return isUnder || Math.hypot(bomb.x - centre.x, bomb.y - centre.y) < reach;
+}
+
+/** Extra cost of ending at `end`: burning ground, or where a bomb is about to go off. */
+function dangerAt({ view, impacts }: Scoring, end: Vec2): number {
   const { terrain } = view.arena;
   const { width, height } = view.tunables.player;
   const centre = { x: end.x, y: end.y - height / 2 };
   const reach = width / 2 + terrain.cellSize * 2;
   const near = { world: centre, reach, now: view.timeSeconds };
   const burning = anyFire(view) && burningGroundNear(view.fire, terrain, near) !== null;
-  const blast = view.tunables.bombs.power * view.tunables.combat.blast.reachPerPower + width;
-  const bombed = (view.bombs?.list ?? []).some(
-    (bomb) => bomb.y < end.y && Math.abs(bomb.x - end.x) < blast
+  const bombed = impacts.some(
+    (bomb) => bomb.inSeconds < BOMB_NOTICE && isCaught(bomb, centre, view.tunables)
   );
   return (burning ? FIRE_COST : 0) + (bombed ? BOMB_COST : 0);
 }
@@ -163,6 +190,7 @@ interface Scoring {
   self: BotSelf;
   goal: BotGoal;
   route: Route;
+  impacts: readonly Impact[];
 }
 
 /** The moment of the choice: how it plays, what it is doing, and what it runs through. */
@@ -173,9 +201,10 @@ interface Moment {
 }
 
 /** Seconds a landing's dangers and gains weigh. */
-function toll({ plan }: PlanChoice, end: Forecast, { view, self }: Scoring): number {
+function toll({ plan }: PlanChoice, end: Forecast, scoring: Scoring): number {
+  const { view, self } = scoring;
   const douses = plan.dive !== null && isBurning(view.blobFire, self.player);
-  return dangerAt(view, end) + (end.crushedLater ? CRUSH_COST : 0) - (douses ? DOUSE_WORTH : 0);
+  return dangerAt(scoring, end) + (end.crushedLater ? CRUSH_COST : 0) - (douses ? DOUSE_WORTH : 0);
 }
 
 /** Extra seconds for standing about short of the goal. */
@@ -239,10 +268,11 @@ const moveOf = (plan: MovePlan, view: BotView, player: PlayerState): BotMove => 
 
 /** The bot's best move toward its goal right now. */
 export function chooseMove(
-  scoring: Scoring,
+  task: Omit<Scoring, "impacts">,
   mind: { profile: BotProfile; move: BotMove }
 ): BotMove {
-  const { view, self, goal } = scoring;
+  const { view, self, goal } = task;
+  const scoring = { ...task, impacts: impactsOf(view) };
   const { player } = self;
   const world = forecastWorld(view, player);
   const at = { ...mind, world };

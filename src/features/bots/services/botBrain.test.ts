@@ -178,14 +178,13 @@ describe("bot input", () => {
     expect(state.combat.fighters.get("p0")!.health).toBe(4);
   });
 
-  it("should keep away from its rival when it is unarmed on a survival round", () => {
-    const game = newGame({ survival: true });
-    game.blob(0).x = 500;
-    game.blob(1).x = 760;
-    // Before the first bomb falls.
-    game.play(2);
-    expect(game.inputs.some((input) => input.fire)).toBe(false);
-    expect(Math.abs(game.blob(1).x - game.blob(0).x)).toBeGreaterThan(350);
-    expect(falls(game.state)).toBe(0);
+  it("should step out from under a bomb when one falls on it", () => {
+    const game = newGame({ survival: true, other: false });
+    const { state } = game;
+    state.bombs!.list.push({ id: 99, x: game.blob(0).x, y: -100, vy: 300, spawnedAt: 0 });
+    game.play(1.5, () => state.bombs!.detonationCount > 0);
+    expect(state.bombs!.detonationCount).toBe(1);
+    game.play(0.1);
+    expect(state.combat.fighters.get("p0")!.health).toBe(DEFAULT_GAME_TUNABLES.combat.maxHealth);
   });
 });

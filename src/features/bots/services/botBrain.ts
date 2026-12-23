@@ -209,7 +209,7 @@ function decide(memory: BotMemory, turn: Turn, engaged: boolean): BotMemory {
   if (climb) return { ...memory, move: climb };
   if (now < memory.nextDecisionAt || isFlyingOn(turn)) return memory;
   const wayTo = (goal: BotGoal): number => secondsTo(goal, turn);
-  const goal = chooseGoal(view, self, { ...memory, sighting, map, secondsTo: wayTo });
+  const goal = chooseGoal(view, self, { ...memory, sighting, secondsTo: wayTo });
   const detour = currentDetour(memory, turn);
   const heading = detour ? { key: DETOUR_KEY, at: detour.at, touch: false } : goal;
   const scoring = { view, self, goal: heading, route: routeTo(map, heading) };

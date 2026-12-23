@@ -71,6 +71,55 @@ describe("GamePage", () => {
     expect(screen.queryByTestId("lobby-screen")).not.toBeInTheDocument();
   });
 
+  it("should add a computer by pointer, close people-only levels and start with one press", async () => {
+    renderWithProviders(<GamePage />, { withRouter: false });
+    await levelsLoaded();
+    const tabs = () => screen.getByTestId("lobby-world-tabs");
+    fireEvent.click(await screen.findByTestId("lobby-world-tab-city-rooftops"));
+    expect(screen.getByTestId("lobby-level-strip")).toHaveTextContent("Piston Works");
+    await tap("Space");
+    expect(screen.queryByTestId("lobby-row-computerSkill")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More computers" }));
+    expect(screen.getByTestId("player-slot-1")).toHaveAttribute("data-computer", "true");
+    expect(screen.getByRole("img", { name: "Skill: Normal" })).toBeInTheDocument();
+    expect(screen.getByTestId("lobby-row-computerSkill")).toBeInTheDocument();
+    // Its only level is people-only: the lobby moved on, and the tab does nothing.
+    expect(screen.getByTestId("lobby-level-strip")).not.toHaveTextContent("Piston Works");
+    fireEvent.click(screen.getByTestId("lobby-world-tab-city-rooftops"));
+    expect(tabs().querySelector("[aria-pressed='true']")).not.toHaveTextContent("City");
+    await tap("KeyF");
+    expect(screen.getByTestId("game-canvas-host")).toBeInTheDocument();
+  });
+
+  it("should not start with computers alone when the only person's pad is unplugged", async () => {
+    let isPressed = false;
+    const button = () => ({ pressed: isPressed, value: Number(isPressed), touched: isPressed });
+    const pad = () => ({
+      index: 0,
+      connected: true,
+      mapping: "standard",
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, (_, index) =>
+        index === 0 ? button() : { pressed: false, value: 0, touched: false }
+      ),
+    });
+    let pads: unknown[] = [pad()];
+    vi.stubGlobal("navigator", { ...navigator, getGamepads: () => pads });
+    renderWithProviders(<GamePage />, { withRouter: false });
+    await levelsLoaded();
+    await nextFrame();
+    isPressed = true;
+    pads = [pad()];
+    await nextFrame();
+    fireEvent.click(screen.getByRole("button", { name: "More computers" }));
+    const start = () => screen.getByRole("button", { name: "Start match (2 players)" });
+    expect(start()).toBeEnabled();
+    pads = [];
+    await nextFrame();
+    await nextFrame();
+    expect(start()).toBeDisabled();
+  });
+
   it("should start a player alone only when Start is held for a second", async () => {
     renderWithProviders(<GamePage />, { withRouter: false });
     await levelsLoaded();

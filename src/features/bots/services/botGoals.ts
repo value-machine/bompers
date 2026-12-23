@@ -1,10 +1,6 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import { hurtCenter } from "@/features/player/api/playerApi";
-import {
-  groundPlaces,
-  landingBelow,
-  type RouteMap,
-} from "@/features/way-finding/api/wayFindingApi";
+import { landingBelow } from "@/features/way-finding/api/wayFindingApi";
 import type { BotSelf, BotView } from "@/features/bots/services/botView";
 import { weaponUse } from "@/features/bots/services/botWeapons";
 import type { BotGoal, BotMemory, SeenRival, Sighting } from "@/features/bots/types/bots.types";
@@ -25,20 +21,12 @@ const WORTH = {
 } as const;
 /** A goal it already has is worth this much more, so it does not dither between two. */
 const KEEP_WORTH = 0.4;
-/** On a survival round a rival this far off is no worry. */
-const SAFE_DISTANCE = 450;
-/** It waits at least this far aside of a falling bomb's line. */
-const BOMB_BERTH = 120;
 /** Stand-off places stay this far inside the level's sides. */
 const EDGE_MARGIN = 40;
 
 interface Wish extends BotGoal {
   worth: number;
 }
-
-/** On a survival round the more it is hurt, the less a fight or a contested crate is worth. */
-const daring = (view: BotView, { fighter }: BotSelf): number =>
-  view.bombs ? fighter.health / view.tunables.combat.maxHealth : 1;
 
 const crateWishes = (view: BotView, self: BotSelf): Wish[] =>
   self.fighter.weapon
@@ -47,9 +35,8 @@ const crateWishes = (view: BotView, self: BotSelf): Wish[] =>
         // A crate that still falls it waits for where it will land.
         const at = crate.grounded ? crate : landingBelow(view.arena.terrain, crate);
         if (!at) return [];
-        const worth = WORTH.weapon * daring(view, self);
         const middle = { x: at.x, y: at.y - 10 };
-        return [{ key: `crate:${crate.id}`, at: middle, touch: true, worth }];
+        return [{ key: `crate:${crate.id}`, at: middle, touch: true, worth: WORTH.weapon }];
       });
 
 const orbWishes = (view: BotView): Wish[] =>
@@ -97,38 +84,12 @@ const rivalWishes = (
   self: BotSelf,
   seen: { sighting: Sighting | null; standOff: number }
 ): Wish[] =>
-  // Survival is about staying in: without a weapon it does not go looking for a fight.
-  (view.bombs && !self.fighter.weapon ? [] : (seen.sighting?.rivals ?? [])).map((rival) => ({
+  (seen.sighting?.rivals ?? []).map((rival) => ({
     key: `rival:${rival.slot}`,
     at: fightingPlace(view, self, { rival, standOff: seen.standOff }),
     touch: false,
-    worth: self.fighter.weapon ? WORTH.armedFight * daring(view, self) : WORTH.unarmedFight,
+    worth: self.fighter.weapon ? WORTH.armedFight : WORTH.unarmedFight,
   }));
-
-/**
- * On a survival round: the place to wait for the next bomb. Broad ground, away from rivals, not
- * under a falling bomb, and not far.
- */
-function refugeWishes(
-  view: BotView,
-  self: BotSelf,
-  mind: { sighting: Sighting | null; map: RouteMap }
-): Wish[] {
-  if (!view.bombs) return [];
-  const { list } = view.bombs;
-  const { height, runSpeed } = view.tunables.player;
-  const rivals = mind.sighting?.rivals ?? [];
-  let best: { at: Vec2; score: number } | null = null;
-  for (const { x, y, breadth } of groundPlaces(mind.map)) {
-    const nearest = Math.min(...rivals.map((rival) => Math.hypot(rival.x - x, rival.y - y)));
-    const clear = Math.min(1, nearest / SAFE_DISTANCE);
-    const isBombed = list.some((bomb) => bomb.y < y && Math.abs(bomb.x - x) < BOMB_BERTH);
-    const far = Math.hypot(self.player.x - x, self.player.y - y) / runSpeed;
-    const score = clear * 2 + breadth * 2 - far * 0.5 - (isBombed ? 2 : 0);
-    if (!best || score > best.score) best = { at: { x, y: y - height / 2 }, score };
-  }
-  return best ? [{ key: "refuge", at: best.at, touch: false, worth: WORTH.refuge }] : [];
-}
 
 /** The goal worth most for its travel time; its own place when there is nothing to want. */
 export function chooseGoal(
@@ -136,7 +97,6 @@ export function chooseGoal(
   self: BotSelf,
   mind: Pick<BotMemory, "standOff" | "goal" | "givenUp"> & {
     sighting: Sighting | null;
-    map: RouteMap;
     /** Seconds to a goal by the way it would take. */
     secondsTo: (goal: BotGoal) => number;
   }
@@ -147,7 +107,6 @@ export function chooseGoal(
     ...orbWishes(view),
     ...healthWishes(view, self),
     ...rivalWishes(view, self, mind),
-    ...refugeWishes(view, self, mind),
   ];
   const isGivenUp = (key: string): boolean =>
     mind.givenUp.some((lost) => lost.key === key && lost.until > view.timeSeconds);

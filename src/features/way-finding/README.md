@@ -21,6 +21,7 @@ How a blob can get about a level: where a move would end, and the shortest way f
 
 ## Dependencies
 
+- `landingBelow` tells where a falling thing lands: crates and bombs, for `bots`.
 - `arena` (terrain queries, moving part bodies) through its `api/`. Shared: `levelMotion`, `dropMotion`, tunables.
 - Used by `bots`.
 
