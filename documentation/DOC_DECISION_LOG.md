@@ -6,6 +6,13 @@ History of the decisions jobs made: what was chosen, what was rejected, and why.
 - **Cite with the job key:** `(skill-loop D53)`. Ids restart at D1 in every job, so a bare `D53` is ambiguous.
 - **Who writes it:** `loop-ship` appends the lap's closed rows from its scratch `DECISIONS.md` in the ship commit ([`loop-ship`](../.agents/skills/loop-ship/SKILL.md)). Earlier job logs were deleted in #16; only the ones still cited are restored below from `a920c0d^`.
 
+## terrain-tile-perf — claude/terrain-tile-perf
+
+| id | topic | status | choice | source | notes |
+|----|-------|--------|--------|--------|-------|
+| D1 | Tiles redrawn without need | closed | The grid keeps, per dirty chunk, the box of its changed samples | loop-plan | clear-winner: 43 % of redrawn tiles read no changed sample. Lost: shifting the tiles to start at sample 0 (every tile would then read into chunks on both sides instead of one) |
+| D2 | Cost of one march | closed | Read each sample's field value once per march; build corner points only where the edge runs | loop-plan | clear-winner: the same numbers from a quarter of the reads. Lost: spreading a batch's tiles over several frames (burnt ground would vanish piece by piece: a look change, owner's choice) |
+
 ## perf-benchmark — claude/perf-benchmark
 
 | id | topic | status | choice | source | notes |

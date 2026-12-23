@@ -1,11 +1,16 @@
-import { RING_MIN_STEP, traceRings, type OutlineRing } from "@/shared/utils/contourRings";
+import {
+  RING_MIN_STEP,
+  traceRings,
+  type ContourCorner,
+  type OutlineRing,
+} from "@/shared/utils/contourRings";
 import type { Graphics } from "pixi.js";
 import { GAME_PALETTE, type TerrainSwatch } from "@/shared/config/gamePalette";
 import { shapeContains } from "@/shared/utils/shapeGeometry";
 import { DESIGN_SCALE } from "@/shared/utils/outlineWidth";
 import type { MaterialSurface } from "@/shared/types/terrainSurface.types";
 import type { TerrainShape } from "@/features/level/api/levelApi";
-import { EMPTY_CELL, type TerrainGrid } from "@/features/arena/types/arena.types";
+import { EMPTY_CELL, type SampleBox, type TerrainGrid } from "@/features/arena/types/arena.types";
 import { fieldBand } from "@/features/arena/services/terrainGrid";
 
 /**
@@ -86,6 +91,8 @@ export function drawSlabDetails(g: Graphics, pieces: readonly SlabPiece[]): void
   for (const { shape, surface } of pieces) if (surface === "ice") drawIceGloss(g, shape);
 }
 
+export type { SampleBox } from "@/features/arena/types/arena.types";
+
 /** World-space contour geometry: plain rects plus contour pieces (flat [x, y, …] polygons). */
 export interface MaskShapes {
   rects: { x: number; y: number; w: number; h: number }[];
@@ -104,14 +111,6 @@ export interface SampleRegion {
   box?: SampleBox;
 }
 
-/** An inclusive range of samples. */
-export interface SampleBox {
-  minX: number;
-  minY: number;
-  maxX: number;
-  maxY: number;
-}
-
 /** Which terrain a contour is of: all of it, or the part inside a region. */
 export interface ContourOptions {
   /** Widens the shape by this many world units (the outline: the terrain grown by its width). */
@@ -124,8 +123,21 @@ export interface ContourOptions {
 /** What one contour cell (between four sample centres) contributes. */
 type CellCover = "none" | "full" | "piece";
 
-interface ContourPass extends ContourOptions {
+/** The field a contour is of. */
+interface ContourField extends ContourOptions {
   grid: TerrainGrid;
+}
+
+/**
+ * One march: its cells, and the field's value at each of their corner samples, read once each
+ * (neighbouring cells share corners; terrain-tile-perf D2).
+ */
+interface ContourPass {
+  cellSize: number;
+  box: SampleBox;
+  /** Row by row from sample (minX, minY), `stride` samples to a row. */
+  values: Float64Array;
+  stride: number;
 }
 
 const sampleIndex = (grid: TerrainGrid, cx: number, cy: number): number =>
@@ -292,12 +304,23 @@ export function markedRegion(grid: TerrainGrid, samples: Iterable<number>): Samp
 }
 
 /** Field value of a sample for this contour (+ grow); samples outside it read as far outside. */
-function contourValue(pass: ContourPass, cx: number, cy: number): number {
-  const { grid, grow, region } = pass;
+function contourValue(field: ContourField, cx: number, cy: number): number {
+  const { grid, grow, region } = field;
   const index = sampleIndex(grid, cx, cy);
   if (index < 0) return -fieldBand(grid);
   const own = grid.distance[index] ?? -fieldBand(grid);
   return (region ? Math.min(own, region.value(index)) : own) + grow;
+}
+
+function contourPass(grid: TerrainGrid, options: ContourOptions): ContourPass {
+  const field: ContourField = { grid, ...options };
+  const box = contourCells(grid, options);
+  const stride = Math.max(0, box.maxX - box.minX + 2);
+  const values = new Float64Array(stride * Math.max(0, box.maxY - box.minY + 2));
+  for (let at = 0; at < values.length; at += 1) {
+    values[at] = contourValue(field, box.minX + (at % stride), box.minY + Math.floor(at / stride));
+  }
+  return { cellSize: grid.cellSize, box, values, stride };
 }
 
 const CORNERS = [
@@ -307,19 +330,35 @@ const CORNERS = [
   [0, 1],
 ] as const;
 
-/** The four corner samples of a contour cell with their world positions and values. */
-function cellCorners(pass: ContourPass, cx: number, cy: number) {
-  const size = pass.grid.cellSize;
-  return CORNERS.map(([dx, dy]) => ({
-    x: (cx + dx + 0.5) * size,
-    y: (cy + dy + 0.5) * size,
-    v: contourValue(pass, cx + dx, cy + dy),
-  }));
+const cornerValue = ({ box, values, stride }: ContourPass, cx: number, cy: number): number =>
+  values[(cy - box.minY) * stride + cx - box.minX]!;
+
+/**
+ * Reads the four corner samples of a contour cell: their world positions and values. Every call
+ * fills the same array.
+ */
+function cornerReader(pass: ContourPass): (cx: number, cy: number) => readonly ContourCorner[] {
+  const size = pass.cellSize;
+  const corners = CORNERS.map(() => ({ x: 0, y: 0, v: 0 }));
+  return (cx, cy) => {
+    CORNERS.forEach(([dx, dy], i) => {
+      const corner = corners[i]!;
+      corner.x = (cx + dx + 0.5) * size;
+      corner.y = (cy + dy + 0.5) * size;
+      corner.v = cornerValue(pass, cx + dx, cy + dy);
+    });
+    return corners;
+  };
 }
 
-function classifyCell(corners: readonly { v: number }[]): CellCover {
-  if (corners.every((c) => c.v > 0)) return "full";
-  return corners.some((c) => c.v > 0) ? "piece" : "none";
+function cellCover(pass: ContourPass, cx: number, cy: number): CellCover {
+  let inside = 0;
+  if (cornerValue(pass, cx, cy) > 0) inside += 1;
+  if (cornerValue(pass, cx + 1, cy) > 0) inside += 1;
+  if (cornerValue(pass, cx, cy + 1) > 0) inside += 1;
+  if (cornerValue(pass, cx + 1, cy + 1) > 0) inside += 1;
+  if (inside === 0) return "none";
+  return inside === CORNERS.length ? "full" : "piece";
 }
 
 /**
@@ -327,7 +366,7 @@ function classifyCell(corners: readonly { v: number }[]): CellCover {
  * positive ones and add the linear zero crossing on every edge whose sign flips (marching
  * squares; the field's distances make the crossings lie on the true edge, terrain-curves D1).
  */
-function cellPiece(corners: readonly { x: number; y: number; v: number }[]): number[] {
+function cellPiece(corners: readonly ContourCorner[]): number[] {
   const path: number[] = [];
   corners.forEach((a, i) => {
     const b = corners[(i + 1) % corners.length]!;
@@ -341,20 +380,23 @@ function cellPiece(corners: readonly { x: number; y: number; v: number }[]): num
 }
 
 /** One row of contour cells: runs of full cells as rects, partial cells as pieces. */
-function contourRow(shapes: MaskShapes, pass: ContourPass, row: { cy: number; box: SampleBox }) {
-  const size = pass.grid.cellSize;
-  const { cy, box } = row;
+function contourRow(
+  shapes: MaskShapes,
+  pass: ContourPass,
+  row: { cy: number; corners: ReturnType<typeof cornerReader> }
+): void {
+  const { cellSize: size, box } = pass;
+  const { cy } = row;
   let from: number | null = null;
   for (let cx = box.minX; cx <= box.maxX + 1; cx += 1) {
-    const corners = cx <= box.maxX ? cellCorners(pass, cx, cy) : [];
-    const cover = corners.length > 0 ? classifyCell(corners) : "none";
+    const cover = cx <= box.maxX ? cellCover(pass, cx, cy) : "none";
     if (cover === "full" && from === null) from = cx;
     if (cover !== "full" && from !== null) {
       const y = (cy + 0.5) * size;
       shapes.rects.push({ x: (from + 0.5) * size, y, w: (cx - from) * size, h: size });
       from = null;
     }
-    if (cover === "piece") shapes.pieces.push(cellPiece(corners));
+    if (cover === "piece") shapes.pieces.push(cellPiece(row.corners(cx, cy)));
   }
 }
 
@@ -466,10 +508,12 @@ export const boxesMeet = (a: SampleBox, b: SampleBox): boolean =>
  * is seeded from it), crater rims and cut faces as true curves, and empty space as nothing.
  */
 export function terrainContour(grid: TerrainGrid, options: ContourOptions): MaskShapes {
-  const pass: ContourPass = { grid, ...options };
+  const pass = contourPass(grid, options);
+  const corners = cornerReader(pass);
   const shapes: MaskShapes = { rects: [], pieces: [] };
-  const box = contourCells(grid, options);
-  for (let cy = box.minY; cy <= box.maxY; cy += 1) contourRow(shapes, pass, { cy, box });
+  for (let cy = pass.box.minY; cy <= pass.box.maxY; cy += 1) {
+    contourRow(shapes, pass, { cy, corners });
+  }
   return shapes;
 }
 
@@ -496,15 +540,8 @@ export type { OutlineRing } from "@/shared/utils/contourRings";
  * exact boundary of the contour's rects and pieces, traced by the shared `traceRings`.
  */
 export function terrainRings(grid: TerrainGrid, options: ContourOptions): OutlineRing[] {
-  const pass: ContourPass = { grid, ...options };
-  const box = contourCells(grid, options);
-  return traceRings({
-    minX: box.minX,
-    minY: box.minY,
-    maxX: box.maxX,
-    maxY: box.maxY,
-    corners: (cx, cy) => cellCorners(pass, cx, cy),
-  });
+  const pass = contourPass(grid, options);
+  return traceRings({ ...pass.box, corners: cornerReader(pass) });
 }
 
 /**

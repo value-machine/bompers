@@ -6,6 +6,7 @@ import { unposePoint } from "@/shared/utils/levelMotion";
 import {
   EMPTY_CELL,
   type MoverBody,
+  type SampleBox,
   type TerrainCellSlot,
   type TerrainGrid,
 } from "@/features/arena/types/arena.types";
@@ -61,8 +62,17 @@ export function createTerrainGrid(size: TerrainGridSize): TerrainGrid {
   const chunkCells = size.chunkCells ?? DEFAULT_CHUNK_CELLS;
   const chunksX = Math.ceil(size.widthCells / chunkCells);
   const chunksY = Math.ceil(size.heightCells / chunkCells);
-  const dirtyChunks = new Set<number>();
-  for (let i = 0; i < chunksX * chunksY; i += 1) dirtyChunks.add(i);
+  const dirtyChunks = new Map<number, SampleBox>();
+  for (let i = 0; i < chunksX * chunksY; i += 1) {
+    const minX = (i % chunksX) * chunkCells;
+    const minY = Math.floor(i / chunksX) * chunkCells;
+    dirtyChunks.set(i, {
+      minX,
+      minY,
+      maxX: Math.min(size.widthCells, minX + chunkCells) - 1,
+      maxY: Math.min(size.heightCells, minY + chunkCells) - 1,
+    });
+  }
   const count = size.widthCells * size.heightCells;
   return {
     cellSize: size.cellSize,
@@ -144,7 +154,7 @@ export function writeSample(grid: TerrainGrid, write: SampleWrite): boolean {
   grid.distance[index] = distance;
   // Terrain that is gone is not frozen terrain.
   if (slot === EMPTY_CELL && grid.frozen[index] === 1) writeFrozen(grid, index, 0);
-  markShapeChanged(grid, chunkIndexOfCell(grid, cx, cy));
+  markShapeChanged(grid, cx, cy);
   return true;
 }
 
@@ -157,9 +167,12 @@ function writeFrozen(grid: TerrainGrid, index: number, flag: 0 | 1): void {
   grid.chunkFrozenVersions[chunk] = (grid.chunkFrozenVersions[chunk] ?? 0) + 1;
 }
 
-/** Records a changed sample in `chunk`: dirty for the renderer, and every shape version bumped. */
-function markShapeChanged(grid: TerrainGrid, chunk: number): void {
-  grid.dirtyChunks.add(chunk);
+/** Records a changed sample: dirty for the renderer, and every shape version bumped. */
+function markShapeChanged(grid: TerrainGrid, cx: number, cy: number): void {
+  const chunk = chunkIndexOfCell(grid, cx, cy);
+  const dirty = grid.dirtyChunks.get(chunk);
+  if (dirty) growBox(dirty, cx, cy);
+  else grid.dirtyChunks.set(chunk, { minX: cx, minY: cy, maxX: cx, maxY: cy });
   grid.chunkVersions[chunk] = (grid.chunkVersions[chunk] ?? 0) + 1;
   grid.shapeVersion += 1;
 }
@@ -335,14 +348,6 @@ export interface ClearedLook {
   materialId: string;
   colorId: string;
   cells: number;
-}
-
-/** Inclusive sample range a write touched (empty when `minX > maxX`). */
-export interface SampleBox {
-  minX: number;
-  minY: number;
-  maxX: number;
-  maxY: number;
 }
 
 /**
@@ -648,9 +653,13 @@ function sumChunksInBox(grid: TerrainGrid, perChunk: Uint32Array, box: SampleBox
   return sum;
 }
 
-/** Returns the dirty chunk indices and clears the set (called by the renderer). */
-export function takeDirtyChunks(grid: TerrainGrid): number[] {
-  const dirty = [...grid.dirtyChunks];
+/**
+ * The boxes of the samples whose slot or distance changed since the last call, one per chunk
+ * (called by the terrain renderer). Every changed sample is in one (`writeSample` is the one
+ * write, distance upkeep included).
+ */
+export function takeDirtyBoxes(grid: TerrainGrid): SampleBox[] {
+  const dirty = [...grid.dirtyChunks.values()];
   grid.dirtyChunks.clear();
   return dirty;
 }
