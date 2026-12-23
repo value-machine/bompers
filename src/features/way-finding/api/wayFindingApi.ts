@@ -15,10 +15,9 @@ export {
   groundDivePlans,
   jumpPlans,
   wallJumpPlans,
-  type PlanChoice,
 } from "@/features/way-finding/services/movePlans";
 export { partsNear } from "@/features/way-finding/services/partForecast";
-export { routeMapOf } from "@/features/way-finding/services/routeMap";
+export { noteThinking, routeMapOf } from "@/features/way-finding/services/routeMap";
 export {
   footingAt,
   staticTerrain,
@@ -34,4 +33,5 @@ export type {
   Forecast,
   ForecastStart,
   MovePlan,
+  PlanChoice,
 } from "@/features/way-finding/types/wayFinding.types";

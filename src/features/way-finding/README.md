@@ -29,7 +29,7 @@ How a blob can get about a level: where a move would end, and the shortest way f
 
 - A link is a forecast of a move from the same list a bot picks from, so a route never asks for a move the bot does not have (bot-levels D1).
 - One map per terrain grid, shared by all bots, in a `WeakMap`: a cache that grows back, so bot memory stays plain values (bot-levels D2).
-- 8 forecasts per sim step for all bots together. A map takes a few seconds to grow; until a way is known a bot goes as the crow flies.
+- At most 6 forecasts per sim step for all bots together, 2 right after a step in which a bot weighed its moves. Work is counted in forecasts, never in time, so a seed replays the same way. A map takes some seconds to grow; until a way is known a bot goes as the crow flies.
 - A crater makes stale only the places and links whose flight passed its chunks.
 - A move that needs a moving part is tried at eight moments of the part's round; its cost includes the average wait.
 

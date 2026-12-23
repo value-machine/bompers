@@ -29,6 +29,7 @@ import {
   type Route,
 } from "@/features/way-finding/api/wayFindingApi";
 import type { BotSelf, BotView } from "@/features/bots/services/botView";
+import type { BotThought } from "@/features/bots/services/botMemory";
 import type { BotGoal, BotMove, BotProfile } from "@/features/bots/types/bots.types";
 
 /**
@@ -65,6 +66,9 @@ const CARRY_ON_WORTH = 0.15;
 const PART_RANGE = 420;
 /** With moving parts about, it looks this many seconds past a landing before it calls the place safe. */
 const PART_LOOKAHEAD = 1.4;
+
+/** Sim steps it takes to weigh its choices, an equal share in each. */
+export const THINKING_STEPS = 4;
 
 /** The goal key of a detour. */
 export const DETOUR_KEY = "detour";
@@ -208,8 +212,9 @@ function toll({ plan }: PlanChoice, end: Forecast, scoring: Scoring): number {
 }
 
 /** Extra seconds for standing about short of the goal. */
-function idleCost({ plan }: PlanChoice, end: Forecast, { goal }: Scoring): number {
-  if (plan !== STILL || Math.abs(end.x - goal.at.x) <= ARRIVED) return 0;
+function idleCost({ plan }: PlanChoice, end: Forecast, { goal, self }: Scoring): number {
+  const isIdle = self.player.grounded && plan.moveX === 0 && plan.jumpSpeed === 0 && !plan.dive;
+  if (!isIdle || Math.abs(end.x - goal.at.x) <= ARRIVED) return 0;
   // A detour is there to get it moving: standing where it got nowhere is the one thing not to do.
   return goal.key === DETOUR_KEY ? IDLE_DETOUR_COST : IDLE_COST;
 }
@@ -227,7 +232,11 @@ function costOf(choice: PlanChoice, end: Forecast, scoring: Scoring): number {
   return base + end.seconds + left + missed + idleCost(choice, end, scoring);
 }
 
-export function forecastWorld(view: BotView, player: PlayerState): ForecastWorld {
+export function forecastWorld(
+  view: BotView,
+  player: PlayerState,
+  startsAt = view.timeSeconds
+): ForecastWorld {
   const { terrain } = view.arena;
   const feet = { x: player.x - player.width / 2, y: player.y, w: player.width };
   return {
@@ -238,7 +247,7 @@ export function forecastWorld(view: BotView, player: PlayerState): ForecastWorld
     chill: chillSlow(view.ice, player, view.tunables),
     parts: partsNear(terrain.movers, player, PART_RANGE),
     safeFor: PART_LOOKAHEAD,
-    poses: { startsAt: view.timeSeconds, steps: [] },
+    poses: { startsAt, steps: [] },
     resets: view.fixedPickups
       .filter(({ itemId, respawnTimer }) => itemId === "dive-reset" && respawnTimer <= 0)
       .map(({ pointIndex, x, y }) => ({ id: pointIndex, x, y })),
@@ -254,8 +263,7 @@ const forecastStart = (view: BotView, player: PlayerState): ForecastStart => ({
   diveSpent: diveReadyIn(view, player) === null,
 });
 
-const moveOf = (plan: MovePlan, view: BotView, player: PlayerState): BotMove => {
-  const now = view.timeSeconds;
+const moveOf = (plan: MovePlan, now: number, player: PlayerState): BotMove => {
   const isAhead = plan.dive !== null && plan.dive.after >= 0;
   return {
     moveX: plan.moveX,
@@ -266,28 +274,59 @@ const moveOf = (plan: MovePlan, view: BotView, player: PlayerState): BotMove => 
   };
 };
 
-/** The bot's best move toward its goal right now. */
-export function chooseMove(
-  task: Omit<Scoring, "impacts">,
-  mind: { profile: BotProfile; move: BotMove }
-): BotMove {
-  const { view, self, goal } = task;
-  const scoring = { ...task, impacts: impactsOf(view) };
-  const { player } = self;
-  const world = forecastWorld(view, player);
-  const at = { ...mind, world };
+/** Where its body will be `seconds` from now, if it goes on as it is. */
+function carriedOn(view: BotView, player: PlayerState, seconds: number): ForecastStart {
   const start = forecastStart(view, player);
-  const moves = player.grounded ? groundMoves(view, self, at) : airMoves(view, self, at);
-  let best = { choice: moves[0]!, cost: Infinity };
-  for (const choice of moves) {
-    const cost = costOf(
-      choice,
-      forecastMove(start, choice.plan, { world, watch: goal.at }),
-      scoring
-    );
-    if (cost < best.cost) best = { choice, cost };
-  }
-  return moveOf(best.choice.plan, view, player);
+  const x = start.x + start.vx * seconds;
+  if (start.grounded || diveUnderWay(view, player)) return { ...start, x };
+  const { gravity } = view.tunables.world;
+  const y = start.y + start.vy * seconds + (gravity * seconds * seconds) / 2;
+  return { ...start, x, y, vy: start.vy + gravity * seconds };
+}
+
+/** Every move it could make from here, to be weighed over the next steps (`think`). */
+export function startThinking(
+  view: BotView,
+  self: BotSelf,
+  mind: { profile: BotProfile; move: BotMove; heading: BotGoal }
+): BotThought {
+  const { player } = self;
+  const at = { ...mind, world: forecastWorld(view, player) };
+  // It weighs them from where it will be once it has chosen.
+  const later = (THINKING_STEPS - 1) / view.tunables.sim.stepHz;
+  return {
+    at: view.timeSeconds + later,
+    start: carriedOn(view, player, later),
+    heading: mind.heading,
+    choices: player.grounded ? groundMoves(view, self, at) : airMoves(view, self, at),
+    weighed: 0,
+    best: { index: 0, cost: Infinity },
+  };
+}
+
+/** Weighs this step's share of the choices: the same number each step, whatever they cost. */
+export function think(
+  thought: BotThought,
+  { view, self, route }: Pick<Scoring, "view" | "self" | "route">
+): BotThought {
+  const { start, choices, heading, weighed } = thought;
+  const world = forecastWorld(view, self.player, thought.at);
+  const scoring = { view, self, route, goal: heading, impacts: impactsOf(view) };
+  const share = Math.ceil(choices.length / THINKING_STEPS);
+  let { best } = thought;
+  choices.slice(weighed, weighed + share).forEach((choice, i) => {
+    const end = forecastMove(start, choice.plan, { world, watch: heading.at });
+    const cost = costOf(choice, end, scoring);
+    if (cost < best.cost) best = { index: weighed + i, cost };
+  });
+  return { ...thought, weighed: weighed + share, best };
+}
+
+/** The move it settled on, or null when it has landed or left the ground since it began. */
+export function chosenMove(thought: BotThought, player: PlayerState): BotMove | null {
+  const { plan } = thought.choices[thought.best.index]!;
+  const isLate = plan.jumpSpeed > 0 && player.grounded !== thought.start.grounded;
+  return isLate ? null : moveOf(plan, thought.at, player);
 }
 
 /** The jump off the wall it touches, up a shaft it climbs; null while it still rises fast. */
@@ -297,7 +336,7 @@ export function climbOn(view: BotView, player: PlayerState, move: BotMove): BotM
   const climb = wallJumpPlans(player.wallDir, view.tunables).find(
     ({ plan }) => plan.climbs === move.climbs
   );
-  return climb ? moveOf(climb.plan, view, player) : null;
+  return climb ? moveOf(climb.plan, view.timeSeconds, player) : null;
 }
 
 /**
@@ -310,7 +349,7 @@ export function jumpOver(view: BotView, player: PlayerState, moveX: number): Bot
   const plan = { ...STILL, moveX, jumpSpeed, jumpHold: FULL_JUMP_HOLD };
   const at = { world: forecastWorld(view, player), watch: player };
   if (forecastMove(forecastStart(view, player), plan, at).lethal) return null;
-  return moveOf(plan, view, player);
+  return moveOf(plan, view.timeSeconds, player);
 }
 
 /** A headbutt at a rival keeps this far from the edge its forecast needs, world units. */

@@ -53,35 +53,3 @@ export interface BotGoal {
   /** A pickup: passing through it is enough. False: a place to stand. */
   touch: boolean;
 }
-
-/**
- * Everything a bot remembers between two steps: plain values, so a round can be copied and
- * replayed. `botInput` never changes it; it returns the next one.
- */
-export interface BotMemory {
-  profile: BotProfile;
-  /** Seeded random state (`nextRandom`). */
-  rngState: number;
-  /** Recent sightings, oldest first, reaching back a little past the reaction time. */
-  sightings: readonly Sighting[];
-  nextDecisionAt: number;
-  move: BotMove;
-  goal: BotGoal | null;
-  /** Pickups it could not reach, and until when it leaves them alone. */
-  givenUp: readonly { key: string; until: number }[];
-  /** Its feet x at the last decision: a run that got nowhere meets something in the way. */
-  lastX: number;
-  /** Shortest way left to the goal so far (seconds), and when: no progress → a detour. */
-  bestCost: number;
-  bestCostAt: number;
-  /** A random place it walks to for a while after getting nowhere. */
-  detour: { at: Vec2; until: number } | null;
-  /** Aim error and stand-off share (0 = near end of the weapon's range, 1 = far end) now. */
-  aimError: number;
-  standOff: number;
-  nextMoodAt: number;
-  /** It may press the trigger again from this sim time. */
-  triggerAt: number;
-  /** The last rocket it decided about (dodge or not), so it decides once per rocket. */
-  judgedRocketId: number;
-}

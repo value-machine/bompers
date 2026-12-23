@@ -3,6 +3,7 @@ import type { GameTunables } from "@/shared/types/gameTunables.types";
 import type {
   ForecastStart,
   MovePlan,
+  PlanChoice,
   ResetPoint,
 } from "@/features/way-finding/types/wayFinding.types";
 
@@ -24,11 +25,6 @@ const DIVE_STEP = Math.PI / 8;
 
 /** Extra seconds a move must save to be worth it. */
 const EFFORT = { hop: 0.12, jump: 0.15, wallJump: 0.1, dive: 0.6 } as const;
-
-export interface PlanChoice {
-  plan: MovePlan;
-  effort: number;
-}
 
 export const STILL: MovePlan = {
   moveX: 0,

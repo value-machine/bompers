@@ -8,7 +8,6 @@ import {
   airDivePlans,
   airPlans,
   jumpPlans,
-  type PlanChoice,
 } from "@/features/way-finding/services/movePlans";
 import { partsNear, sweepOf } from "@/features/way-finding/services/partForecast";
 import {
@@ -18,7 +17,11 @@ import {
   type Place,
   type RouteMap,
 } from "@/features/way-finding/services/routePlaces";
-import type { Forecast, ForecastStart } from "@/features/way-finding/types/wayFinding.types";
+import type {
+  Forecast,
+  ForecastStart,
+  PlanChoice,
+} from "@/features/way-finding/types/wayFinding.types";
 
 /**
  * The links of the route map: from one place, every move a player could make, forecast, and the

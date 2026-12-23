@@ -37,6 +37,12 @@ export interface ForecastStart {
   diveSpent?: boolean;
 }
 
+/** A move to weigh, and the extra seconds it must save to be worth it. */
+export interface PlanChoice {
+  plan: MovePlan;
+  effort: number;
+}
+
 /** Where a blob stands: on the static terrain, or on a moving part (then in its rest pose). */
 export interface Footing extends Vec2 {
   /** Index of the moving part, or −1 for static ground. */

@@ -295,6 +295,12 @@ function outcomeOf(run: Run, rest: Rest | null): Pick<Forecast, "lethal" | "rese
   return { lethal, reset, footing: footingOf(run) };
 }
 
+/** One step of standing still. */
+function wait(run: Run): void {
+  moveParts(run);
+  run.body.time += DT;
+}
+
 /** Runs the move to its end, telling `watch` of every step until it rests. */
 function runOut(run: Run, watch: (body: Body, steers: boolean) => void): Rest | null {
   const { body, world } = run;
@@ -302,7 +308,9 @@ function runOut(run: Run, watch: (body: Body, steers: boolean) => void): Rest | 
   while (!isOver(run)) {
     const steers = isSteering(run);
     if (!rest) watch(body, steers);
-    advance(run, steers);
+    // Standing still, only a moving part can still do something to it.
+    if (rest && body.riding < 0) wait(run);
+    else advance(run, steers);
     if (steers || !isResting(body)) continue;
     rest ??= newRest(run);
     if (body.time >= rest.at + world.safeFor || !isOnTheWay(run)) break;

@@ -3,7 +3,8 @@ import { hurtCenter } from "@/features/player/api/playerApi";
 import { landingBelow } from "@/features/way-finding/api/wayFindingApi";
 import type { BotSelf, BotView } from "@/features/bots/services/botView";
 import { weaponUse } from "@/features/bots/services/botWeapons";
-import type { BotGoal, BotMemory, SeenRival, Sighting } from "@/features/bots/types/bots.types";
+import type { BotMemory } from "@/features/bots/services/botMemory";
+import type { BotGoal, SeenRival, Sighting } from "@/features/bots/types/bots.types";
 
 /**
  * What a bot is after: the thing that is worth most for the time it takes to reach. Pickups and

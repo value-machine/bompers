@@ -71,6 +71,8 @@ export interface RouteMap {
   /** Where the look-over for craters is. */
   cursor: { column: number; place: number };
   workedAt: number;
+  /** Sim time of the last step in which a bot thought about its move. */
+  thoughtAt: number;
   /** Bumps when a link or a place changes. */
   version: number;
 }
@@ -178,6 +180,7 @@ export function createMap({
     search: null,
     cursor: { column: 0, place: 0 },
     workedAt: timeSeconds,
+    thoughtAt: -1,
     version: 0,
   };
   map.onParts = terrain.movers.map((body, part) => scanPart(map, body, part));

@@ -19,8 +19,9 @@ import {
  * can be thrown away and grows back.
  */
 
-/** Forecasts per sim step, for all bots together. */
-const WORK_PER_STEP = 8;
+/** Forecasts per sim step, for all bots together; few while a bot is thinking about its move. */
+const WORK_PER_STEP = 6;
+const WORK_BESIDE_THINKING = 2;
 
 /** Columns and places looked over for craters per sim step. */
 const CHECKS_PER_STEP = 6;
@@ -28,8 +29,8 @@ const CHECKS_PER_STEP = 6;
 const maps = new WeakMap<TerrainGrid, RouteMap>();
 
 /** Goes on finding links, up to this step's share of forecasts. */
-function findLinks(map: RouteMap): void {
-  for (let work = 0; work < WORK_PER_STEP; work += 1) {
+function findLinks(map: RouteMap, share: number): void {
+  for (let work = 0; work < share; work += 1) {
     if (map.search?.next().done === false) continue;
     const next = map.queue.shift();
     map.search = next === undefined ? null : linkPlace(map, next);
@@ -62,8 +63,15 @@ export function routeMapOf(source: MapSource): RouteMap {
   }
   // Once per sim step, however many bots ask.
   if (source.timeSeconds === known.workedAt) return known;
+  // `workedAt` is still the step before this one: a move takes a bot several steps to choose.
+  const isThinking = known.thoughtAt === known.workedAt;
   known.workedAt = source.timeSeconds;
   lookOver(known);
-  findLinks(known);
+  findLinks(known, isThinking ? WORK_BESIDE_THINKING : WORK_PER_STEP);
   return known;
+}
+
+/** A bot thinks about its move in this step: the map leaves it most of the next step's work. */
+export function noteThinking(map: RouteMap): void {
+  map.thoughtAt = map.workedAt;
 }
