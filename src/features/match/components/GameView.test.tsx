@@ -38,6 +38,8 @@ vi.mock("@/shared/utils/gameFont", () => ({ waitForGameFont: () => Promise.resol
 const setupFor = (source: object): MatchSetup =>
   ({
     level: {},
+    levelId: "a",
+    levels: [],
     tunables: { sim: { stepHz: 120, maxStepsPerFrame: 8 } },
     inputSources: [source, null, null, null],
   }) as unknown as MatchSetup;
@@ -55,7 +57,14 @@ async function brokenMatch(source: object) {
   const canvas = document.createElement("canvas");
   pixi.app = { ticker, canvas, render: fail, stage: new Container() } as unknown as Application;
   const onExitToLobby = vi.fn();
-  renderWithProviders(<GameView setup={setupFor(source)} onExitToLobby={onExitToLobby} />);
+  renderWithProviders(
+    <GameView
+      setup={setupFor(source)}
+      wins={new Map()}
+      onLevelPlayed={vi.fn()}
+      onExitToLobby={onExitToLobby}
+    />
+  );
   await act(() => Promise.resolve());
   let time = 0;
   const frames = (count: number): void =>
