@@ -339,12 +339,15 @@ export function climbOn(view: BotView, player: PlayerState, move: BotMove): BotM
   return climb ? moveOf(climb.plan, view.timeSeconds, player) : null;
 }
 
+/** On the ground, just off it, or resting on a ball or kart. */
+export const canJump = (player: PlayerState): boolean => player.grounded || player.coyoteTimer > 0;
+
 /**
  * The jump over something the forecast does not know (a ball, a kart, another blob), or null when
  * that jump would end off the map or a jump needs the button let go first.
  */
 export function jumpOver(view: BotView, player: PlayerState, moveX: number): BotMove | null {
-  if (!player.grounded || player.prevJump || player.jumpLocked) return null;
+  if (!canJump(player) || player.prevJump || player.jumpLocked) return null;
   const { jumpSpeed } = view.tunables.player;
   const plan = { ...STILL, moveX, jumpSpeed, jumpHold: FULL_JUMP_HOLD };
   const at = { world: forecastWorld(view, player), watch: player };

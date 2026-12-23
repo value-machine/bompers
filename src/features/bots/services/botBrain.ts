@@ -10,6 +10,7 @@ import {
   DETOUR_KEY,
   NO_WAY_COST,
   THINKING_STEPS,
+  canJump,
   chosenMove,
   climbOn,
   diveReadyIn,
@@ -47,8 +48,6 @@ const GIVE_UP_SECONDS = 12;
 const DETOUR_ARRIVED = 40;
 /** A run that moved it less than this since the last decision is blocked. */
 const BLOCKED_DISTANCE = 4;
-/** Airborne yet falling slower than this: it lies on something the ground test does not count. */
-const WEDGED_FALL_SPEED = 60;
 /** Armed on the ground, it rises this long before a mid-air headbutt press. */
 const RISE_SECONDS = 0.1;
 const DETOUR_SECONDS = { min: 1.2, max: 3 } as const;
@@ -143,16 +142,18 @@ function currentDetour({ detour }: BotMemory, { view, self }: Turn): BotMemory["
 
 /**
  * It ran since the last decision and got nowhere: something it cannot forecast (a ball, a kart) is
- * in the way. On the ground it jumps over; held up in the air it wriggles either way.
+ * in the way. On the ground or on a ball it jumps over; held up in the air it wriggles either way.
  */
 function getPast(memory: BotMemory, { view, self, dice }: Turn): BotMove | null {
   const { player } = self;
+  const { lastAt } = memory;
+  // Its speed is no sign: wedged between two balls it falls on the spot.
   const isBlocked =
     memory.move.moveX !== 0 &&
-    Math.abs(player.x - memory.lastX) < BLOCKED_DISTANCE &&
-    Math.abs(player.vy) < WEDGED_FALL_SPEED;
+    lastAt !== null &&
+    Math.hypot(player.x - lastAt.x, player.y - lastAt.y) < BLOCKED_DISTANCE;
   if (!isBlocked) return null;
-  if (player.grounded) return jumpOver(view, player, memory.move.moveX);
+  if (canJump(player)) return jumpOver(view, player, memory.move.moveX);
   return { ...RESTING, moveX: dice.between(-1, 1) < 0 ? -1 : 1 };
 }
 
@@ -203,7 +204,7 @@ function startDecision(memory: BotMemory, turn: Turn, engaged: boolean): BotMemo
     detour,
     move: past ?? memory.move,
     thought: past ? null : startThinking(view, self, { ...memory, heading }),
-    lastX: self.player.x,
+    lastAt: { x: self.player.x, y: self.player.y },
     // Turns come at set steps: what one decision waited too long, the next one gets back.
     nextDecisionAt: Math.max(memory.nextDecisionAt, now - decisionSeconds) + decisionSeconds,
   };

@@ -32,8 +32,8 @@ export interface BotMemory {
   goal: BotGoal | null;
   /** Pickups it could not reach, and until when it leaves them alone. */
   givenUp: readonly { key: string; until: number }[];
-  /** Its feet x at the last decision: a run that got nowhere meets something in the way. */
-  lastX: number;
+  /** Its feet at the last decision: a run that got nowhere meets something in the way. */
+  lastAt: Vec2 | null;
   /** Shortest way left to the goal so far (seconds), and when: no progress → a detour. */
   bestCost: number;
   bestCostAt: number;
@@ -70,7 +70,7 @@ export function createBotMemory({ skill, seed }: { skill: number; seed: number }
     thought: null,
     goal: null,
     givenUp: [],
-    lastX: Infinity,
+    lastAt: null,
     bestCost: Infinity,
     bestCostAt: 0,
     detour: null,
