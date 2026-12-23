@@ -9,6 +9,7 @@ import {
   createTerrainGrid,
   getCellInfo,
   groundFrictionBelow,
+  FIELD_BAND_SAMPLES,
   isSolidAt,
   rectHitsSolid,
   sampleDistance,
@@ -126,6 +127,32 @@ describe("terrainGrid", () => {
     expect(surfaceBelow(grid, { x: 20, y: 40, w: 10, range: 240 })).toBe(100);
     expect(surfaceBelow(grid, { x: 20, y: 40, w: 10, range: 30 })).toBeNull();
     expect(surfaceBelow(grid, { x: 900, y: 40, w: 10, range: 240 })).toBeNull();
+  });
+});
+
+describe("air distance upkeep", () => {
+  /** The rule itself: the best of (solid sample's distance − how far away it is) within the band. */
+  const measured = (grid: ReturnType<typeof buildTerrainFromLevel>, cx: number, cy: number) => {
+    let best = -FIELD_BAND_SAMPLES * grid.cellSize;
+    for (let dy = -FIELD_BAND_SAMPLES; dy <= FIELD_BAND_SAMPLES; dy += 1) {
+      for (let dx = -FIELD_BAND_SAMPLES; dx <= FIELD_BAND_SAMPLES; dx += 1) {
+        const solid = sampleDistance(grid, cx + dx, cy + dy);
+        if (solid > 0) best = Math.max(best, solid - Math.hypot(dx, dy) * grid.cellSize);
+      }
+    }
+    return best;
+  };
+
+  it("should give every emptied sample the distance the solid samples in the band say when ground burns out", () => {
+    const grid = buildTerrainFromLevel(level);
+    const solid = [...grid.cells.keys()].filter((index) => grid.cells[index] !== 0);
+    const burnt = solid.filter((_, i) => i % 7 < 3);
+    burnOut(grid, burnt);
+    for (const index of burnt) {
+      const [cx, cy] = [index % grid.widthCells, Math.floor(index / grid.widthCells)];
+      // Re-measures under 0.05 are left alone, so a sample can be that far off.
+      expect(Math.abs(sampleDistance(grid, cx, cy) - measured(grid, cx, cy))).toBeLessThan(0.051);
+    }
   });
 });
 

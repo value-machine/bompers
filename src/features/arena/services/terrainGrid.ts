@@ -211,17 +211,26 @@ export function thawAround(grid: TerrainGrid, index: number, radius: number): nu
   return thawed;
 }
 
+/**
+ * The samples within the band of one, nearest first: their offset and how far away they are, in
+ * samples. Kept ready because field upkeep looks through it for every sample around a burn-out or
+ * a crater (fire-frame-perf D1).
+ */
+const BAND_WINDOW: readonly { dx: number; dy: number; steps: number }[] = Array.from(
+  { length: (FIELD_BAND_SAMPLES * 2 + 1) ** 2 },
+  (_, i) => {
+    const dx = (i % (FIELD_BAND_SAMPLES * 2 + 1)) - FIELD_BAND_SAMPLES;
+    const dy = Math.floor(i / (FIELD_BAND_SAMPLES * 2 + 1)) - FIELD_BAND_SAMPLES;
+    return { dx, dy, steps: Math.hypot(dx, dy) };
+  }
+).sort((a, b) => a.steps - b.steps);
+
 /** Distance from a sample centre to the nearest empty sample centre within the band (else beyond). */
 export function nearestEmptyDistance(grid: TerrainGrid, cx: number, cy: number): number {
-  const reach = FIELD_BAND_SAMPLES;
-  let best = Infinity;
-  for (let dy = -reach; dy <= reach; dy += 1) {
-    for (let dx = -reach; dx <= reach; dx += 1) {
-      if (getCellSlot(grid, cx + dx, cy + dy) !== EMPTY_CELL) continue;
-      best = Math.min(best, Math.hypot(dx, dy));
-    }
+  for (const { dx, dy, steps } of BAND_WINDOW) {
+    if (getCellSlot(grid, cx + dx, cy + dy) === EMPTY_CELL) return steps * grid.cellSize;
   }
-  return Number.isFinite(best) ? best * grid.cellSize : (reach + 1) * grid.cellSize;
+  return (FIELD_BAND_SAMPLES + 1) * grid.cellSize;
 }
 
 /**
@@ -459,15 +468,16 @@ const AIR_TOLERANCE = 0.05;
  * and is exact where the neighbour faces it (terrain-curves D9).
  */
 function airDistance(grid: TerrainGrid, cx: number, cy: number): number {
-  const reach = FIELD_BAND_SAMPLES;
   const band = fieldBand(grid);
   let best = -band;
-  for (let dy = -reach; dy <= reach; dy += 1) {
-    for (let dx = -reach; dx <= reach; dx += 1) {
-      if (getCellSlot(grid, cx + dx, cy + dy) === EMPTY_CELL) continue;
-      const solid = sampleDistance(grid, cx + dx, cy + dy);
-      best = Math.max(best, solid - Math.hypot(dx, dy) * grid.cellSize);
-    }
+  for (const { dx, dy, steps } of BAND_WINDOW) {
+    const away = steps * grid.cellSize;
+    // No sample is deeper than the band, so none from here on can come out better.
+    if (band - away + EDGE_EPSILON <= best) break;
+    if (!inGrid(grid, cx + dx, cy + dy)) continue;
+    const index = (cy + dy) * grid.widthCells + cx + dx;
+    if (grid.cells[index] === EMPTY_CELL) continue;
+    best = Math.max(best, grid.distance[index]! - away);
   }
   return Math.min(-EDGE_EPSILON, best);
 }

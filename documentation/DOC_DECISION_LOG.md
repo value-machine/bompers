@@ -6,6 +6,12 @@ History of the decisions jobs made: what was chosen, what was rejected, and why.
 - **Cite with the job key:** `(skill-loop D53)`. Ids restart at D1 in every job, so a bare `D53` is ambiguous.
 - **Who writes it:** `loop-ship` appends the lap's closed rows from its scratch `DECISIONS.md` in the ship commit ([`loop-ship`](../.agents/skills/loop-ship/SKILL.md)). Earlier job logs were deleted in #16; only the ones still cited are restored below from `a920c0d^`.
 
+## fire-frame-perf — claude/fire-frame-perf
+
+| id | topic | status | choice | source | notes |
+|----|-------|--------|--------|--------|-------|
+| D1 | What to fix of the burn-out batch and the Fire sync | closed | The batch's field upkeep: a ready-made window, nearest sample first, that stops when nothing better can follow | loop-plan | clear-winner: 14 of a 44 ms worst frame in one function; every part of the Fire sync peaks lower. Same results byte for byte. Lost: re-measuring each air sample once per batch instead of once per chunk (the order of the writes changes the field) |
+
 ## terrain-tile-perf — claude/terrain-tile-perf
 
 | id | topic | status | choice | source | notes |
