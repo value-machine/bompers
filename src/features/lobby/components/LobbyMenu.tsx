@@ -1,3 +1,4 @@
+import { keepFocus } from "@/shared/utils/keepFocus";
 import type { ReactNode, Ref } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
@@ -24,10 +25,9 @@ export interface LobbyMenuProps {
   /** Opens the level file picker (the strip's "Load level" card). */
   onLoad: () => void;
   onAction: (action: LobbyAction) => void;
+  /** 0–1 of a lone player's hold on Start. */
+  startHeld: number;
 }
-
-/** Pointer clicks must not move focus: Space / Enter belong to the players, not a button. */
-const keepFocus = (event: { preventDefault: () => void }): void => event.preventDefault();
 
 const Row = ({
   row,
@@ -130,8 +130,48 @@ const WeaponToggles = ({
   </>
 );
 
-const startLabel = (players: number): string =>
-  players === 1 ? "Start test round (1 player)" : `Start match (${players} players)`;
+/**
+ * Start: one press with two or more players. A player alone holds it for a second while it fills,
+ * so a second tap on the join key never starts a round by accident (owner, options page 3A).
+ */
+const StartButton = ({
+  view: { players, startable },
+  held,
+  onAction,
+}: {
+  view: LobbyView;
+  held: number;
+  onAction: (action: LobbyAction) => void;
+}) => {
+  const activate = (): void => onAction({ type: "activate", row: "start" });
+  if (players !== 1) {
+    return (
+      <Button key="press" disabled={!startable} onMouseDown={keepFocus} onClick={activate}>
+        {players === 0 ? "Join to start" : `Start match (${players} players)`}
+      </Button>
+    );
+  }
+  return (
+    // Its own key: letting go after a friend joined must not click the one-press button.
+    <Button
+      key="hold"
+      variant="outline"
+      className="relative touch-none overflow-hidden select-none"
+      disabled={!startable}
+      onMouseDown={keepFocus}
+      onPointerDown={activate}
+      onContextMenu={keepFocus}
+    >
+      <span
+        aria-hidden="true"
+        className="absolute inset-y-0 left-0 bg-primary/30"
+        style={{ width: `${held * 100}%` }}
+        data-testid="lobby-start-hold"
+      />
+      <span className="relative">Hold to play alone</span>
+    </Button>
+  );
+};
 
 /**
  * The shared menu: world, level, load a level file, match length, weapons, gravity, start, then the music and
@@ -146,9 +186,10 @@ export const LobbyMenu = ({
   onFile,
   onLoad,
   onAction,
+  startHeld,
 }: LobbyMenuProps) => {
   const { selectedLevel, worldEntries, view } = lobby;
-  const { focusedRow, players, startable } = view;
+  const { focusedRow } = view;
   // Shows the focus mark after key / pad input and keeps the cursor row in view.
   const { menuRef, menuFocus } = useMenuFocus<HTMLDivElement>(focusedRow);
 
@@ -209,13 +250,7 @@ export const LobbyMenu = ({
         )}
       </Row>
       <Row row="start" label="" focused={focusedRow === "start"}>
-        <Button
-          disabled={!startable}
-          onMouseDown={keepFocus}
-          onClick={() => onAction({ type: "activate", row: "start" })}
-        >
-          {players === 0 ? "Join to start" : startLabel(players)}
-        </Button>
+        <StartButton view={view} held={startHeld} onAction={onAction} />
       </Row>
       <Row row="musicVolume" label="Music" focused={focusedRow === "musicVolume"}>
         <Stepper row="musicVolume" onAction={onAction} value={view.musicVolume} />

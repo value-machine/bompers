@@ -1,15 +1,24 @@
 import { useEffect, useRef } from "react";
-import type { Application, Ticker } from "pixi.js";
+import { UPDATE_PRIORITY, type Application, type Ticker } from "pixi.js";
 import { waitForGameFont } from "@/shared/utils/gameFont";
 import { advanceFixedStep, createFixedStepClock } from "@/shared/services/gameLoop";
+import { guardFrame } from "@/shared/services/frameGuard";
 import { createGameInputReader } from "@/shared/services/gameInputService";
-import { mergeButtonPresses } from "@/shared/utils/gameInputMapping";
+import { inputSourceKey, mergeButtonPresses } from "@/shared/utils/gameInputMapping";
+import { watchPageHidden } from "@/shared/utils/pageVisibility";
 import type { LevelDefinition } from "@/features/level/api/levelApi";
 import type { PlayerInputs, SlotSources } from "@/shared/types/gameInput.types";
+import type {
+  LevelChoice,
+  RoundOutcome,
+  RoundResultLink,
+} from "@/features/round-result/api/roundResultApi";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { createGameState, stepGame, type GameState } from "@/features/match/services/gameSim";
 import {
   createGameRenderer,
+  destroyGameRenderer,
+  rebakeGameRenderer,
   renderGame,
   type GameRenderer,
 } from "@/features/match/services/gameRenderer";
@@ -25,15 +34,14 @@ const isAppAlive = (app: Application): boolean =>
 /** Everything a match needs from the lobby: level, settings and who plays which slot. */
 export interface MatchSetup {
   level: LevelDefinition;
+  /** Library id of `level`, and every level the round result can offer after it. */
+  levelId: string;
+  levels: readonly LevelChoice[];
   /** Engine tunables with the lobby's settings applied; the level's settings go on top. */
   tunables: GameTunables;
   /** Slot → device; null slots stay empty. */
   inputSources: SlotSources;
 }
-
-const clearStage = (app: Application): void => {
-  app.stage.removeChildren().forEach((child) => child.destroy({ children: true }));
-};
 
 /** Where the round stands for the rematch / lobby choice. */
 const roundLockOf = (state: GameState) => {
@@ -45,6 +53,20 @@ const roundLockOf = (state: GameState) => {
   };
 };
 
+/** How the finished round ended, for the result screen. */
+function outcomeOf(state: GameState, sources: SlotSources): RoundOutcome {
+  const players = state.players.flatMap(({ slot }) => {
+    const source = sources[slot];
+    return source ? [{ slot, deviceKey: inputSourceKey(source) }] : [];
+  });
+  const alone = players.length === 1 ? players[0] : undefined;
+  return {
+    winners: state.round.winners,
+    players,
+    soloSurvivalSeconds: alone ? (state.survival?.survivedSeconds[alone.slot] ?? null) : null,
+  };
+}
+
 /** Level authors (often AI agents) see what was corrected; the game still runs. */
 const warnAboutLevel = ({ levelWarnings }: GameState): void => {
   if (levelWarnings.length > 0) console.warn("Level warnings:", levelWarnings);
@@ -53,26 +75,109 @@ const warnAboutLevel = ({ levelWarnings }: GameState): void => {
 /** How long a session waits for Fredoka before it starts with the fallback face (visual-pass D5). */
 const FONT_WAIT_MS = 1500;
 
-/** Starts matches of `setup` on a live app; returns the teardown. */
 interface SessionDeps {
   app: Application;
   engine: AudioEngine;
   exitRef: { current: () => void };
   pause: PauseLink;
+  result: RoundResultLink;
 }
 
-function startSession({ app, engine, exitRef, pause }: SessionDeps, setup: MatchSetup): () => void {
-  const { level, tunables, inputSources } = setup;
+/**
+ * Runs `onFrame` and Pixi's own draw behind a guard each, so an error in either skips a frame
+ * instead of stopping the ticker; errors that keep coming open the pause menu, where players can
+ * try on or leave for the lobby. Returns the stop, which hands the draw back to Pixi.
+ */
+function runGuardedFrames(
+  app: Application,
+  onFrame: (ticker: Ticker) => void,
+  onRepeatedErrors: () => void
+): () => void {
+  const { ticker } = app;
+  const frame = guardFrame(onFrame, onRepeatedErrors);
+  const draw = guardFrame(() => app.render(), onRepeatedErrors);
+  ticker.remove(app.render, app);
+  ticker.add(frame);
+  ticker.add(draw, undefined, UPDATE_PRIORITY.LOW);
+  return () => {
+    if (!isAppAlive(app)) return;
+    ticker.remove(frame);
+    ticker.remove(draw);
+    ticker.add(app.render, app, UPDATE_PRIORITY.LOW);
+  };
+}
+
+interface Round {
+  level: LevelDefinition;
+  state: GameState;
+  renderer: GameRenderer;
+  /** Shows and steers the round's result once it is over. */
+  driveResult: (steer: number) => void;
+}
+
+/** Paused before the round's first frame (tab hidden at the start): places its scene once. */
+function placeUndrawnRound(app: Application, { state, renderer }: Round): void {
+  if (!renderer.camera) renderGame(renderer, { state, app, dt: 0 });
+}
+
+/** Listens for a hidden tab and a restored WebGL context; returns the stop. */
+function watchBrowser(
+  app: Application,
+  on: { hidden: () => void; contextRestored: () => void }
+): () => void {
+  // Kept: a destroyed app has no canvas any more.
+  const { canvas } = app;
+  const stopWatching = watchPageHidden((hidden) => {
+    if (hidden) on.hidden();
+  });
+  // Pixi listens first (since init), so the new context is ready to bake with.
+  canvas.addEventListener("webglcontextrestored", on.contextRestored);
+  return () => {
+    stopWatching();
+    canvas.removeEventListener("webglcontextrestored", on.contextRestored);
+  };
+}
+
+/**
+ * The result screen of one round, called once per frame: nothing while it plays; then the result
+ * comes up once, unlocks after the restart lock and takes the players' steering.
+ */
+function createResultDriver(result: RoundResultLink, state: GameState, sources: SlotSources) {
+  let shown = false;
+  return (steer: number): void => {
+    const lock = roundLockOf(state);
+    if (lock.phase !== "ended") return;
+    if (!shown) result.show(outcomeOf(state, sources));
+    shown = true;
+    if (!isPastRestartLock(lock)) return;
+    result.unlock();
+    if (steer !== 0) result.steer(steer);
+  };
+}
+
+/** Starts matches of `setup` on a live app; returns the teardown. */
+function startSession(
+  { app, engine, exitRef, pause, result }: SessionDeps,
+  setup: MatchSetup
+): () => void {
+  const { tunables, inputSources } = setup;
   const stepSeconds = 1 / tunables.sim.stepHz;
   const sound = createMatchSound(engine);
-  /** A fresh round on the same level and settings; its first frame cues the round start. */
-  const startRound = (): { state: GameState; renderer: GameRenderer } => {
-    const state = createGameState({ level, tunables });
+  /** A fresh round on `level` with the same settings; its first frame cues the round start. */
+  const startRound = (level: LevelDefinition): Round => {
+    const state = createGameState({ level, tunables, opensReady: true });
     warnAboutLevel(state);
+    const renderer = createGameRenderer(app, state);
+    // Last: a round that fails to start must not replay the finished one's sounds.
     sound.newRound();
-    return { state, renderer: createGameRenderer(app, state) };
+    return {
+      level,
+      state,
+      renderer,
+      driveResult: createResultDriver(result, state, inputSources),
+    };
   };
-  let round = startRound();
+  let round = startRound(setup.level);
   const input = createGameInputReader(window, inputSources);
   const sampleFrame = createPausableInput(input, { pause, sources: inputSources });
   let clock = createFixedStepClock();
@@ -86,16 +191,23 @@ function startSession({ app, engine, exitRef, pause }: SessionDeps, setup: Match
     return true;
   };
 
-  /** True when this frame's jump press restarted the round (that press is then consumed). */
-  const restartIfPressed = (inputs: PlayerInputs): boolean => {
-    const restart = isRestartPress({
+  /**
+   * Drives the result of a finished round. True when this frame's jump press (then consumed) or a
+   * click on Play started the next one.
+   */
+  const restartIfPressed = (inputs: PlayerInputs, steer: number): boolean => {
+    round.driveResult(steer);
+    const pressed = isRestartPress({
       ...roundLockOf(round.state),
       inputs,
       previous: previousInputs,
     });
-    if (!restart) return false;
-    clearStage(app);
-    round = startRound();
+    if (!pressed && !result.takePlay()) return false;
+    // The new round first: if it fails to start, the finished one is still there to show.
+    const finished = round;
+    round = startRound(result.chosen()?.level ?? finished.level);
+    result.started();
+    destroyGameRenderer(finished.renderer);
     return true;
   };
 
@@ -103,7 +215,7 @@ function startSession({ app, engine, exitRef, pause }: SessionDeps, setup: Match
     const frameSeconds = ticker.deltaMS / 1000;
     const frame = sampleFrame();
     // Paused: no steps, no round timer, no cues; the last frame stays on screen.
-    if (!frame) return;
+    if (!frame) return placeUndrawnRound(app, round);
     // Out of a pause: no catch-up burst for the time the menu was open.
     if (frame.resumed) clock = createFixedStepClock();
     const advance = advanceFixedStep(clock, frameSeconds, {
@@ -115,7 +227,7 @@ function startSession({ app, engine, exitRef, pause }: SessionDeps, setup: Match
     // A frame that runs no step (display faster than the sim) hands its presses to the next one.
     const inputs = unstepped ? mergeButtonPresses(unstepped, frame.inputs) : frame.inputs;
     unstepped = advance.steps === 0 ? inputs : null;
-    const restarted = restartIfPressed(inputs);
+    const restarted = restartIfPressed(inputs, frame.steer);
     previousInputs = inputs;
     if (restarted) return;
     for (let i = 0; i < advance.steps; i += 1) stepGame(round.state, inputs, stepSeconds);
@@ -124,30 +236,41 @@ function startSession({ app, engine, exitRef, pause }: SessionDeps, setup: Match
     sound.hear(round.state, round.renderer.knockout.bursts);
   };
 
-  app.ticker.add(onFrame);
+  const stops = [
+    runGuardedFrames(app, onFrame, pause.open),
+    watchBrowser(app, {
+      hidden: pause.open,
+      contextRestored: () => rebakeGameRenderer(app, round.renderer),
+    }),
+  ];
   return () => {
+    stops.forEach((stop) => stop());
     input.dispose();
     sound.dispose();
     // usePixiApp's cleanup runs first on unmount and destroys the app (ticker, stage, children);
     // only a still-live app (a session restart on the same app) needs manual teardown.
-    if (!isAppAlive(app)) return;
-    app.ticker.remove(onFrame);
-    clearStage(app);
+    if (isAppAlive(app)) destroyGameRenderer(round.renderer);
   };
 }
 
 /**
  * Runs matches of `setup` on a ready Pixi app (nothing until it is ready; a new setup object
  * restarts the match): input → fixed steps of `stepGame` → render, once per Pixi ticker
- * frame. After a round ends (past the restart lock), a jump press starts a fresh round on the
- * same level and settings, and a back press calls `onExitToLobby`. While `pause` is open the
- * match holds (see `createPausableInput`). Everything is created in the effect and torn down in
- * its cleanup, so a StrictMode remount starts a clean session.
+ * frame. After a round ends `result` shows how; past the restart lock left / right pick its next
+ * level, a jump press starts a fresh round there with the same settings, and a back press calls
+ * `onExitToLobby`. While `pause` is open the
+ * match holds (see `createPausableInput`); a hidden tab or repeated frame errors open it. A
+ * restored WebGL context gets its baked textures again. Everything is created in the effect and
+ * torn down in its cleanup, so a StrictMode remount starts a clean session.
  */
 export function useGameSession(
   app: Application | null,
   setup: MatchSetup,
-  { onExitToLobby, pause }: { onExitToLobby: () => void; pause: PauseLink }
+  {
+    onExitToLobby,
+    pause,
+    result,
+  }: { onExitToLobby: () => void; pause: PauseLink; result: RoundResultLink }
 ): void {
   const exitRef = useRef(onExitToLobby);
   exitRef.current = onExitToLobby;
@@ -160,11 +283,11 @@ export function useGameSession(
     // Pixi Text rasterises with the face available at creation: wait for Fredoka first.
     void waitForGameFont(FONT_WAIT_MS).then(() => {
       if (!cancelled && isAppAlive(app))
-        stop = startSession({ app, engine, exitRef, pause }, setup);
+        stop = startSession({ app, engine, exitRef, pause, result }, setup);
     });
     return () => {
       cancelled = true;
       stop?.();
     };
-  }, [app, engine, setup, pause]);
+  }, [app, engine, setup, pause, result]);
 }

@@ -4,7 +4,7 @@ import { cn } from "@/shared/utils/cn";
 import { Button } from "@/components/common/Button";
 import type { DeviceActivity } from "@/features/lobby/hooks/useLobbyInput";
 import type { SlotView } from "@/features/lobby/types/lobby.types";
-import { BlobBadge } from "@/features/lobby/components/BlobBadge";
+import { BlobBadge } from "@/features/blob-look/api/blobLookApi";
 
 export interface PlayerSlotCardProps {
   view: SlotView;

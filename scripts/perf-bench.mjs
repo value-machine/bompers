@@ -12,8 +12,11 @@
  * - Counts are the same on every machine for the same code; compare those between machines.
  *   Milliseconds only compare two versions of the code on one machine.
  * - There is no GPU and no browser here: this is the cost of our code and of Pixi turning changed
- *   shapes into triangles (`pixi geometry`), never a frame rate. Pixi's batching, the upload and
- *   the GPU's own work are not in it. Backdrop bakes are stubbed.
+ *   shapes into triangles (`pixi geometry`), never a frame rate. Pixi's batching, text drawing,
+ *   the upload and the GPU's own work are not in it. Backdrop bakes are stubbed.
+ * - `render, rest` is what `renderGame` does outside the view syncs (camera, feel, knockout step).
+ * - Each frame is the cheapest of the measured runs, so most garbage-collection pauses are left
+ *   out: a real session has worse single frames than the `worst` here.
  * - Every scene runs once unmeasured first: it warms the code up and builds the shapes the game
  *   shares for the life of the page.
  * - A scene's first drawn frame builds the whole level; it is reported apart.
@@ -180,13 +183,16 @@ function runScene(game, scene, level) {
   for (let i = 0; i <= scene.seconds * FPS; i += 1) {
     frame = newFrame();
     timed("stepGame", step);
+    const parts = frameTotal(frame);
+    const from = performance.now();
     game.renderGame(renderer, { state, app, dt: 1 / FPS, nowMs: (i * 1000) / FPS });
+    frame.ms["render, rest"] = performance.now() - from - (frameTotal(frame) - parts);
     const { changed, textures } = readStage(game, app.stage);
     timed("pixi geometry", () => buildGeometry(game, changed));
     frame.counts["live textures"] = textures.size;
     frames.push(frame);
   }
-  if (state.round.phase !== "playing") throw new Error(`${scene.id}: the round ended`);
+  if (state.round.phase !== "playing") throw new Error(`${scene.id}: the round is ${state.round.phase}`);
   return frames;
 }
 

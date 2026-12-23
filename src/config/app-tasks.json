@@ -1,18 +1,43 @@
 [
   {
-    "title": "Positional gravity and multi-planet levels",
-    "description": "Owner: gravity that can be shifted and pointed at certain points (gravity wells), so a level can have several planets you jump between. Level-file syntax for gravity sources, player movement/jump/ground frame relative to local gravity, projectiles and debris under it, prompt + example level. Size M-L, cut into laps. Later.",
+    "title": "Keep a match alive: loop errors, rematch leak, hidden tab",
+    "description": "From the 2026-12-23 audit. One error thrown inside the frame loop stops the Pixi ticker for good, so the match freezes. Backdrop textures baked each round are not destroyed on a rematch and pile up until the lobby. A hidden tab stops the sim and resumes it live, without a pause. After a WebGL context loss the baked backdrop probably comes back blank (inferred, prove it first). Size S.",
+    "status": "in-progress"
+  },
+  {
+    "title": "Fair credit and fair respawns",
+    "description": "From the 2026-12-23 audit. Burning the ground under a rival, and freezing or shoving them off an edge, gives no kill credit, and any uncredited hit wipes the earlier attacker. Respawns ignore destroyed ground, so late in Bomb Meadow a blob can respawn above a hole. Bomb positions are seeded by level id, so every rematch drops the same pattern: seed per round. Size S.",
+    "status": "in-progress"
+  },
+  {
+    "title": "Crouch should block rockets and bombs (owner decides)",
+    "description": "Confirmed bug, 2026-12-23: the GDD says crouching halves all damage, rounded down (1 becomes 0), but a crouched blob loses a heart to a blast, because the hit reaction ends the crouch before the damage is counted. The fix is XS, but it makes a crouched blob immune to rockets, and to bombs in survival, where crouching on the stone core could then last forever. Owner picks: follow the GDD everywhere, everywhere except survival bombs, or keep blasts hurting and change the GDD.",
     "status": "to-do"
   },
   {
-    "title": "Show the saved mute state on screen",
-    "description": "The M key mutes all audio and the mute is saved in localStorage, but nothing on screen shows it. Likely cause of the owner's \"audio broke on production\" scare (fixed by clearing site data; preview origins had no saved mute). Show a visible muted indicator (lobby + match) and an easy way to unmute; consider not persisting mute, or persisting with the indicator. Size XS/S.",
+    "title": "Repeatable performance benchmark, then the worst frames",
+    "description": "From the 2026-12-23 audit. The only recorded numbers (tree-fire-perf) show a 38 ms worst frame with 6 fires; the drawing costs it, not the sim. Commit a small benchmark first, then fix what it proves: burn-out batches landing in one frame, neighbour tiles rebuilt without need, frost redrawn whole on every change, scorch rescanned per lit sample, goo stains redrawn on any terrain change. No visible change. Size M, cut into laps.",
     "status": "in-progress"
   },
   {
-    "title": "Unlock audio on gamepad input",
-    "description": "The AudioContext only resumes on keydown or pointerdown, so a player who only uses a gamepad hears nothing. Resume it on the first gamepad button press too. Size XS.",
+    "title": "Computer players, step 1: a brain that plays the sim",
+    "description": "No opponent exists for one player, and nothing measures weapon balance. A bot that turns game state into the same PlayerInput a person gives: chase, headbutt, shoot, dodge, stay off edges and out of fire. This lap is not visible in the game: it is used headlessly for bot-versus-bot balance numbers and long soak runs. Offering bots in the lobby is a later lap with an options page. Size M.",
     "status": "in-progress"
+  },
+  {
+    "title": "Between rounds and first minutes: options page",
+    "description": "From the 2026-12-23 audit. Players are never taught that unarmed fire is the dive, or wall jump, rocket jump, crouch and roll. Changing level after a round takes 11 presses. Wins are not kept across rounds. One player can start alone by a double tap, and there is no countdown. All of it is visible, so an options page comes first and nothing is built before the owner picks. Size of the page S; builds later.",
+    "status": "in-progress"
+  },
+  {
+    "title": "A tense last 30 seconds: options",
+    "description": "From the 2026-12-23 audit. In the last 30 s only the music and the timer change; no rule does, and there is no comeback, overtime or leader marker. A tie is a draw. Point orbs can be worth as much as 15 kills a round. Needs bot balance numbers first, then an options page. Size S.",
+    "status": "to-do"
+  },
+  {
+    "title": "Positional gravity and multi-planet levels",
+    "description": "Owner: gravity that can be shifted and pointed at certain points (gravity wells), so a level can have several planets you jump between. Level-file syntax for gravity sources, player movement/jump/ground frame relative to local gravity, projectiles and debris under it, prompt + example level. Size M-L, cut into laps. Later.",
+    "status": "to-do"
   },
   {
     "title": "Ice lap 4: look polish",

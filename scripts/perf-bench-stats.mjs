@@ -14,24 +14,23 @@ export const summarize = (values) => ({
   worst: percentile(values, 1),
 });
 
+/** A frame's whole cost: the sum of its parts. */
+export const frameTotal = (frame) => Object.values(frame.ms).reduce((sum, ms) => sum + ms, 0);
+
 /**
- * One frame list from several runs of the same scene. The runs do the same work frame by frame,
- * so a frame's cost is the least any run took: what is above it is the machine, not the game.
+ * One frame list from several runs of the same scene. The runs do the same work frame by frame, so
+ * of each frame the cheapest run's is kept, whole. That drops most of the machine's noise, and with
+ * it most garbage-collection pauses, which land on other frames in every run.
  * Throws when the runs' counts differ: then they did not do the same work.
  */
 export function mergeRuns(runs) {
   const [first, ...others] = runs;
-  return first.map((frame, i) => {
-    const ms = { ...frame.ms };
-    for (const run of others) {
+  return first.map((frame, i) =>
+    others.reduce((best, run) => {
       if (JSON.stringify(run[i].counts) !== JSON.stringify(frame.counts)) {
         throw new Error(`frame ${i}: two runs of one scene counted different work`);
       }
-      for (const part of Object.keys(ms)) ms[part] = Math.min(ms[part], run[i].ms[part]);
-    }
-    return { ms, counts: frame.counts };
-  });
+      return frameTotal(run[i]) < frameTotal(best) ? run[i] : best;
+    }, frame)
+  );
 }
-
-/** A frame's whole cost: the sum of its parts. */
-export const frameTotal = (frame) => Object.values(frame.ms).reduce((sum, ms) => sum + ms, 0);

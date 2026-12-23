@@ -170,6 +170,10 @@ function frozenBlocks(terrain: TerrainGrid, frozen: readonly number[]): Map<numb
   return blocks;
 }
 
+/**
+ * A tile's graphics, made when ice first reaches it. Second copy: `fireBody.ts` `tileGraphics` (and
+ * the clearing of an empty tile); a third tiled layer extracts both next to `overlayTiles`.
+ */
 function tileGraphics(view: FrostView, tile: FrostTile) {
   if (tile.drawn) return tile.drawn;
   tile.drawn = { lip: new Graphics(), body: new Graphics(), gloss: new Graphics() };

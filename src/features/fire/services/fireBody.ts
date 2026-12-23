@@ -144,6 +144,7 @@ function samplesKey(samples: readonly number[]): string {
   return `${samples.length}.${sum}.${mix}`;
 }
 
+/** A tile's graphics, made when fire first reaches it. Other copy: `iceRenderer.ts` `tileGraphics`. */
 function tileGraphics(body: FireBodyView, tile: FireBodyTile) {
   if (tile.drawn) return tile.drawn;
   tile.drawn = { ink: new Graphics(), fill: new Graphics(), hot: new Graphics() };

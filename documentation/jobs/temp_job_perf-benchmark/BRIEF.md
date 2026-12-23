@@ -43,27 +43,28 @@ DECISIONS.md.
 2. Fix the biggest proven cost, picture unchanged. Acceptance: `iceRenderer.test.ts` › "should draw exactly what one march over all the frozen ground draws". Gate: ice, arena, fire tests, types, lint, arch, structure. **Done**
 
 ## Measurement
-`pnpm perf:bench`, one 4-core container, Node 22, least of 2 runs per frame after a warm-up. Before = `a2e4330`. No GPU: cost of our code plus Pixi's triangle building, not a frame rate.
+`pnpm perf:bench`, one 4-core container, Node 22; per frame the cheapest of 2 runs after a warm-up, so most garbage-collection pauses are left out. Before = main `3f287f4`, after = this branch merged with it. No GPU: the cost of our code plus Pixi's triangle building, not a frame rate. Milliseconds moved by up to a fifth between sessions; counts did not.
 
 | Two freeze rays during a fire | before | after |
 |---|---|---|
-| whole frame, median / p95 / worst ms | 29.6 / 43.6 / 68.4 | 7.0 / 11.7 / 25.2 |
-| Ice sync, median / p95 / worst ms | 25.6 / 37.0 / 51.6 | 3.8 / 7.6 / 10.7 |
+| whole frame, median / p95 / worst ms | 29.3 / 40.8 / 50.2 | 7.0 / 12.9 / 27.9 |
+| Ice sync, median / p95 / worst ms | 25.1 / 33.4 / 46.5 | 4.0 / 8.1 / 13.5 |
 | contour cells, 600 frames | 23.6 M | 2.5 M |
 | vertices, 600 frames | 6.5 M | 4.7 M |
+| redraws, 600 frames | 4,610 | 10,199 (more, smaller pieces) |
 
-The fix does not touch the other two scenes (counts equal but for frost; ms differ by noise):
+The other two scenes hold little or no frost; their counts are the same or within 0.2 % and their ms differ by noise. After, whole frame:
 
 | | median | p95 | worst | worst frame made of |
 |---|---|---|---|---|
-| Tree Grove, 6 fires (after) | 7.1 | 15.2 | 63.6 | Terrain 33.7, stepGame 10.5, pixi geometry 9.4, Fire 8.8 |
-| Bomb Meadow, waves 5 and 6 (after) | 0.6 | 1.2 | 9.1 | pixi geometry 3.6, Terrain 3.3 |
+| Tree Grove, 6 fires | 8.0 | 20.2 | 89.9 | Terrain 43.2, stepGame 19.4, Fire 15.4, pixi geometry 10.1 |
+| Bomb Meadow, waves 5 and 6 | 0.7 | 1.5 | 11.8 | Terrain 8.1, pixi geometry 1.3, stepGame 1.1 |
 
 ## What the numbers say about the suspects
 - **Frost not tiled: proven**, fixed here.
-- **Shared burn-out beat: proven, next.** Up to 26 terrain tiles and 100 k contour cells in one frame, a median of 0.
-- **Fire body: not on the list, but the largest steady cost** (5 ms median with 6 fires).
-- **Goo stains, scorch, tile / chunk offset:** not separated by this run. Knockout's sync is small in all three scenes; scorch is inside Fire's time.
+- **Shared burn-out beat: proven, next.** Terrain tiles redrawn per frame: median 0, worst 26. That frame is the worst one of the fire scene.
+- **The Fire sync is the largest steady cost** with 6 fires (5.7 ms median); about half is the body, the rest flames and scorch. Not on the list as such.
+- **Goo stains, scorch, tile / chunk offset:** not separated by this run. The Knockout sync is small in all three scenes.
 
 ## Notes during development
 - One graphics context is built once per process, so a scene's first run counts one redraw more: hence the warm-up run.

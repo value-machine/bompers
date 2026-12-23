@@ -1,3 +1,4 @@
+import { keepFocus } from "@/shared/utils/keepFocus";
 import { useEffect, useRef } from "react";
 import { Plus } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
@@ -19,9 +20,6 @@ export interface LevelStripProps {
   onSelect: (id: string) => void;
   onLoad: () => void;
 }
-
-/** Pointer clicks must not move focus: Space / Enter belong to the players, not a button. */
-const keepFocus = (event: { preventDefault: () => void }): void => event.preventDefault();
 
 const CARD =
   "flex w-36 shrink-0 snap-center flex-col gap-1 rounded-xl border-2 border-transparent p-1.5 text-left transition-transform duration-(--duration-fast)";

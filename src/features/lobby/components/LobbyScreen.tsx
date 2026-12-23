@@ -6,6 +6,7 @@ import type { MatchSetup } from "@/features/match/api/matchApi";
 import { useMusicTrack } from "@/features/sound/api/soundApi";
 import type { Lobby } from "@/features/lobby/hooks/useLobby";
 import { useLobbyInput, type DeviceActivity } from "@/features/lobby/hooks/useLobbyInput";
+import { useStartHold } from "@/features/lobby/hooks/useStartHold";
 import type { LobbyAction } from "@/features/lobby/types/lobby.types";
 import { InputIndicator, PlayerSlotCard } from "@/features/lobby/components/PlayerSlotCard";
 import { LobbyMenu } from "@/features/lobby/components/LobbyMenu";
@@ -18,7 +19,7 @@ export interface LobbyScreenProps {
 
 const subtitle = (players: number): string => {
   if (players === 0) return "Press Space (left keys), Enter (right keys) or A (pad) to join.";
-  if (players === 1) return "Test mode: one player. More can join any time before the start.";
+  if (players === 1) return "One player. Friends can still join, or hold Start to play alone.";
   return `${players} players. Up / down picks a row, left / right changes it, join key confirms.`;
 };
 
@@ -28,17 +29,26 @@ const subtitle = (players: number): string => {
  * the pointer works too.
  */
 export const LobbyScreen = ({ lobby, library, onStart }: LobbyScreenProps) => {
+  const { view } = lobby;
   const pickerRef = useRef<LevelFilePicker>(null);
   useMusicTrack("lobby");
 
-  const run = (action: LobbyAction): void => {
-    const effect = lobby.dispatch(action);
-    if (effect === "pickFile") pickerRef.current?.open();
-    if (effect !== "start") return;
+  const start = (): void => {
     const setup = lobby.matchSetup();
     if (setup) onStart(setup);
   };
-  const activity = useLobbyInput(run);
+  const startHold = useStartHold(start);
+  const run = (action: LobbyAction): void => {
+    const effect = lobby.dispatch(action);
+    if (effect === "pickFile") pickerRef.current?.open();
+    if (effect === "holdToStart") {
+      startHold.begin(action.type === "press" ? action.device : "pointer");
+    }
+    if (effect === "start") start();
+  };
+  const activity = useLobbyInput(run, (menus) =>
+    startHold.step(menus, view.players === 1 && view.focusedRow === "start")
+  );
 
   const onFile = (file: File, handle?: FileSystemFileHandle): void => {
     void library.importFile(file, handle).then((id) => {
@@ -50,7 +60,6 @@ export const LobbyScreen = ({ lobby, library, onStart }: LobbyScreenProps) => {
     void droppedFileHandle(item).then((handle) => onFile(file, handle ?? undefined));
   });
 
-  const { view } = lobby;
   const activityAt = (deviceIndex: number): DeviceActivity | null => activity[deviceIndex] ?? null;
 
   return (
@@ -81,6 +90,7 @@ export const LobbyScreen = ({ lobby, library, onStart }: LobbyScreenProps) => {
           onFile={onFile}
           onLoad={() => pickerRef.current?.open()}
           onAction={run}
+          startHeld={startHold.progress}
         />
         <ul
           className="flex flex-wrap gap-3 text-xs text-muted-foreground"

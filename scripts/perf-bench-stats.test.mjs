@@ -7,11 +7,11 @@ test("should give median, 95th percentile and worst when values are unsorted", (
   assert.deepEqual(summarize(values), { median: 50, p95: 95, worst: 100 });
 });
 
-test("should keep each part's least time when runs did the same work", () => {
+test("should keep the cheapest run's whole frame when runs did the same work", () => {
   const frame = (step, view) => ({ ms: { step, view }, counts: { redraws: 2 } });
-  const merged = mergeRuns([[frame(3, 1)], [frame(2, 4)]]);
-  assert.deepEqual(merged, [{ ms: { step: 2, view: 1 }, counts: { redraws: 2 } }]);
-  assert.equal(frameTotal(merged[0]), 3);
+  const merged = mergeRuns([[frame(2, 4)], [frame(3, 1)]]);
+  assert.deepEqual(merged, [frame(3, 1)]);
+  assert.equal(frameTotal(merged[0]), 4);
 });
 
 test("should refuse to merge when runs counted different work", () => {

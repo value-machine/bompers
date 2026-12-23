@@ -34,6 +34,8 @@ export interface BackdropView {
   clouds: Container | null;
   near: BandView;
   ambient: AmbientView | null;
+  /** The last frame it was placed for; a re-bake puts the new layers there. */
+  frame: BackdropFrame | null;
 }
 
 interface BandView {
@@ -85,7 +87,8 @@ function skyTexture(sky: BackdropTheme["sky"]): Texture {
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
-  return Texture.from(canvas);
+  // Not in Pixi's global cache: it would keep every round's canvas alive, even past the app.
+  return Texture.from(canvas, true);
 }
 
 /** Bakes a Graphics into a texture and frees the Graphics. */
@@ -172,7 +175,28 @@ export function createBackdropView(renderer: Renderer, theme: BackdropTheme): Ba
     floating,
   ].filter((layer): layer is Container => layer !== null && layer !== undefined);
   root.addChild(...layers);
-  return { root, theme, sky, disc, ceiling, far, clouds, near, ambient };
+  return { root, theme, sky, disc, ceiling, far, clouds, near, ambient, frame: null };
+}
+
+/**
+ * Removes the backdrop with every texture it made. Destroying the sprites alone leaves the baked
+ * textures on the GPU, a few more each round. (Pixi's shared white texture ignores destroy.)
+ */
+export function destroyBackdropView(view: BackdropView): void {
+  view.root.destroy({ children: true, texture: true, textureSource: true });
+}
+
+/**
+ * The same backdrop with fresh textures, in the old one's place on the stage. Needed after a lost
+ * WebGL context: a baked texture has no source to upload again, so it comes back empty.
+ */
+export function rebakeBackdropView(renderer: Renderer, view: BackdropView): BackdropView {
+  const fresh = createBackdropView(renderer, view.theme);
+  const { parent } = view.root;
+  if (parent) parent.addChildAt(fresh.root, parent.getChildIndex(view.root));
+  if (view.frame) syncBackdropView(fresh, view.frame);
+  destroyBackdropView(view);
+  return fresh;
 }
 
 const wrap = (value: number, period: number): number => ((value % period) + period) % period;
@@ -230,6 +254,7 @@ function placeSkyDetails(view: BackdropView, frame: BackdropFrame, lift: number)
 /** Positions the backdrop for this frame's viewport and camera. */
 export function syncBackdropView(view: BackdropView, frame: BackdropFrame): void {
   const { viewport, camera, worldHeight } = frame;
+  view.frame = frame;
   // Vertical parallax: hills sink as the camera looks higher than the arena middle.
   const lift = (camera.centerY - worldHeight / 2) * camera.zoom;
   // Front to back, each layer stops where the opaque part of the one in front begins.

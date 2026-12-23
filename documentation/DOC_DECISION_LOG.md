@@ -10,11 +10,43 @@ History of the decisions jobs made: what was chosen, what was rejected, and why.
 
 | id | topic | status | choice | source | notes |
 |----|-------|--------|--------|--------|-------|
-| D1 | Which cost to fix first | closed | Frost, drawn in the terrain's surface tiles | loop-plan | clear-winner: 26 of a 30 ms median frame with two freeze rays. Lost: spreading the burn-out beat (a hitch, not every frame; next lap) |
+| D1 | Which cost to fix first | closed | Frost, drawn in the terrain's surface tiles | loop-plan | clear-winner: 25 of a 29 ms median frame with two freeze rays. Lost: spreading the burn-out beat (a hitch, not every frame; next lap) |
 | D2 | Third tiled layer over the terrain | closed | Fire's tile bookkeeping moved to the arena as `overlayTiles` / `redrawStaleTiles`; fire and frost use it | loop-plan | clear-winner: code-style F2 forbids a third copy |
 | D3 | How to time each view sync | closed | The bench adds its probes while Vite loads the modules | loop-plan | clear-winner: no measuring code in the game. Lost: a timer argument through `renderGame` |
 | D4 | Where the bench lives | closed | `scripts/`, run by `pnpm perf:bench` | loop-plan | clear-winner: outside the default suite with no protected config change. Lost: a Vitest file with a new config |
-| D5 | How runs are combined | closed | Least time per frame over 2 runs after a warm-up; a difference in counts is an error | loop-build | agent-pick: filters machine noise |
+| D5 | How runs are combined | closed | Per frame the cheapest of 2 runs, whole, after a warm-up; a difference in counts is an error | loop-build | agent-pick: filters machine noise, and most GC pauses with it. Lost: least time per part (adds up to a frame no run had) |
+
+## round-flow — claude/round-flow
+
+A round starts on purpose with a safe "Ready… GO!", and ends with the wins so far and a level choice.
+
+| id | topic | status | choice | source | notes |
+|----|-------|--------|--------|--------|-------|
+| D1 | Start of a round | closed | Alone: hold one second; two or more: one press; every round opens with "Ready… GO!" | loop-refine (owner, options page 3A) | nobody can be hurt and the clock waits until GO |
+| D2 | End of a round | closed | Result with wins so far; jump replays, left / right picks another level first, back = lobby; solo survival shows time and best | loop-refine (owner, options page 2A) | keeps lobby D5 |
+| D3 | A draw | closed | Gives nobody a win | loop-refine | clear-winner; a win is being ahead of everyone; rejected: a win for each, which makes the count say nothing |
+| D4 | Rounds that count | closed | Two or more players, versus and survival alike | loop-refine | clear-winner; a player alone would win every round |
+| D5 | Players leaving or joining | closed | Wins follow the device: rejoining on the same keys or pad keeps them, in any slot; a new device starts at 0; only players of the finished round are shown | loop-refine | agent-pick; rejected: by slot, which hands a friend's wins to whoever takes the free colour |
+| D6 | Who steers the level choice | closed | Any player of the round, one shared choice | loop-refine | clear-winner; pause D1 and lobby D3 |
+| D7 | Accidental choices | closed | Only fresh presses after the existing 2 s result lock count; a held stick or jump does nothing until released | loop-refine | clear-winner; no auto-repeat |
+| D8 | Which levels | closed | All playable levels, world by world, wrapping; the lobby follows the level that was played | loop-refine | clear-winner; one world only would hide most levels |
+| D9 | Hurt before GO | closed | Hits do no damage; what would knock a blob out (fall, crush, respawn hold) puts it back on its spawn or does nothing; at GO a blob with no ground anywhere under it goes back to its spawn, except a kart's driver, who steered there | loop-refine | clear-winner; without the last part a push just before GO kills just after it |
+| D10 | Before GO the sim | closed | Runs in full except bombs, drops, scoring and the clock; bomb waves count from GO | loop-refine | clear-winner; balls and karts keep behaving, and nothing needs a second movement path |
+| D11 | Sound | closed | `round-start` stays on the first frame: its take is countdown ticks, then a "go" | loop-refine | clear-winner; nothing new needed |
+| D12 | Best survival time | closed | Whole seconds per level in localStorage, solo only; lobby gravity and weapons don't split it | loop-refine | agent-pick |
+
+## match-robustness — claude/match-robustness
+
+A match survives thrown errors, many rematches, a hidden tab and a lost WebGL context.
+
+| id | topic | status | choice | source | notes |
+|----|-------|--------|--------|--------|-------|
+| D1 | Way back after repeated errors | closed | Open the pause menu; Resume tries again, Main menu leaves | loop-refine | clear-winner; rejected: going to the lobby without asking (drops a round that may recover) |
+| D2 | What counts as repeated | closed | 30 failed frames without 60 good frames in a row between them | loop-refine | agent-pick; about half a second at 60 fps, and an error every other frame still counts |
+| D3 | Hidden tab on the round-result screen | closed | Pause opens there too | loop-refine | clear-winner; pause D5, one rule everywhere |
+| D4 | Coming back to the tab | closed | The menu stays open until a player resumes | loop-refine | clear-winner; nobody is hit while still sitting down |
+| D5 | Lobby music while hidden | closed | Holds, and continues when the tab is visible | loop-refine | agent-pick; "quiet the music while hidden" read for both screens |
+| D6 | Restoring baked textures | closed | Build the backdrop again in place with the last frame's position | loop-refine | clear-winner; rejected: canvas-baked copies (memory, different edges) |
 
 ## bomb-survival-level — claude/bomb-survival-level
 

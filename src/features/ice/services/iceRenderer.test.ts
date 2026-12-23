@@ -83,7 +83,7 @@ describe("frost layers per body (mover-materials lap 2b)", () => {
   });
 });
 
-/** Freezes (or thaws) the solid samples within `reach` samples of (cx, cy). */
+/** Freezes (or thaws) the solid samples within 9 samples of (cx, cy). */
 function freezeRound(terrain: TerrainGrid, at: { cx: number; cy: number }, frozen = true): void {
   for (let dy = -9; dy <= 9; dy += 1) {
     for (let dx = -9; dx <= 9; dx += 1) {

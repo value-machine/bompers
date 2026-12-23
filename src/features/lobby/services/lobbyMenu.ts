@@ -127,7 +127,7 @@ function stepId(ids: readonly string[], current: string | null, step: 1 | -1): s
   return ids[(index + step + ids.length) % ids.length] ?? null;
 }
 
-/** At least one player (1 = test mode, GDD § 1) and a playable level. */
+/** At least one player (1 = playing alone, GDD § 1) and a playable level. */
 export const canStart = (state: LobbyState, context: LobbyContext): boolean =>
   joinedCount(state.slots) > 0 && selectedLevelId(state, context) !== null;
 
@@ -172,8 +172,14 @@ function cycleRow(state: LobbyState, { row, step, context }: CycleArgs): LobbySt
   }
 }
 
+/** Start: one press with two or more players, a hold for a player alone. */
+function startEffect(state: LobbyState, context: LobbyContext): LobbyEffect {
+  if (!canStart(state, context)) return null;
+  return joinedCount(state.slots) === 1 ? "holdToStart" : "start";
+}
+
 function activateRow(state: LobbyState, row: LobbyRow, context: LobbyContext): LobbyResult {
-  if (row === "start") return { state, effect: canStart(state, context) ? "start" : null };
+  if (row === "start") return { state, effect: startEffect(state, context) };
   if (row === "loadFile") return { state, effect: "pickFile" };
   if (row === "weapons") return none(toggleWeaponAt(state, state.weaponCursor, context));
   const volume = volumeEffect(row, 1, true);
