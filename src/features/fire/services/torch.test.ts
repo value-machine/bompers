@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { sampleIndexAt } from "tests/test-utils";
 import { DEFAULT_GAME_TUNABLES } from "@/shared/config/gameTunables";
 import {
   buildTerrainFromLevel,
@@ -7,7 +8,7 @@ import {
 } from "@/features/arena/api/arenaApi";
 import type { LevelDefinition, TerrainPiece } from "@/features/level/api/levelApi";
 import { createPlayer } from "@/features/player/api/playerApi";
-import { createFireState } from "@/features/fire/services/fireSim";
+import { createFireState, litBySlot } from "@/features/fire/services/fireSim";
 import { sprayTorch } from "@/features/fire/services/torch";
 
 const T = DEFAULT_GAME_TUNABLES.combat.torch;
@@ -39,9 +40,6 @@ const blobAt = (slot: number, x: number) => {
   return player;
 };
 
-const sampleAt = (grid: ReturnType<typeof buildTerrainFromLevel>, x: number, y: number) =>
-  Math.floor(y / CELL) * grid.widthCells + Math.floor(x / CELL);
-
 describe("torch (blast-power D8)", () => {
   it("should light the first fuel each ray meets when sprayed at cardboard", () => {
     // Cardboard wall 40 units right of the helmet (inside the 84-unit cone).
@@ -57,9 +55,10 @@ describe("torch (blast-power D8)", () => {
       dt: 1 / 120,
     });
     const helmetY = FLOOR - holder.height * 0.78;
-    expect(fire.grounds[0]!.igniteAt[sampleAt(terrain, 241, helmetY)]).toBe(0);
+    expect(fire.grounds[0]!.igniteAt[sampleIndexAt(terrain, 241, helmetY)]).toBe(0);
+    expect(litBySlot(fire.grounds[0]!, sampleIndexAt(terrain, 241, helmetY))).toBe(holder.slot);
     // Behind the first sample nothing is lit by the spray itself.
-    expect(fire.grounds[0]!.igniteAt[sampleAt(terrain, 260, helmetY)]).toBe(Infinity);
+    expect(fire.grounds[0]!.igniteAt[sampleIndexAt(terrain, 260, helmetY)]).toBe(Infinity);
   });
 
   it("should not light fuel behind stone when stone stands in the cone", () => {
@@ -77,7 +76,7 @@ describe("torch (blast-power D8)", () => {
       dt: 1 / 120,
     });
     const helmetY = FLOOR - holder.height * 0.78;
-    expect(fire.grounds[0]!.igniteAt[sampleAt(terrain, 241, helmetY)]).toBe(Infinity);
+    expect(fire.grounds[0]!.igniteAt[sampleIndexAt(terrain, 241, helmetY)]).toBe(Infinity);
   });
 
   it("should push a blob in the cone along the aim and not one behind a wall", () => {
@@ -123,7 +122,7 @@ describe("torch on frozen terrain (ice-element D6)", () => {
     const fire = createFireState(terrain);
     const holder = blobAt(0, 200);
     const helmetY = FLOOR - holder.height * 0.78;
-    const touched = sampleAt(terrain, 241, helmetY);
+    const touched = sampleIndexAt(terrain, 241, helmetY);
     setSampleFrozen(terrain, touched, true);
     const spray = (now: number): void => {
       sprayTorch(fire, {
@@ -146,7 +145,7 @@ describe("torch on frozen terrain (ice-element D6)", () => {
     const terrain = buildTerrainFromLevel(level([rect([240, 120, 40, 80], "stone")]));
     const fire = createFireState(terrain);
     const holder = blobAt(0, 200);
-    const touched = sampleAt(terrain, 241, FLOOR - holder.height * 0.78);
+    const touched = sampleIndexAt(terrain, 241, FLOOR - holder.height * 0.78);
     setSampleFrozen(terrain, touched, true);
     for (const now of [0, 1 / 120]) {
       sprayTorch(fire, {

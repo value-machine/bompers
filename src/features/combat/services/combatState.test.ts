@@ -5,6 +5,7 @@ import {
   applyHit,
   classifyHitZone,
   createCombatState,
+  eliminateFighter,
   fighterFor,
   type HitWorld,
 } from "@/features/combat/services/combatState";
@@ -154,6 +155,41 @@ describe("hits — applyHit", () => {
     world.combat.fighters.get("p1")!.health = C.hitDamage.contact.back;
     applyHit(world, dive(1));
     expect(world.combat.events[1]).toMatchObject({ type: "playerEliminated", overkill: false });
+  });
+});
+
+describe("hits — who gets the credit (fair-credit-respawns D2)", () => {
+  /** Slot 0 hits, then `later` one second on; the victim falls `fallAfter` s after slot 0's hit. */
+  const creditAfter = (laterSlot: number | null, fallAfter = 2): number | null | undefined => {
+    const { world, victim } = createHitWorld();
+    applyHit(world, dive(1));
+    const start = world.timeSeconds;
+    applyHit({ ...world, timeSeconds: start + 1 }, { ...dive(1), attackerSlot: laterSlot });
+    eliminateFighter({
+      combat: world.combat,
+      player: victim,
+      cause: "out-of-bounds",
+      tunables: world.tunables,
+      timeSeconds: start + fallAfter,
+    });
+    const fall = world.combat.events.find((event) => event.type === "playerEliminated");
+    return fall?.type === "playerEliminated" ? fall.byPlayerSlot : undefined;
+  };
+
+  it("should keep the earlier attacker's credit when a hit by nobody lands before the fall", () => {
+    expect(creditAfter(null)).toBe(0);
+  });
+
+  it("should keep the earlier attacker's credit when the victim hurts itself before the fall", () => {
+    expect(creditAfter(1)).toBe(0);
+  });
+
+  it("should credit the last attacker when another player hits after the first", () => {
+    expect(creditAfter(2)).toBe(2);
+  });
+
+  it("should not stretch the credit window when a hit by nobody lands inside it", () => {
+    expect(creditAfter(null, C.killCreditSeconds + 0.5)).toBeNull();
   });
 });
 

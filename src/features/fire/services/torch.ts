@@ -57,7 +57,7 @@ export function sprayTorch(fire: FireState, args: TorchSprayArgs): PlayerState[]
     if (sample === null || !grid) continue;
     // The flame acts on the body it touches: the ground or a moving part (mover-materials-l2).
     if (isFrozenSample(grid, sample)) thawAround(grid, sample, tunables.ice.torchThawRadius);
-    else ignite(fire, terrain, { body, index: sample, time: args.now });
+    else ignite(fire, terrain, { body, index: sample, time: args.now, bySlot: holder.slot });
   }
   pushAlongAim(hits, { accel: torch.push, dt: args.dt });
   fire.sprays = fire.sprays.filter((spray) => spray.slot !== holder.slot);

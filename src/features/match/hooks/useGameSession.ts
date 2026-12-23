@@ -53,6 +53,9 @@ const warnAboutLevel = ({ levelWarnings }: GameState): void => {
 /** How long a session waits for Fredoka before it starts with the fallback face (visual-pass D5). */
 const FONT_WAIT_MS = 1500;
 
+/** A new seed for every round, so a rematch never repeats the last one's bombs. */
+const drawRoundSeed = (): number => Math.floor(Math.random() * 2 ** 32);
+
 /** Starts matches of `setup` on a live app; returns the teardown. */
 interface SessionDeps {
   app: Application;
@@ -67,7 +70,7 @@ function startSession({ app, engine, exitRef, pause }: SessionDeps, setup: Match
   const sound = createMatchSound(engine);
   /** A fresh round on the same level and settings; its first frame cues the round start. */
   const startRound = (): { state: GameState; renderer: GameRenderer } => {
-    const state = createGameState({ level, tunables });
+    const state = createGameState({ level, tunables, roundSeed: drawRoundSeed() });
     warnAboutLevel(state);
     sound.newRound();
     return { state, renderer: createGameRenderer(app, state) };

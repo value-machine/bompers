@@ -1,16 +1,19 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { sampleIndexAt } from "tests/test-utils";
 import { DEFAULT_GAME_TUNABLES } from "@/shared/config/gameTunables";
 import { mapPlayerInputs } from "@/shared/utils/gameInputMapping";
 import type { LevelDefinition } from "@/features/level/api/levelApi";
 import { applyHit } from "@/features/combat/api/combatApi";
 import { catchFire } from "@/features/blob-fire/api/blobFireApi";
+import { ignite } from "@/features/fire/api/fireApi";
 import { chillBlob, isFrozen, isIced } from "@/features/ice/api/iceApi";
 import { parseLevelFile } from "@/features/level-file/api/levelFileApi";
 import { escapeSolid, hurtHeight, type PlayerState } from "@/features/player/api/playerApi";
 import type { TerrainGrid } from "@/features/arena/api/arenaApi";
 import { createGameState, playersInPlay, stepGame } from "@/features/match/services/gameSim";
+import { spawnsOverGround } from "@/features/match/services/spawnChoice";
 
 const level: LevelDefinition = {
   formatVersion: 1,
@@ -1577,5 +1580,98 @@ describe("gameSim — bomb survival (bomb-survival-level)", () => {
     expect(state.survival!.out.has(2)).toBe(true);
     expect(playersInPlay(state).map((player) => player.slot)).toEqual([0, 1]);
     expect(state.round.phase).toBe("playing");
+  });
+});
+
+/** Acceptance tests of the fair-credit-respawns lap (BRIEF.md § Success check), on the whole sim. */
+describe("gameSim — fair credit and respawns (fair-credit-respawns)", () => {
+  const cardboardFloor: LevelDefinition = {
+    ...level,
+    terrain: [
+      ...level.terrain,
+      { shape: { type: "rect", x: 0, y: 304, w: 800, h: 16 }, materialId: "cardboard" },
+    ],
+    spawns: [
+      { x: 100, y: 304 },
+      { x: 600, y: 304 },
+    ],
+  };
+
+  it("should credit the torch holder when a rival burns on ground the torch lit", () => {
+    const state = stepGame(
+      createGameState({ level: cardboardFloor, tunables: DEFAULT_GAME_TUNABLES }),
+      keys(),
+      dt
+    );
+    const grid = state.arena.terrain;
+    const index = sampleIndexAt(grid, 600, 308);
+    ignite(state.fire, grid, { body: 0, index, time: state.timeSeconds, bySlot: 0 });
+    let burnt: number | null | undefined;
+    for (let t = 0; t < 1.5 && burnt === undefined; t += dt) {
+      stepGame(state, keys(), dt);
+      const hit = state.combat.events.find((e) => e.type === "playerHit" && e.victimSlot === 1);
+      if (hit?.type === "playerHit") burnt = hit.byPlayerSlot;
+    }
+    expect(burnt).toBe(0);
+  });
+
+  it("should respawn on remaining ground when the farthest spawn is above a hole", () => {
+    // The far right spawn is the farthest from the opponent at x = 100, but its floor is gone.
+    const state = stepGame(
+      createGameState({
+        level: {
+          ...level,
+          terrain: [{ shape: { type: "rect", x: 0, y: 320, w: 500, h: 32 }, materialId: "stone" }],
+          spawns: [
+            { x: 100, y: 320 },
+            { x: 400, y: 320 },
+            { x: 700, y: 320 },
+          ],
+        },
+        tunables: DEFAULT_GAME_TUNABLES,
+      }),
+      keys(),
+      dt
+    );
+    state.players[1]!.y = 2000;
+    stepFor(state, respawnDelay + 0.05);
+    expect(state.players[1]!.x).toBe(400);
+  });
+
+  const bombDrops = (roundSeed?: number): number[] => {
+    const state = createGameState({
+      level: { ...level, settings: { ...level.settings, roundRule: "survival" } },
+      tunables: DEFAULT_GAME_TUNABLES,
+      roundSeed,
+    });
+    const xs = new Map<number, number>();
+    for (let t = 0; t < 12; t += dt) {
+      stepGame(state, keys(), dt);
+      for (const bomb of state.bombs!.list) xs.set(bomb.id, bomb.x);
+    }
+    return [...xs.values()];
+  };
+
+  it("should drop bombs at other places when the round seed differs", () => {
+    const first = bombDrops(1);
+    expect(first.length).toBeGreaterThan(2);
+    expect(bombDrops(2)).not.toEqual(first);
+  });
+
+  it("should repeat the same bombs when the round seed is the same or left out", () => {
+    expect(bombDrops(7)).toEqual(bombDrops(7));
+    expect(bombDrops()).toEqual(bombDrops(0));
+  });
+});
+
+describe("built-in levels — spawns (fair-credit-respawns D4)", () => {
+  const files = readdirSync("public/levels").filter((file) => file.endsWith(".html"));
+
+  it.each(files)("should have ground below every spawn of %s when the round starts", (file) => {
+    const parsed = parseLevelFile(readFileSync(path.join("public/levels", file), "utf8"));
+    if (!parsed.ok) throw new Error(`${file} does not parse`);
+    const { arena } = createGameState({ level: parsed.level, tunables: DEFAULT_GAME_TUNABLES });
+    const { terrain, level: built } = arena;
+    expect(spawnsOverGround(built.spawns, { terrain, bounds: built.bounds })).toEqual(built.spawns);
   });
 });

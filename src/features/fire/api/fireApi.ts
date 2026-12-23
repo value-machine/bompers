@@ -6,6 +6,7 @@ export {
   canBurn,
   createFireState,
   ignite,
+  litBySlot,
   stepFire,
 } from "@/features/fire/services/fireSim";
 export { sprayTorch, type TorchSprayArgs } from "@/features/fire/services/torch";

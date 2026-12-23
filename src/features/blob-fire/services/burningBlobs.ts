@@ -9,7 +9,7 @@ import {
   type TerrainGrid,
 } from "@/features/arena/api/arenaApi";
 import { hurtCenter, type BodyContact, type PlayerState } from "@/features/player/api/playerApi";
-import type { FireState } from "@/features/fire/api/fireApi";
+import { litBySlot, type FireState } from "@/features/fire/api/fireApi";
 import type { BlobFireMoment, BlobFireState } from "@/features/blob-fire/types/blobFire.types";
 
 /**
@@ -178,20 +178,26 @@ function douseBurning(blobFire: BlobFireState, args: StepBurningBlobsArgs): void
   }
 }
 
+/** Burning ground next to a body: where it burns (world units) and who lit it (null = nobody). */
+export interface BurningGround {
+  at: Vec2;
+  bySlot: number | null;
+}
+
 /**
- * Where a round body at `world` touching burning ground of any body (the static terrain or a
- * moving part) would catch from: the world point of the first burning sample within `reach`, or
- * null. A part is searched in its own frame, around the body's centre there. Shared by burning
- * blobs and physics objects (physics-objects lap).
+ * What a round body at `world` touching burning ground of any body (the static terrain or a
+ * moving part) would catch from: the first burning sample within `reach`, or null. A part is
+ * searched in its own frame, around the body's centre there. Shared by burning blobs and physics
+ * objects (physics-objects lap).
  */
 export function burningGroundNear(
   fire: FireState,
   terrain: TerrainGrid,
   near: { world: Vec2; reach: number; now: number }
-): Vec2 | null {
+): BurningGround | null {
   const bodies = terrainBodies(terrain);
   const grids = bodyGrids(terrain);
-  let found: Vec2 | null = null;
+  let found: BurningGround | null = null;
   bodies.some(({ toLocal }, body) => {
     const ground = fire.grounds[body];
     const grid = grids[body];
@@ -199,21 +205,21 @@ export function burningGroundNear(
     if (!ground || !grid || !center) return false;
     return someSampleNear(grid, { center, reach: near.reach }, (index, at) => {
       if ((ground.igniteAt[index] ?? Infinity) > near.now) return false;
-      found = bodyWorldPoint(terrain, body, at);
+      found = { at: bodyWorldPoint(terrain, body, at), bySlot: litBySlot(ground, index) };
       return true;
     });
   });
   return found;
 }
 
-/** A blob touching a burning sample of any body catches; the fire came from that sample. */
+/** A blob touching a burning sample of any body catches, lit by whoever lit that ground. */
 function catchFromTerrain(blobFire: BlobFireState, args: StepBurningBlobsArgs): void {
   const { terrain, now } = args;
   for (const player of args.players) {
     if (blobFire.blobs.has(player.id)) continue;
     const near = { world: hurtCenter(player), reach: reachOf(terrain, player), now };
-    const from = burningGroundNear(args.fire, terrain, near);
-    if (from) catchFire(blobFire, player, { now, fromX: from.x, bySlot: null });
+    const ground = burningGroundNear(args.fire, terrain, near);
+    if (ground) catchFire(blobFire, player, { now, fromX: ground.at.x, bySlot: ground.bySlot });
   }
 }
 

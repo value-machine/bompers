@@ -120,6 +120,8 @@ export interface FrontAdvance {
   until?: (index: number, time: number) => boolean;
   /** A solid sample touching a reached one that the front may not enter. */
   onBlocked?: (index: number) => void;
+  /** The reached sample `from` is now the one due to reach `index` (it gets there first so far). */
+  onQueued?: (index: number, from: number) => void;
 }
 
 /** A reached sample queues its touching solid samples, each at its own time plus the step. */
@@ -139,7 +141,8 @@ function reach(
       continue;
     }
     const step = dx !== 0 && dy !== 0 ? Math.SQRT2 : 1;
-    queueArrival(front, next, at.time + step * field.cellSize * advance.pace);
+    const time = at.time + step * field.cellSize * advance.pace;
+    if (queueArrival(front, next, time)) advance.onQueued?.(next, at.index);
   }
 }
 
