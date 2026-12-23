@@ -37,7 +37,7 @@ export interface FighterState {
    * (spray-recoil D2, `combat.sprayRecoil.airBudget`; refilled while grounded).
    */
   sprayRecoilLeft: number;
-  /** Who hit this player last and when (sim seconds), for elimination credit. */
+  /** The last other player to hit this one and when (sim seconds), for elimination credit. */
   lastHitBySlot: number | null;
   lastHitAt: number;
 }

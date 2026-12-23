@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { sampleIndexAt } from "tests/test-utils";
 import { createSprayStream } from "@/shared/utils/sprayParticles";
 import { DEFAULT_GAME_TUNABLES } from "@/shared/config/gameTunables";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { LevelDefinition } from "@/features/level/api/levelApi";
 import { clearCrater, createArenaState } from "@/features/arena/api/arenaApi";
-import { createFireState } from "@/features/fire/api/fireApi";
+import { createFireState, ignite, stepFire } from "@/features/fire/api/fireApi";
 import { createIceState } from "@/features/ice/api/iceApi";
 import { createBlobFireState, isBurning } from "@/features/blob-fire/api/blobFireApi";
 import { createPlayer, escapeSolid, type PlayerState } from "@/features/player/api/playerApi";
@@ -22,7 +23,7 @@ const FLOOR = 320;
 const R = 24;
 
 /** A flat floor at y = 320 (stone, an earth patch at 440–560), a wall on the left, a 45° ramp on the right; one beach ball. */
-function makeLevel(ball: { x: number; bottom: number }): LevelDefinition {
+function makeLevel(ball: { x: number; bottom: number }, patch: string): LevelDefinition {
   return {
     formatVersion: 1,
     meta: { levelId: "ball", title: "Ball" },
@@ -31,7 +32,7 @@ function makeLevel(ball: { x: number; bottom: number }): LevelDefinition {
     terrain: [
       { shape: { type: "rect", x: 0, y: FLOOR, w: 440, h: 40 }, materialId: "stone" },
       // An earth patch under the ball's spot, so a crater can open beneath it.
-      { shape: { type: "rect", x: 440, y: FLOOR, w: 120, h: 40 }, materialId: "earth" },
+      { shape: { type: "rect", x: 440, y: FLOOR, w: 120, h: 40 }, materialId: patch },
       { shape: { type: "rect", x: 560, y: FLOOR, w: 640, h: 40 }, materialId: "stone" },
       { shape: { type: "rect", x: 0, y: 0, w: 40, h: FLOOR }, materialId: "stone" },
       {
@@ -65,8 +66,8 @@ function makeLevel(ball: { x: number; bottom: number }): LevelDefinition {
   };
 }
 
-function world(ball: { x: number; bottom: number } = { x: 500, bottom: FLOOR }) {
-  const level = makeLevel(ball);
+function world(ball: { x: number; bottom: number } = { x: 500, bottom: FLOOR }, patch = "earth") {
+  const level = makeLevel(ball, patch);
   const arena = createArenaState(level);
   const state = createPhysicsObjectsState(level);
   const players: PlayerState[] = [];
@@ -200,6 +201,16 @@ describe("physicsObjects — fire, frost and popping", () => {
     expect(w.ball().goneUntil).toBeNull();
     expect(w.ball().state.kind).toBe("none");
     expect(w.ball().x).toBeCloseTo(500, 0);
+  });
+
+  it("should burn for whoever lit the ground when it catches from burning ground", () => {
+    const w = world(undefined, "cardboard");
+    const { terrain, fire } = w.args;
+    const index = sampleIndexAt(terrain, 500, FLOOR + 1);
+    ignite(fire, terrain, { body: 0, index, time: 0, bySlot: 2 });
+    stepFire(fire, terrain, { now: 0, tunables });
+    w.run(dt);
+    expect(w.ball().state).toMatchObject({ kind: "burning", bySlot: 2 });
   });
 
   it("should set a blob alight when a burning ball touches it", () => {

@@ -94,7 +94,8 @@ export interface StepMatchRulesArgs {
   /** Dive slice: a respawning player gets a fresh dive. */
   dive: DiveState;
   players: PlayerState[];
-  spawns: readonly Vec2[];
+  /** The spawns a respawn may use now; asked only when a player respawns (it reads the terrain). */
+  openSpawns: () => readonly Vec2[];
   /** The level's in-bounds area (the respawn fallback is its middle). */
   bounds: Rect;
   /** Leaving this area eliminates a player (`killZoneOf`: far past the sides and top). */
@@ -167,12 +168,13 @@ function respawn(args: StepMatchRulesArgs, player: PlayerState): void {
   const opponents = args.players
     .filter((other) => other.id !== player.id && isInPlay(rules, other))
     .map((other) => ({ x: other.x, y: other.y }));
-  const index = chooseSpawnIndex({ spawns: args.spawns, opponents, slot: player.slot });
+  const spawns = args.openSpawns();
+  const index = chooseSpawnIndex({ spawns, opponents, slot: player.slot });
   // A level without spawns (normalisation only warns) respawns in the middle of the bounds,
   // never where the player fell out.
   const { bounds } = args;
   const centre = { x: bounds.x + bounds.w / 2, y: bounds.y + bounds.h / 2 };
-  placePlayer(player, args.spawns[index] ?? centre);
+  placePlayer(player, spawns[index] ?? centre);
   respawnFighter(combat, player, tunables);
   // A fresh start: `placePlayer` ended any roll; the dive forgets its phase and cooldown.
   resetDive(args.dive, player);
