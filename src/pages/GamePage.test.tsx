@@ -8,6 +8,11 @@ import { GamePage } from "./GamePage";
 // Pixi needs WebGL/WebGPU, which jsdom lacks; the page test checks the shell only.
 vi.mock("@/shared/hooks/usePixiApp", () => ({ usePixiApp: () => null }));
 
+// The real list may be empty: the page is tested with one closed level.
+vi.mock("@/features/lobby/services/peopleOnlyLevels", () => ({
+  PEOPLE_ONLY_LEVELS: new Set(["piston-works"]),
+}));
+
 const level = (url: string): string =>
   readFileSync(path.join(process.cwd(), "public", url), "utf8");
 

@@ -42,7 +42,11 @@ import type { BotGoal, BotMove, BotProfile } from "@/features/bots/types/bots.ty
 const WALK_MARGIN = 0.06;
 /** Extra seconds for standing about, and on a detour. */
 const IDLE_COST = 0.1;
+/** On slippery ground a start gains little at first: standing about must cost more than starting. */
+const IDLE_SLIPPERY_COST = 0.4;
 const IDLE_DETOUR_COST = 2;
+/** Ground with less grip than this is slippery (ice has about 0.1, others 1). */
+const SLIPPERY_GRIP = 0.5;
 /** Seconds a bad landing counts for. */
 const FIRE_COST = 2;
 const BOMB_COST = 3;
@@ -195,6 +199,8 @@ interface Scoring {
   goal: BotGoal;
   route: Route;
   impacts: readonly Impact[];
+  /** It stands on ice, or on ground a freeze ray froze. */
+  isSlippery: boolean;
 }
 
 /** The moment of the choice: how it plays, what it is doing, and what it runs through. */
@@ -212,11 +218,13 @@ function toll({ plan }: PlanChoice, end: Forecast, scoring: Scoring): number {
 }
 
 /** Extra seconds for standing about short of the goal. */
-function idleCost({ plan }: PlanChoice, end: Forecast, { goal, self }: Scoring): number {
+function idleCost({ plan }: PlanChoice, end: Forecast, scoring: Scoring): number {
+  const { goal, self, isSlippery } = scoring;
   const isIdle = self.player.grounded && plan.moveX === 0 && plan.jumpSpeed === 0 && !plan.dive;
   if (!isIdle || Math.abs(end.x - goal.at.x) <= ARRIVED) return 0;
   // A detour is there to get it moving: standing where it got nowhere is the one thing not to do.
-  return goal.key === DETOUR_KEY ? IDLE_DETOUR_COST : IDLE_COST;
+  if (goal.key === DETOUR_KEY) return IDLE_DETOUR_COST;
+  return isSlippery ? IDLE_SLIPPERY_COST : IDLE_COST;
 }
 
 function costOf(choice: PlanChoice, end: Forecast, scoring: Scoring): number {
@@ -311,7 +319,8 @@ export function think(
 ): BotThought {
   const { start, choices, heading, weighed } = thought;
   const world = forecastWorld(view, self.player, thought.at);
-  const scoring = { view, self, route, goal: heading, impacts: impactsOf(view) };
+  const isSlippery = world.grip < SLIPPERY_GRIP;
+  const scoring = { view, self, route, goal: heading, impacts: impactsOf(view), isSlippery };
   const share = Math.ceil(choices.length / THINKING_STEPS);
   let { best } = thought;
   choices.slice(weighed, weighed + share).forEach((choice, i) => {
