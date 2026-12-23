@@ -104,4 +104,17 @@ describe("createPausableInput", () => {
     set(-1, -1);
     expect(next()?.resumed).toBe(false);
   });
+
+  it("should steer once per fresh left or right press when a player of the match pushes", () => {
+    const { set, next } = rig();
+    next();
+    set(1, PAD0, { menu: { right: true } });
+    expect(next()?.steer).toBe(1);
+    expect(next()?.steer).toBe(0);
+    set(0, 0, { menu: { left: true } });
+    expect(next()?.steer).toBe(-1);
+    // A pad without a slot in this match steers nothing.
+    set(-1, PAD0 + 1, { menu: { right: true } });
+    expect(next()?.steer).toBe(0);
+  });
 });

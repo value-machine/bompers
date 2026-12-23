@@ -5,15 +5,15 @@ import { drawInkHeart } from "@/shared/services/heartRenderer";
 import { settlePopScale, type SettlePop } from "@/shared/utils/easing";
 import { GAME_FONT_FAMILY } from "@/shared/utils/gameFont";
 import { playerEmblemShape } from "@/shared/utils/playerEmblem";
+import { clockText } from "@/shared/utils/clockText";
 import { pillRow } from "@/shared/utils/pillRow";
 import { weaponTunables, type HeldWeapon } from "@/features/combat/api/combatApi";
-import type { GameState } from "@/features/match/services/gameSim";
-import { roundResultLabel } from "@/features/match/services/matchRules";
+import { isReadyPhase, secondsSinceGo, type GameState } from "@/features/match/services/gameSim";
 
 /**
  * Screen-space HUD (DESIGN_LANGUAGE § 7): a timer card centred at the top, one player card per
  * joined slot (P1–P2 left, P3–P4 right) with emblem chip, health hearts (a lost one pops out, a healed one pops in),
- * the held weapon's ammo pills in its accent colour, and score, and the round-result banner. All colours are fixed canvas colours from the palette,
+ * the held weapon's ammo pills in its accent colour, and score, and the round's opening words. All colours are fixed canvas colours from the palette,
  * never UI theme tokens: the canvas looks the same in light and dark mode (match-rules D7).
  * Survival rule (owner, bomb-survival-level D9 pick 3B): no timer card; a "×N" lives badge under
  * the emblem chip (it pops when a life goes, reads "OUT" when none are left and the card dims),
@@ -25,7 +25,8 @@ export interface HudView {
   root: Container;
   timer: { root: Container; text: Text };
   cards: Map<number, PlayerCard>;
-  banner: { root: Container; title: Text; hint: Text };
+  /** "Ready…" and "GO!" at the start of a round. */
+  opening: Text;
   /** "Wave N!" in the timer's place for a moment when a survival wave starts. */
   wave: { root: Container; text: Text };
 }
@@ -68,7 +69,8 @@ const HUD_POP: SettlePop = { seconds: 0.15, scale: 1.35 };
 const AMMO = { y: 66, h: 10, radius: 5, gap: 3 };
 /** Health row width: `max` chunks of `PIP.w`; the ammo row spans the same width. */
 const healthRowWidth = (max: number): number => max * (PIP.w + PIP.gap) - PIP.gap;
-const BANNER = { w: 560, h: 160, radius: 24 };
+/** The opening words (round-flow D1): above the middle, clear of the blobs most of the time. */
+const OPENING = { size: 96, outline: 14, y: 0.36, goSeconds: 0.7 };
 /** Survival lives badge under the emblem chip and the wave banner (bomb-survival-level D9). */
 const LIVES = { x: 35, y: 73, size: 15, outAlpha: 0.4 };
 const WAVE = { size: 40, showSeconds: 1.2 };
@@ -280,24 +282,13 @@ function createTimer(): HudView["timer"] {
   return { root, text: value };
 }
 
-function createBanner(): HudView["banner"] {
-  const root = new Container({ label: "round-result" });
-  const title = text(48, GAME_PALETTE.ink);
-  title.anchor.set(0.5);
-  title.position.set(0, -22);
-  const hint = text(20, GAME_PALETTE.hud.caption, "600");
-  hint.anchor.set(0.5);
-  hint.position.set(0, 42);
-  root.addChild(
-    new Graphics()
-      .roundRect(-BANNER.w / 2, -BANNER.h / 2, BANNER.w, BANNER.h, BANNER.radius)
-      .fill(GAME_PALETTE.hud.card)
-      .stroke(ink(OUTLINE)),
-    title,
-    hint
-  );
-  root.visible = false;
-  return { root, title, hint };
+function createOpening(): HudView["opening"] {
+  const label = text(OPENING.size, GAME_PALETTE.hud.timer);
+  label.label = "round-opening";
+  label.anchor.set(0.5);
+  label.style.stroke = { width: OPENING.outline, color: GAME_PALETTE.ink, join: "round" };
+  label.visible = false;
+  return label;
 }
 
 function createWaveBanner(): HudView["wave"] {
@@ -313,16 +304,11 @@ function createWaveBanner(): HudView["wave"] {
 export function createHudView(): HudView {
   const root = new Container({ label: "hud" });
   const timer = createTimer();
-  const banner = createBanner();
+  const opening = createOpening();
   const wave = createWaveBanner();
-  root.addChild(timer.root, wave.root, banner.root);
-  return { root, timer, cards: new Map(), banner, wave };
+  root.addChild(timer.root, wave.root, opening);
+  return { root, timer, cards: new Map(), opening, wave };
 }
-
-const formatClock = (seconds: number): string => {
-  const whole = Math.ceil(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
-};
 
 export interface HudFrame {
   state: GameState;
@@ -335,7 +321,8 @@ function syncTimer(view: HudView, frame: HudFrame, scale: number): void {
   view.timer.root.visible = frame.state.survival === null;
   if (!view.timer.root.visible) return;
   const warn = round.phase === "playing" && round.remainingSeconds <= TIMER.warnSeconds;
-  view.timer.text.text = round.phase === "ended" ? "0:00" : formatClock(round.remainingSeconds);
+  view.timer.text.text =
+    round.phase === "ended" ? "0:00" : clockText(Math.ceil(round.remainingSeconds));
   view.timer.text.style.fill = warn ? GAME_PALETTE.timerWarning : GAME_PALETTE.hud.timer;
   // Last 10 s: one pulse per second, largest as the second ticks over.
   const pulse = warn ? 1 + 0.12 * (round.remainingSeconds % 1) : 1;
@@ -412,9 +399,9 @@ function syncLives(card: PlayerCard, state: GameState, slot: number): void {
 
 /** "Wave N!" for `WAVE.showSeconds` after a wave starts, popping in (survival only). */
 function syncWave(view: HudView, frame: HudFrame, scale: number): void {
-  const { bombs, round, timeSeconds } = frame.state;
+  const { bombs, round } = frame.state;
   const started = bombs?.wave.startedAt ?? null;
-  const age = started === null ? Infinity : timeSeconds - started;
+  const age = started === null ? Infinity : secondsSinceGo(frame.state) - started;
   view.wave.root.visible = round.phase === "playing" && age >= 0 && age < WAVE.showSeconds;
   if (!view.wave.root.visible || !bombs) return;
   const label = `Wave ${bombs.wave.number}!`;
@@ -424,23 +411,18 @@ function syncWave(view: HudView, frame: HudFrame, scale: number): void {
   view.wave.root.position.set(frame.viewport.width / 2, (CARD.top + TIMER.h / 2) * scale);
 }
 
-function syncBanner(view: HudView, frame: HudFrame, scale: number): void {
-  const { round, timeSeconds, tunables } = frame.state;
-  const { banner } = view;
-  banner.root.visible = round.phase === "ended";
-  if (!banner.root.visible) return;
-  const label = roundResultLabel(round.winners);
-  if (banner.title.text !== label) {
-    // Set once per result: style writes re-render the text.
-    banner.title.text = label;
-    const winner = round.winners.length === 1 ? round.winners[0] : undefined;
-    banner.title.style.fill = winner === undefined ? GAME_PALETTE.ink : slotColor(winner);
-    banner.title.style.stroke = { width: winner === undefined ? 0 : 6, color: GAME_PALETTE.ink };
-  }
-  const locked = timeSeconds - (round.endedAt ?? timeSeconds) < tunables.match.restartLockSeconds;
-  banner.hint.text = locked ? "Final scores" : "Jump: rematch · Back (Q / ⌫ / B): lobby";
-  banner.root.scale.set(scale);
-  banner.root.position.set(frame.viewport.width / 2, frame.viewport.height / 2);
+/** "Ready…" until "GO!", then "GO!" for a moment, each popping in (round-flow D1). */
+function syncOpening(view: HudView, frame: HudFrame, scale: number): void {
+  const { state, viewport } = frame;
+  const { opening } = view;
+  const sinceGo = secondsSinceGo(state);
+  const ready = isReadyPhase(state);
+  opening.visible = state.round.goAt > 0 && sinceGo < OPENING.goSeconds;
+  if (!opening.visible) return;
+  const label = ready ? "Ready…" : "GO!";
+  if (opening.text !== label) opening.text = label;
+  opening.scale.set(scale * settlePopScale(ready ? state.timeSeconds : sinceGo, HUD_POP));
+  opening.position.set(viewport.width / 2, viewport.height * OPENING.y);
 }
 
 /** Draws the HUD for the latest state. Call once per rendered frame. */
@@ -450,5 +432,5 @@ export function syncHudView(view: HudView, frame: HudFrame): void {
   syncTimer(view, frame, scale);
   syncWave(view, frame, scale);
   syncCards(view, frame, scale);
-  syncBanner(view, frame, scale);
+  syncOpening(view, frame, scale);
 }

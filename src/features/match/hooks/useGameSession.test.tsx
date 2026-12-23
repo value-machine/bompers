@@ -11,6 +11,7 @@ import {
 } from "@/features/match/services/gameRenderer";
 import { REPEATED_ERROR_LIMIT } from "@/shared/services/frameGuard";
 import type { PauseLink } from "@/features/pause/api/pauseApi";
+import { useRoundResult } from "@/features/round-result/api/roundResultApi";
 
 // The session's loop is under test: the sim and the drawing are stand-ins (jsdom has no WebGL).
 vi.mock("@/features/match/services/gameRenderer", () => ({
@@ -21,10 +22,12 @@ vi.mock("@/features/match/services/gameRenderer", () => ({
 }));
 vi.mock("@/features/match/services/gameSim", () => ({
   createGameState: vi.fn(() => ({
-    round: { phase: "playing", endedAt: null },
+    round: { phase: "playing", endedAt: null, winners: [] },
     timeSeconds: 0,
     tunables: { match: { restartLockSeconds: 1 } },
     levelWarnings: [],
+    players: [{ slot: 0 }, { slot: 1 }],
+    survival: null,
   })),
   stepGame: vi.fn(),
 }));
@@ -34,9 +37,20 @@ vi.mock("@/features/match/services/matchSound", () => ({
 vi.mock("@/shared/utils/gameFont", () => ({ waitForGameFont: () => Promise.resolve() }));
 
 const SETUP = {
-  level: {},
+  level: { meta: { title: "A" } },
+  levelId: "a",
+  levels: [
+    { id: "a", level: { meta: { title: "A" } } },
+    { id: "b", level: { meta: { title: "B" } } },
+    { id: "c", level: { meta: { title: "C" } } },
+  ],
   tunables: { sim: { stepHz: 120, maxStepsPerFrame: 8 } },
-  inputSources: [{ kind: "keyboard", layout: "left" }, null, null, null],
+  inputSources: [
+    { kind: "keyboard", layout: "left" },
+    { kind: "keyboard", layout: "right" },
+    null,
+    null,
+  ],
 } as unknown as MatchSetup;
 
 /** A session on a real Pixi ticker, with frames driven by hand. */
@@ -54,13 +68,19 @@ async function startMatch() {
       open = true;
     }),
   };
-  const { unmount } = renderHookWithProviders(() =>
-    useGameSession(app, SETUP, { onExitToLobby: vi.fn(), pause })
-  );
+  const wins = new Map<string, number>();
+  const onLevelPlayed = vi.fn();
+  const { result, unmount } = renderHookWithProviders(() => {
+    const { levels, levelId } = SETUP;
+    const roundResult = useRoundResult({ levels, levelId, wins, onLevelPlayed });
+    useGameSession(app, SETUP, { onExitToLobby: vi.fn(), pause, result: roundResult.link });
+    return roundResult;
+  });
   await act(() => Promise.resolve());
   let time = 0;
-  const frame = (): void => ticker.update((time += 1000 / 60));
-  return { app, frame, pause, canvas, render, unmount };
+  const frame = (): void => act(() => ticker.update((time += 1000 / 60)));
+  const view = () => result.current.view;
+  return { app, frame, pause, canvas, render, unmount, view, onLevelPlayed };
 }
 
 beforeEach(() => {
@@ -143,7 +163,10 @@ describe("useGameSession and the browser", () => {
       round: { phase: string; endedAt: number };
       timeSeconds: number;
     };
-    Object.assign(state, { round: { phase: "ended", endedAt: 0 }, timeSeconds: 5 });
+    Object.assign(state, {
+      round: { phase: "ended", endedAt: 0, winners: [0] },
+      timeSeconds: 5,
+    });
     frame();
     vi.mocked(destroyGameRenderer).mockClear();
     vi.mocked(createGameState).mockImplementationOnce(() => {
@@ -173,5 +196,68 @@ describe("useGameSession and the browser", () => {
     unmount();
     canvas.dispatchEvent(new Event("webglcontextrestored"));
     expect(rebakeGameRenderer).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * Acceptance test of the round-flow lap, the end of a round (BRIEF.md § Success check): the wins
+ * so far show, left / right picks another level and jump plays it.
+ */
+describe("useGameSession round result (round-flow D2, D7)", () => {
+  const key = (type: "keydown" | "keyup", code: string): void =>
+    void window.dispatchEvent(new KeyboardEvent(type, { code }));
+  /** Ends the running round, won by P2, `seconds` ago. */
+  const endRound = (seconds: number): void => {
+    const state = vi.mocked(createGameState).mock.results.slice(-1)[0]?.value as object;
+    Object.assign(state, {
+      round: { phase: "ended", endedAt: 0, winners: [1] },
+      timeSeconds: seconds,
+    });
+  };
+
+  it("should play the level the players steer to when jump is pressed", async () => {
+    const { frame, view, onLevelPlayed } = await startMatch();
+    endRound(5);
+    frame();
+    expect(view()).toMatchObject({ title: "P2 wins!", sameLevel: true, unlocked: true });
+    expect(view()?.wins).toEqual([
+      { slot: 0, wins: 0 },
+      { slot: 1, wins: 1 },
+    ]);
+    key("keydown", "KeyD");
+    frame();
+    key("keyup", "KeyD");
+    expect(view()?.next?.id).toBe("b");
+    key("keydown", "KeyW");
+    frame();
+    key("keyup", "KeyW");
+    expect(view()).toBeNull();
+    expect(onLevelPlayed).toHaveBeenCalledWith("b");
+    expect(createGameState).toHaveBeenLastCalledWith(
+      expect.objectContaining({ level: { meta: { title: "B" } }, opensReady: true })
+    );
+  });
+
+  it("should change nothing when a stick and jump are still held from the fight", async () => {
+    const { frame, view, onLevelPlayed } = await startMatch();
+    key("keydown", "KeyD");
+    key("keydown", "KeyW");
+    frame();
+    endRound(0.5);
+    frame();
+    expect(view()?.unlocked).toBe(false);
+    endRound(5);
+    for (let i = 0; i < 5; i += 1) frame();
+    expect(view()).toMatchObject({ sameLevel: true, unlocked: true });
+    expect(onLevelPlayed).not.toHaveBeenCalled();
+    key("keyup", "KeyD");
+    key("keyup", "KeyW");
+  });
+
+  it("should count a win once when the result stays on screen", async () => {
+    const { frame, view } = await startMatch();
+    endRound(5);
+    for (let i = 0; i < 5; i += 1) frame();
+    expect(view()?.wins[1]).toEqual({ slot: 1, wins: 1 });
   });
 });

@@ -1,6 +1,6 @@
 import type { MenuInput, PlayerInputs, SlotSources } from "@/shared/types/gameInput.types";
 import { INPUT_DEVICES, inputSourceKey } from "@/shared/utils/gameInputMapping";
-import type { PauseLink } from "@/features/pause/types/pause.types";
+import type { PauseButton, PauseLink } from "@/features/pause/types/pause.types";
 import {
   gateHeldInputs,
   heldGateOf,
@@ -19,6 +19,8 @@ export interface UnpausedFrame {
   inputs: PlayerInputs;
   /** Any device newly pressed back (round-end: to the lobby). */
   back: boolean;
+  /** Fresh right presses minus left ones of the match's devices (round-end: the level choice). */
+  steer: number;
   /** First frame after the menu closed: the caller restarts its step clock. */
   resumed: boolean;
 }
@@ -31,6 +33,9 @@ const playingDevices = (sources: SlotSources): boolean[] => {
 
 const backPressed = (menus: readonly MenuInput[], previous: readonly MenuInput[]): boolean =>
   menus.some((menu, index) => menu.back && previous[index]?.back !== true);
+
+const steerOf = (presses: readonly PauseButton[]): number =>
+  presses.reduce((sum, one) => sum + (one === "right" ? 1 : one === "left" ? -1 : 0), 0);
 
 /**
  * Reads each frame's match input through the pause menu (pause D1, D2, D6): a pause press of
@@ -60,6 +65,7 @@ export function createPausableInput(
     const inputs = input.sample();
     const menus = input.sampleMenus();
     const back = backPressed(menus, previousMenus);
+    const steer = steerOf(pausePressesOf(menus, previousMenus, playing));
     const held = holds(inputs, menus);
     previousMenus = menus;
     if (held) {
@@ -71,6 +77,6 @@ export function createPausableInput(
     if (resumed) gate = heldGateOf(inputs);
     const gated = gateHeldInputs(gate, inputs);
     gate = gated.gate;
-    return { inputs: gated.inputs, back, resumed };
+    return { inputs: gated.inputs, back, steer, resumed };
   };
 }
