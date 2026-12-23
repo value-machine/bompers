@@ -157,3 +157,13 @@ export function installMatchMediaMock(prefersDark = false): MatchMediaController
     listenerCount: () => listeners.size,
   };
 }
+
+/** Hides or shows the page as a tab switch does; `resetPageHidden` gives jsdom's own value back. */
+export function setPageHidden(hidden: boolean): void {
+  Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+  document.dispatchEvent(new Event("visibilitychange"));
+}
+
+export function resetPageHidden(): void {
+  Reflect.deleteProperty(document, "hidden");
+}

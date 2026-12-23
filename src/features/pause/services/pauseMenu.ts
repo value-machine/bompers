@@ -41,6 +41,8 @@ const VOLUME_CHANNEL: Partial<Record<PauseRow, SoundChannel>> = {
   sfxVolume: "sfx",
 };
 
+const OPENED_PAUSE_MENU: PauseMenuState = { open: true, cursor: 0 };
+
 const close = (state: PauseMenuState): PauseResult => ({
   state: { ...state, open: false },
   effect: { type: "resume" },
@@ -65,7 +67,7 @@ const STEP_OF: Partial<Record<PauseButton, 1 | -1>> = { up: -1, down: 1, left: -
 function press(state: PauseMenuState, button: PauseButton): PauseResult {
   if (!state.open) {
     return button === "pause"
-      ? { state: { open: true, cursor: 0 }, effect: null }
+      ? { state: OPENED_PAUSE_MENU, effect: null }
       : { state, effect: null };
   }
   const row = PAUSE_ROWS[state.cursor] ?? "resume";
@@ -82,6 +84,8 @@ function press(state: PauseMenuState, button: PauseButton): PauseResult {
 /** The pause menu's state machine: pure, so pads, keys and the pointer share it. */
 export function reducePauseMenu(state: PauseMenuState, action: PauseAction): PauseResult {
   switch (action.type) {
+    case "open":
+      return { state: state.open ? state : OPENED_PAUSE_MENU, effect: null };
     case "press":
       return press(state, action.button);
     case "activate":
