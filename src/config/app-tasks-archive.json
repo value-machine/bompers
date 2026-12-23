@@ -583,5 +583,15 @@
     "title": "Concept (not ready for dev): bomb survival mode",
     "description": "Owner concept, from their own LittleBigPlanet bomb-survival levels. A co-op survival mode: different kinds of bombs fall from the sky; the score rises with time survived; players share a limited number of lives and the run ends when everyone is out; the level is destructible, so the falling bombs break it down as the run goes on. Fits what bompers already has: destructible terrain, rockets and blast craters, sky drops (crate drop points), lives and respawn, physics objects. Open questions before refining: bomb kinds and their tells, difficulty ramp, scoring (time, combos, near misses), shared vs per-player lives, whether it is a match setting or its own mode, which levels suit it, and how it is taught in the level prompt. Status: concept only; refine with the owner before any build. Result: shipped as the survival rule and Bomb Meadow.",
     "status": "done"
+  },
+  {
+    "title": "Performance: the worst frames, measured",
+    "description": "Landed in #174 (benchmark and frost redraw), #176 (only changed terrain tiles redrawn) and #177 (cheaper burn-out upkeep). Left out on purpose: the scorch layer scans the whole grid on every fire change (about 1 ms on most fire frames, little for the worst frame). Not measured with a GPU.",
+    "status": "done"
+  },
+  {
+    "title": "Computer players, step 1: a brain that plays the sim",
+    "description": "Landed in #178 (`bots`, `bot-soak`, `pnpm soak:bots`) and #179 (jumping off a ball). First balance table: `src/features/bot-soak/README.md`.",
+    "status": "done"
   }
 ]
