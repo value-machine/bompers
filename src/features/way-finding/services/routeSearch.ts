@@ -1,0 +1,169 @@
+import type { Vec2 } from "@/shared/types/gameGeometry.types";
+import { isSolidAt, type TerrainGrid } from "@/features/arena/api/arenaApi";
+import { placesAt, resetPlace, type RouteMap } from "@/features/way-finding/services/routePlaces";
+import type { Footing, Forecast } from "@/features/way-finding/types/wayFinding.types";
+
+/**
+ * How long the way to a goal is from every place on the route map: one search from the goal
+ * outward, kept while the map stays the same. A bot then only asks which of its moves ends at the
+ * place with the shortest way left.
+ */
+
+/** Climbing and dropping speeds behind `travelSeconds`, units / s. */
+const CLIMB_SPEED = 350;
+const DROP_SPEED = 1500;
+/** A pickup is reached from places this near: a run and a jump. */
+const REACH = { aside: 110, above: 250, below: 40 } as const;
+/** A place to stand counts as that place within this distance. */
+const STAND_REACH = 40;
+/** Seconds between two readings of a map that is changing. */
+const REFRESH_SECONDS = 0.25;
+const SIGHT_STEP = 8;
+
+export interface RouteGoal {
+  /** A pickup's centre, or a body centre to stand at. */
+  at: Vec2;
+  /** Passing through is enough. */
+  touch: boolean;
+}
+
+/** The ways to one goal. */
+export interface Route {
+  /** Seconds from a place to stand; null when no way is known. */
+  from: (footing: Footing) => number | null;
+  /** Seconds left after a move ended there; null when no way is known. */
+  after: (end: Forecast) => number | null;
+}
+
+/** A rough "how long from here to there" as the crow runs and climbs. */
+export function travelSeconds(from: Vec2, to: Vec2, runSpeed: number): number {
+  const climb = from.y - to.y;
+  return (
+    Math.abs(to.x - from.x) / runSpeed + (climb > 0 ? climb / CLIMB_SPEED : -climb / DROP_SPEED)
+  );
+}
+
+interface Reading {
+  version: number;
+  at: number;
+  /** Links the other way round: who leads to each place. */
+  incoming: { from: number; cost: number }[][];
+  routes: Map<string, Float64Array>;
+}
+
+const readings = new WeakMap<RouteMap, Reading>();
+
+/** The map as it was read last: fresh when it changed, but not more often than it helps. */
+function readingOf(map: RouteMap): Reading {
+  const known = readings.get(map);
+  if (known) {
+    const isNew = map.version !== known.version && map.workedAt - known.at >= REFRESH_SECONDS;
+    if (!isNew) return known;
+  }
+  const incoming: Reading["incoming"] = map.places.map(() => []);
+  map.places.forEach((place, from) => {
+    if (!place.alive) return;
+    for (const { to, cost } of place.links) {
+      if (map.places[to]!.alive) incoming[to]!.push({ from, cost });
+    }
+  });
+  const reading = { version: map.version, at: map.workedAt, incoming, routes: new Map() };
+  readings.set(map, reading);
+  return reading;
+}
+
+function isInSight(map: RouteMap, from: Vec2, to: Vec2): boolean {
+  const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / SIGHT_STEP);
+  for (let i = 1; i < steps; i += 1) {
+    const k = i / steps;
+    const at = { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
+    if (isSolidAt(map.still, at.x, at.y)) return false;
+  }
+  return true;
+}
+
+const bodyCentre = (map: RouteMap, { x, y }: Vec2): Vec2 => ({
+  x,
+  y: y - map.tunables.player.height / 2,
+});
+
+/** The places a goal is reached from. */
+function placesBy(map: RouteMap, { at, touch }: RouteGoal): number[] {
+  const near = touch ? REACH : { aside: STAND_REACH, above: STAND_REACH, below: STAND_REACH };
+  const reached: number[] = [];
+  let nearest = { index: -1, distance: Infinity };
+  map.places.forEach((place, index) => {
+    if (!place.alive || place.reset || place.part >= 0) return;
+    const centre = bodyCentre(map, place);
+    const up = centre.y - at.y;
+    const aside = Math.abs(centre.x - at.x);
+    const distance = aside + Math.abs(up) * 1.5;
+    const isNear = aside <= near.aside && up <= near.above && up >= -near.below;
+    if (isNear && isInSight(map, centre, at)) reached.push(index);
+    if (distance < nearest.distance) nearest = { index, distance };
+  });
+  return reached.length > 0 || nearest.index < 0 ? reached : [nearest.index];
+}
+
+/** Seconds from every place to the goal (Infinity: no way), from the goal outward. */
+function searchFrom(map: RouteMap, reading: Reading, goal: RouteGoal): Float64Array {
+  const seconds = new Float64Array(reading.incoming.length).fill(Infinity);
+  const queue: number[] = [];
+  const { runSpeed } = map.tunables.player;
+  for (const index of placesBy(map, goal)) {
+    if (index >= seconds.length) continue;
+    seconds[index] = travelSeconds(bodyCentre(map, map.places[index]!), goal.at, runSpeed);
+    queue.push(index);
+  }
+  for (let i = 0; i < queue.length; i += 1) {
+    const to = queue[i]!;
+    for (const { from, cost } of reading.incoming[to]!) {
+      const way = seconds[to]! + cost;
+      if (way >= seconds[from]! - 1e-9) continue;
+      seconds[from] = way;
+      queue.push(from);
+    }
+  }
+  return seconds;
+}
+
+const finite = (seconds: number): number | null => (Number.isFinite(seconds) ? seconds : null);
+
+/** The ways to `goal` over the map as it is now. */
+export function routeTo(map: RouteMap, goal: RouteGoal): Route {
+  const reading = readingOf(map);
+  const key = `${Math.round(goal.at.x / 8)}:${Math.round(goal.at.y / 8)}:${goal.touch}`;
+  let seconds = reading.routes.get(key);
+  if (!seconds) {
+    seconds = searchFrom(map, reading, goal);
+    reading.routes.set(key, seconds);
+  }
+  const known = seconds;
+  const { runSpeed } = map.tunables.player;
+  const from = (footing: Footing): number | null => {
+    let best = Infinity;
+    for (const index of placesAt(map, footing)) {
+      const walk = Math.abs(map.places[index]!.x - footing.x) / runSpeed;
+      best = Math.min(best, (known[index] ?? Infinity) + walk);
+    }
+    return finite(best);
+  };
+  return {
+    from,
+    after: ({ footing, reset }) => {
+      if (footing) return from(footing);
+      const place = reset && resetPlace(map, reset);
+      return place === null ? null : finite(known[place] ?? Infinity);
+    },
+  };
+}
+
+/** The ground a thing falling at `at` lands on; null when there is none. */
+export function landingBelow(terrain: TerrainGrid, at: Vec2): Vec2 | null {
+  const size = terrain.cellSize;
+  const bottom = terrain.heightCells * size;
+  for (let y = Math.max(0, at.y); y < bottom; y += size) {
+    if (isSolidAt(terrain, at.x, y)) return { x: at.x, y: Math.floor(y / size) * size };
+  }
+  return null;
+}

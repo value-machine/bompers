@@ -1,9 +1,10 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import { hurtCenter } from "@/features/player/api/playerApi";
-import { travelSeconds } from "@/features/bots/services/botMoves";
+import { landingBelow } from "@/features/way-finding/api/wayFindingApi";
 import type { BotSelf, BotView } from "@/features/bots/services/botView";
 import { weaponUse } from "@/features/bots/services/botWeapons";
-import type { BotGoal, BotMemory, SeenRival, Sighting } from "@/features/bots/types/bots.types";
+import type { BotMemory } from "@/features/bots/services/botMemory";
+import type { BotGoal, SeenRival, Sighting } from "@/features/bots/types/bots.types";
 
 /**
  * What a bot is after: the thing that is worth most for the time it takes to reach. Pickups and
@@ -11,7 +12,14 @@ import type { BotGoal, BotMemory, SeenRival, Sighting } from "@/features/bots/ty
  */
 
 /** Worth in seconds of travel: it goes this much out of its way for each. */
-const WORTH = { weapon: 4, orb: 2, healthPerChunk: 1.2, armedFight: 2.5, unarmedFight: 1 } as const;
+const WORTH = {
+  weapon: 4,
+  orb: 2,
+  healthPerChunk: 1.2,
+  armedFight: 2.5,
+  unarmedFight: 1,
+  refuge: 1,
+} as const;
 /** A goal it already has is worth this much more, so it does not dither between two. */
 const KEEP_WORTH = 0.4;
 /** Stand-off places stay this far inside the level's sides. */
@@ -24,13 +32,13 @@ interface Wish extends BotGoal {
 const crateWishes = (view: BotView, self: BotSelf): Wish[] =>
   self.fighter.weapon
     ? []
-    : view.collectibles.crates.list.map((crate) => ({
-        key: `crate:${crate.id}`,
-        // It waits below a crate that still falls.
-        at: { x: crate.x, y: (crate.grounded ? crate.y : Math.max(crate.y, self.player.y)) - 10 },
-        touch: true,
-        worth: WORTH.weapon,
-      }));
+    : view.collectibles.crates.list.flatMap((crate) => {
+        // A crate that still falls it waits for where it will land.
+        const at = crate.grounded ? crate : landingBelow(view.arena.terrain, crate);
+        if (!at) return [];
+        const middle = { x: at.x, y: at.y - 10 };
+        return [{ key: `crate:${crate.id}`, at: middle, touch: true, worth: WORTH.weapon }];
+      });
 
 const orbWishes = (view: BotView): Wish[] =>
   // Survival counts seconds survived only.
@@ -88,7 +96,11 @@ const rivalWishes = (
 export function chooseGoal(
   view: BotView,
   self: BotSelf,
-  mind: Pick<BotMemory, "standOff" | "goal" | "givenUp"> & { sighting: Sighting | null }
+  mind: Pick<BotMemory, "standOff" | "goal" | "givenUp"> & {
+    sighting: Sighting | null;
+    /** Seconds to a goal by the way it would take. */
+    secondsTo: (goal: BotGoal) => number;
+  }
 ): BotGoal {
   const from = hurtCenter(self.player);
   const wishes = [
@@ -104,7 +116,7 @@ export function chooseGoal(
   for (const { worth, ...goal } of wishes) {
     if (isGivenUp(goal.key)) continue;
     const kept = goal.key === mind.goal?.key ? KEEP_WORTH : 0;
-    const value = worth + kept - travelSeconds(from, goal.at, view.tunables.player.runSpeed);
+    const value = worth + kept - mind.secondsTo(goal);
     if (value > bestValue) [best, bestValue] = [goal, value];
   }
   return best;

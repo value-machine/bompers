@@ -4,7 +4,8 @@ import { isFrozen } from "@/features/ice/api/iceApi";
 import { hasClearLine, type BotSelf, type BotView } from "@/features/bots/services/botView";
 import { canDive, diveIsLethal } from "@/features/bots/services/botMoves";
 import { weaponUse, type WeaponUse } from "@/features/bots/services/botWeapons";
-import type { BotMemory, SeenRival, Sighting } from "@/features/bots/types/bots.types";
+import type { BotMemory } from "@/features/bots/services/botMemory";
+import type { SeenRival, Sighting } from "@/features/bots/types/bots.types";
 
 /**
  * Aim and trigger. The bot aims at where it believes its nearest visible rival is (seen late,

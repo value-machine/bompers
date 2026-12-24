@@ -6,31 +6,36 @@ A computer player. `botInput(view, slot, memory)` returns the `PlayerInput` a pe
 
 ## Structure
 
-| Layer    | Path                        | Purpose                                                                                      |
-| -------- | --------------------------- | -------------------------------------------------------------------------------------------- |
-| Types    | `types/bots.types.ts`       | `BotMemory` (plain values, seeded random state included), `BotProfile`, goal, move, sighting |
-| Services | `services/botBrain.ts`      | `createBotMemory({ skill, seed })`, `botInput`: mood → attack → decision → dodge → buttons   |
-| Services | `services/botView.ts`       | `BotView`: the slices a bot reads; own blob, rivals, line of sight                           |
-| Services | `services/botProfile.ts`    | Skill 0–1 → reaction time, decision interval, aim error, lead, trigger gap, dodge chance     |
-| Services | `services/botPerception.ts` | Sightings of rivals, read one reaction time late                                             |
-| Services | `services/moveForecast.ts`  | Where a move would end: a coarse blob run forward over the live terrain                      |
-| Services | `services/botMoves.ts`      | The moves a player could make now, each forecast and scored                                  |
-| Services | `services/botGoals.ts`      | What it is after: crate, orb, health, a rival at its weapon's range                          |
-| Services | `services/botWeapons.ts`    | Each weapon's distances and whether the trigger is held                                      |
-| Services | `services/botAttack.ts`     | Aim and trigger; headbutt when unarmed or the rival is frozen                                |
-| API      | `api/botsApi.ts`            | `botInput`, `createBotMemory`, `BotView`, `BotMemory`                                        |
+| Layer    | Path                        | Purpose                                                                                  |
+| -------- | --------------------------- | ---------------------------------------------------------------------------------------- |
+| Types    | `types/bots.types.ts`       | `BotProfile`, goal, move, sighting                                                       |
+| Services | `services/botBrain.ts`      | `botInput`: mood → attack → decision → dodge → buttons                                   |
+| Services | `services/botMemory.ts`     | `createBotMemory`, `BotMemory`: plain values a bot remembers between two steps           |
+| Services | `services/botView.ts`       | `BotView`: the slices a bot reads; own blob, rivals, line of sight                       |
+| Services | `services/botProfile.ts`    | Skill 0–1 → reaction time, decision interval, aim error, lead, trigger gap, dodge chance |
+| Services | `services/botPerception.ts` | Sightings of rivals, read one reaction time late                                         |
+| Services | `services/botMoves.ts`      | The moves a player could make now, each forecast and scored by the way left after it     |
+| Services | `services/botGoals.ts`      | What it is after: crate, orb, health, a rival at its weapon's range                      |
+| Services | `services/botWeapons.ts`    | Each weapon's distances and whether the trigger is held                                  |
+| Services | `services/botAttack.ts`     | Aim and trigger; headbutt when unarmed or the rival is frozen                            |
+| API      | `api/botsApi.ts`            | `botInput`, `createBotMemory`, `BotView`, `BotMemory`                                    |
 
 ## Dependencies
 
 - Types and queries of `arena`, `player`, `combat`, `dive`, `fire`, `blob-fire`, `ice`, `bombs`, `collectibles`, `fixed-pickups` through their `api/` files. Shared: `PlayerInput`, `nextRandom`, `fallSpeed`, tunables.
 - Not `match`: `GameState` fits `BotView` as it is, so match uses bots (through `computer-players`) without an import cycle. In this feature only the test runs a real round.
+- `way-finding`: where a move ends, and the way to a goal.
 - Used by `computer-players` and `bot-soak`.
 
 ## Decisions
 
 - A bot returns the shared `PlayerInput`; there is no separate bot input. The director's `BotInput` is a partial for its scripts and stays there (bot-brain D1).
 - It reads slices, not match's `GameState` (bot-brain D2).
-- Local rules, no pathfinder: a move that ends off the map loses to any that does not, so edges and blown-out holes need no rule of their own (bot-brain D4).
+- It picks the move that leaves the shortest way to its goal, over `way-finding`'s route map (bot-levels D1, replaces bot-brain D4 "no pathfinder"). A move that ends off the map loses to any that does not, so edges and blown-out holes need no rule of their own.
+- It has seen the moving parts go round: it knows where they will be, and leaves a place where one would crush it.
+- On slippery ground standing about costs it more than starting to walk, and it keeps to the side it chose: a start gains so little there that two bots once stood facing each other for good.
+- It gets out from under a falling bomb: a move that ends where one is about to go off costs it. It fights on a survival round as on any other: the last blob standing wins (bot-levels D3).
+- It weighs its moves over four sim steps, an equal count in each, from where it will be when it has chosen. On the ground bots take turns, so two never think in the same step; in the air they do not wait (bot-levels D5).
 - Skill is one number, 0–1 (bot-brain D5).
 - Rivals are seen late; its own blob, the ground, crates, orbs and rockets' positions are read fresh, and a rocket counts only once it has flown for a reaction time (bot-brain D6).
 - It never holds respawn, so the soak sees stuck states instead of having them cleaned up (bot-brain D8).
@@ -38,6 +43,6 @@ A computer player. `botInput(view, slot, memory)` returns the `PlayerInput` a pe
 
 ## Known limits
 
-- It knows nothing about moving parts' motion, balls or karts: pistons crush it, and it learns of a ball or kart only by running into it. It never drives.
-- Without a pathfinder it gives up on a pickup it gets no closer to for 1.6 s and wanders for a moment. See the levels it plays badly in `src/features/bot-soak/README.md`.
+- It learns of a ball or kart only by running into it: a run that moved it less than 4 units since the last decision is blocked, and it jumps over, also off a ball it rests on. It never drives, and never rolls on purpose.
+- A pickup it gets no closer to for 1.6 s (longer where moving parts go round) it gives up on, and wanders for a moment.
 - It never crouches, though a crouch takes no damage from a one-chunk hit, and never rocket-jumps.

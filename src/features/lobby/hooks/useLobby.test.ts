@@ -1,8 +1,13 @@
 import { act } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderHookWithProviders } from "tests/test-utils";
 import type { LevelLibraryEntry } from "@/features/level-file/api/levelFileApi";
 import { useLobby } from "@/features/lobby/hooks/useLobby";
+
+// The mechanism is tested on its own closed levels: the real list changes with what bots can play.
+vi.mock("@/features/lobby/services/peopleOnlyLevels", () => ({
+  PEOPLE_ONLY_LEVELS: new Set(["closed-a", "closed-b"]),
+}));
 
 const entry = (
   levelId: string,
@@ -15,11 +20,11 @@ const entry = (
   }) as unknown as LevelLibraryEntry;
 
 const LEVELS = [
-  entry("tree-grove"),
+  entry("closed-a"),
   entry("start-arena"),
-  entry("bomb-meadow"),
+  entry("closed-b"),
   // A player's own copy of a people-only level was never measured: it stays open.
-  entry("tree-grove", "imported"),
+  entry("closed-a", "imported"),
 ];
 
 const joinWith = (computers: number) => {
@@ -43,7 +48,7 @@ describe("useLobby match setup with computers", () => {
     expect(setup?.levelId).toBe("built-in:start-arena");
     expect(setup?.levels.map(({ id }) => id)).toEqual([
       "built-in:start-arena",
-      "imported:tree-grove",
+      "imported:closed-a",
     ]);
     expect(setup?.computers).toEqual({ slots: [1, 2], skill: 0.5 });
     expect(setup?.inputSources).toEqual([{ kind: "keyboard", layout: "left" }, null, null, null]);
@@ -51,7 +56,7 @@ describe("useLobby match setup with computers", () => {
 
   it("should offer every level when only people play", () => {
     const setup = joinWith(0);
-    expect(setup?.levelId).toBe("built-in:tree-grove");
+    expect(setup?.levelId).toBe("built-in:closed-a");
     expect(setup?.levels).toHaveLength(4);
     expect(setup?.computers?.slots).toEqual([]);
   });

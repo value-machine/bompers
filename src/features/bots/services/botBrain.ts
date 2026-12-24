@@ -1,16 +1,36 @@
 import type { PlayerInput } from "@/shared/types/gameInput.types";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import { EMPTY_PLAYER_INPUT } from "@/shared/utils/gameInputMapping";
-import { hashSeed, nextRandom } from "@/shared/utils/seededRandom";
+import { nextRandom } from "@/shared/utils/seededRandom";
 import { isFrozen } from "@/features/ice/api/iceApi";
 import { hurtCenter } from "@/features/player/api/playerApi";
 import { chooseAttack, type Attack } from "@/features/bots/services/botAttack";
 import { chooseGoal } from "@/features/bots/services/botGoals";
-import { DETOUR_KEY, chooseMove, jumpOver } from "@/features/bots/services/botMoves";
+import {
+  DETOUR_KEY,
+  NO_WAY_COST,
+  THINKING_STEPS,
+  canJump,
+  chosenMove,
+  climbOn,
+  diveReadyIn,
+  jumpOver,
+  startThinking,
+  think,
+} from "@/features/bots/services/botMoves";
 import { noticedSighting, rememberSighting } from "@/features/bots/services/botPerception";
-import { botProfile } from "@/features/bots/services/botProfile";
 import { selfIn, type BotSelf, type BotView } from "@/features/bots/services/botView";
-import type { BotGoal, BotMemory, BotMove, Sighting } from "@/features/bots/types/bots.types";
+import {
+  footingAt,
+  landingBelow,
+  noteThinking,
+  routeMapOf,
+  routeTo,
+  travelSeconds,
+  type RouteMap,
+} from "@/features/way-finding/api/wayFindingApi";
+import { RESTING, type BotMemory, type BotThought } from "@/features/bots/services/botMemory";
+import type { BotGoal, BotMove, Sighting } from "@/features/bots/types/bots.types";
 
 /**
  * The computer player: `botInput(view, slot, memory)` gives the `PlayerInput` a person in that
@@ -28,8 +48,6 @@ const GIVE_UP_SECONDS = 12;
 const DETOUR_ARRIVED = 40;
 /** A run that moved it less than this since the last decision is blocked. */
 const BLOCKED_DISTANCE = 4;
-/** Airborne yet falling slower than this: it lies on something the ground test does not count. */
-const WEDGED_FALL_SPEED = 60;
 /** Armed on the ground, it rises this long before a mid-air headbutt press. */
 const RISE_SECONDS = 0.1;
 const DETOUR_SECONDS = { min: 1.2, max: 3 } as const;
@@ -41,30 +59,6 @@ const MASH_SECONDS = 0.1;
 const DODGE_DISTANCE = 50;
 const DODGE_SECONDS = 0.45;
 const DODGE_JUMP_HOLD = 0.3;
-
-const RESTING: BotMove = { moveX: 0, jumpUntil: 0, dive: null };
-
-/** A fresh memory: `skill` 0 (easiest) … 1 (hardest); the same seed plays the same way. */
-export function createBotMemory({ skill, seed }: { skill: number; seed: number }): BotMemory {
-  return {
-    profile: botProfile(skill),
-    rngState: hashSeed(`bot:${seed}`),
-    sightings: [],
-    nextDecisionAt: 0,
-    move: RESTING,
-    goal: null,
-    givenUp: [],
-    lastX: Infinity,
-    bestCost: Infinity,
-    bestCostAt: 0,
-    detour: null,
-    aimError: 0,
-    standOff: 0.5,
-    nextMoodAt: 0,
-    triggerAt: 0,
-    judgedRocketId: 0,
-  };
-}
 
 /** Draws from the memory's random state; read `state` back when done. */
 interface Dice {
@@ -89,6 +83,7 @@ interface Turn {
   self: BotSelf;
   dice: Dice;
   sighting: Sighting | null;
+  map: RouteMap;
 }
 
 /** A new aim error and stand-off distance now and then. */
@@ -118,6 +113,10 @@ function giveUp(memory: BotMemory, goal: BotGoal, now: number): BotMemory {
   return { ...memory, givenUp: [...still, { key: goal.key, until: now + GIVE_UP_SECONDS }] };
 }
 
+/** How long it may go without getting closer: a moving part comes round in its own time. */
+const patience = ({ view }: Turn): number =>
+  NO_PROGRESS_SECONDS + Math.max(0, ...view.arena.terrain.movers.map((m) => m.motion.periodS));
+
 /** Notes how close the bot is to its goal; long without getting closer, it starts a detour. */
 function trackProgress(
   memory: BotMemory,
@@ -131,7 +130,7 @@ function trackProgress(
     return { ...memory, goal: now.goal, bestCost: now.cost, bestCostAt: timeSeconds };
   }
   const next = { ...memory, goal: now.goal };
-  if (timeSeconds - memory.bestCostAt < NO_PROGRESS_SECONDS) return next;
+  if (timeSeconds - memory.bestCostAt < patience(turn)) return next;
   return startDetour(giveUp(next, now.goal, timeSeconds), turn);
 }
 
@@ -143,40 +142,96 @@ function currentDetour({ detour }: BotMemory, { view, self }: Turn): BotMemory["
 
 /**
  * It ran since the last decision and got nowhere: something it cannot forecast (a ball, a kart) is
- * in the way. On the ground it jumps over; held up in the air it wriggles either way.
+ * in the way. On the ground or on a ball it jumps over; held up in the air it wriggles either way.
  */
 function getPast(memory: BotMemory, { view, self, dice }: Turn): BotMove | null {
   const { player } = self;
+  const { lastAt } = memory;
+  // Its speed is no sign: wedged between two balls it falls on the spot.
   const isBlocked =
     memory.move.moveX !== 0 &&
-    Math.abs(player.x - memory.lastX) < BLOCKED_DISTANCE &&
-    Math.abs(player.vy) < WEDGED_FALL_SPEED;
+    lastAt !== null &&
+    Math.hypot(player.x - lastAt.x, player.y - lastAt.y) < BLOCKED_DISTANCE;
   if (!isBlocked) return null;
-  if (player.grounded) return jumpOver(view, player, memory.move.moveX);
+  if (canJump(player)) return jumpOver(view, player, memory.move.moveX);
   return { ...RESTING, moveX: dice.between(-1, 1) < 0 ? -1 : 1 };
 }
 
-/** Decides where to go and with which move, once per decision interval. */
-function decide(memory: BotMemory, turn: Turn, engaged: boolean): BotMemory {
+/** Seconds to a goal by the shortest known way; as the crow flies and dear when it knows none. */
+function secondsTo(goal: BotGoal, { view, self, map }: Turn): number {
+  const { player } = self;
+  const { terrain } = view.arena;
+  const below = player.grounded ? player : (landingBelow(terrain, player) ?? player);
+  const way = routeTo(map, goal).from(footingAt(terrain, below));
+  if (way !== null) return way;
+  return travelSeconds(hurtCenter(player), goal.at, view.tunables.player.runSpeed) + NO_WAY_COST;
+}
+
+/** A headbutt it can follow with another (it touched a reset) is flown out first. */
+const isFlyingOn = ({ view, self: { player } }: Turn): boolean =>
+  !player.grounded &&
+  (view.dive.motions[player.id]?.phase ?? "idle") !== "idle" &&
+  diveReadyIn(view, player) !== null;
+
+/**
+ * On the ground bots take turns to think, so two of them do not weigh moves in the same step
+ * (with four, the first and the last share a turn). In the air there is no time to wait for it.
+ */
+const THINKING_TURNS = 3;
+
+/** It is time to decide: in the air when due, on the ground at the turn nearest to that. */
+function mayThink(memory: BotMemory, { view, self }: Turn): boolean {
+  if (!self.player.grounded) return view.timeSeconds >= memory.nextDecisionAt;
+  const { stepHz } = view.tunables.sim;
+  const round = THINKING_STEPS * THINKING_TURNS;
+  const turn = (self.player.slot % THINKING_TURNS) * THINKING_STEPS;
+  const isDue = view.timeSeconds >= memory.nextDecisionAt - round / stepHz / 2;
+  return isDue && Math.round(view.timeSeconds * stepHz) % round === turn;
+}
+
+/** Decides where to go, and lists the moves to weigh for it. */
+function startDecision(memory: BotMemory, turn: Turn, engaged: boolean): BotMemory {
   const { view, self, sighting } = turn;
   const now = view.timeSeconds;
-  if (now < memory.nextDecisionAt) return memory;
-  const goal = chooseGoal(view, self, { ...memory, sighting });
+  const wayTo = (goal: BotGoal): number => secondsTo(goal, turn);
+  const goal = chooseGoal(view, self, { ...memory, sighting, secondsTo: wayTo });
   const detour = currentDetour(memory, turn);
   const heading = detour ? { key: DETOUR_KEY, at: detour.at, touch: false } : goal;
-  const choice = chooseMove({ view, self, goal: heading }, memory.profile);
-  const move = getPast(memory, turn) ?? choice.move;
-  const jumpUntil = self.player.grounded
-    ? move.jumpUntil
-    : Math.max(move.jumpUntil, memory.move.jumpUntil);
+  const past = getPast(memory, turn);
+  const { decisionSeconds } = memory.profile;
   const decided: BotMemory = {
     ...memory,
     detour,
-    move: { ...move, jumpUntil },
-    lastX: self.player.x,
-    nextDecisionAt: now + memory.profile.decisionSeconds,
+    move: past ?? memory.move,
+    thought: past ? null : startThinking(view, self, { ...memory, heading }),
+    lastAt: { x: self.player.x, y: self.player.y },
+    // Turns come at set steps: what one decision waited too long, the next one gets back.
+    nextDecisionAt: Math.max(memory.nextDecisionAt, now - decisionSeconds) + decisionSeconds,
   };
-  return detour ? decided : trackProgress(decided, { goal, cost: choice.cost, engaged }, turn);
+  return detour ? decided : trackProgress(decided, { goal, cost: wayTo(goal), engaged }, turn);
+}
+
+/** Weighs a share of the moves; with the last share it takes the best one up. */
+function goOnThinking(memory: BotMemory, thought: BotThought, turn: Turn): BotMemory {
+  const { view, self, map } = turn;
+  noteThinking(map);
+  const next = think(thought, { view, self, route: routeTo(map, thought.heading) });
+  if (next.weighed < next.choices.length) return { ...memory, thought: next };
+  const move = chosenMove(next, self.player);
+  if (!move) return { ...memory, thought: null, nextDecisionAt: view.timeSeconds };
+  const jumpUntil = self.player.grounded
+    ? move.jumpUntil
+    : Math.max(move.jumpUntil, memory.move.jumpUntil);
+  return { ...memory, thought: null, move: { ...move, jumpUntil } };
+}
+
+/** Where to go and with which move: decided once per decision interval, over a few steps. */
+function decide(memory: BotMemory, turn: Turn, engaged: boolean): BotMemory {
+  const climb = climbOn(turn.view, turn.self.player, memory.move);
+  if (climb) return { ...memory, thought: null, move: climb };
+  const canStart = !memory.thought && mayThink(memory, turn) && !isFlyingOn(turn);
+  const next = canStart ? startDecision(memory, turn, engaged) : memory;
+  return next.thought ? goOnThinking(next, next.thought, turn) : next;
 }
 
 /** Jumps for a rocket it has noticed coming at it, if its skill lets it; decided once per rocket. */
@@ -203,7 +258,9 @@ function dodge(memory: BotMemory, { view, self, dice }: Turn): BotMemory {
 function followAttack(memory: BotMemory, attack: Attack, { view, dice }: Turn): BotMemory {
   if (!attack.fired) return memory;
   const triggerAt = view.timeSeconds + dice.between(0, memory.profile.triggerGapSeconds);
-  const move = attack.bash ? { ...memory.move, dive: attack.bash } : memory.move;
+  const move = attack.bash
+    ? { ...memory.move, dive: { direction: attack.bash, at: view.timeSeconds } }
+    : memory.move;
   return { ...memory, triggerAt, move };
 }
 
@@ -222,7 +279,7 @@ function pressDive(
     return { memory, buttons: { jump: !player.grounded || !player.prevJump } };
   }
   const isDown = button === "jump" ? player.prevJump : fighter.prevFire;
-  const move = { ...memory.move, jumpUntil: 0, dive: isDown ? direction : null };
+  const move = { ...memory.move, jumpUntil: 0, dive: isDown ? memory.move.dive : null };
   const aim = { aimX: direction.x, aimY: direction.y };
   return {
     memory: { ...memory, move },
@@ -238,21 +295,40 @@ interface BotTurn {
   memory: BotMemory;
 }
 
+/** Every headbutt reset of the level, there or about to come back. */
+const resetsOf = (view: BotView) =>
+  view.fixedPickups
+    .filter(({ itemId }) => itemId === "dive-reset")
+    .map(({ pointIndex, x, y }) => ({ id: pointIndex, x, y }));
+
 /** What a bot does on one step. Call it every sim step with the memory it gave last. */
 export function botInput(view: BotView, slot: number, memory: BotMemory): BotTurn {
   const now = view.timeSeconds;
   const sightings = rememberSighting(memory.sightings, view, { slot, profile: memory.profile });
   const self = selfIn(view, slot);
   if (!self) {
-    return { input: idleInput, memory: { ...memory, sightings, move: RESTING, goal: null } };
+    return {
+      input: idleInput,
+      memory: { ...memory, sightings, move: RESTING, thought: null, goal: null },
+    };
   }
   if (isFrozen(view.ice, self.player)) {
     const jump = Math.floor(now / MASH_SECONDS) % 2 === 0;
-    return { input: { ...idleInput, jump }, memory: { ...memory, sightings, move: RESTING } };
+    return {
+      input: { ...idleInput, jump },
+      memory: { ...memory, sightings, move: RESTING, thought: null },
+    };
   }
   const sighting = noticedSighting(sightings, now, memory.profile);
   const dice = diceFrom(memory.rngState);
-  return play({ ...memory, sightings }, { view, self, dice, sighting });
+  const map = routeMapOf({
+    terrain: view.arena.terrain,
+    killZone: view.killZone,
+    tunables: view.tunables,
+    resets: resetsOf(view),
+    timeSeconds: now,
+  });
+  return play({ ...memory, sightings }, { view, self, dice, sighting, map });
 }
 
 /** A free blob's step: mood, attack, move, then the buttons. */
@@ -263,15 +339,17 @@ function play(memory: BotMemory, turn: Turn): BotTurn {
   next = dodge(decide(next, turn, attack.engaged), turn);
   next = { ...followAttack(next, attack, turn), rngState: turn.dice.state };
   const { move } = next;
+  const letsGo = move.freshJump && self.player.prevJump;
+  next = { ...next, move: { ...move, freshJump: false } };
   const input: PlayerInput = {
     ...idleInput,
     moveX: move.moveX,
-    jump: view.timeSeconds < move.jumpUntil,
+    jump: view.timeSeconds < move.jumpUntil && !letsGo,
     aimX: attack.aim?.x ?? 0,
     aimY: attack.aim?.y ?? 0,
     fire: attack.fire,
   };
-  if (!move.dive) return { input, memory: next };
-  const press = pressDive(next, self, move.dive);
+  if (!move.dive || view.timeSeconds < move.dive.at) return { input, memory: next };
+  const press = pressDive(next, self, move.dive.direction);
   return { input: { ...input, ...press.buttons }, memory: press.memory };
 }

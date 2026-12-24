@@ -6,6 +6,18 @@ History of the decisions jobs made: what was chosen, what was rejected, and why.
 - **Cite with the job key:** `(skill-loop D53)`. Ids restart at D1 in every job, so a bare `D53` is ambiguous.
 - **Who writes it:** `loop-ship` appends the lap's closed rows from its scratch `DECISIONS.md` in the ship commit ([`loop-ship`](../.agents/skills/loop-ship/SKILL.md)). Earlier job logs were deleted in #16; only the ones still cited are restored below from `a920c0d^`.
 
+## bot-levels — claude/bot-levels
+
+Computer players find their way on every built-in level. Tree Grove, Piston Works and Bomb Meadow open to them; Bobsled Run (falls) and Crystal Gap (orbs on Easy) still miss the bar.
+
+| id | topic | status | choice | source | notes |
+|----|-------|--------|--------|--------|-------|
+| D1 | how a bot finds its way | closed | a route map: places to stand, linked by forecasts of the bot's own moves; replaces bot-brain D4 | loop-plan | clear-winner: the soak showed the crow's flight as the shared cause on four levels. Rejected: notes for bots in level files (new levels would need them), a rule per level |
+| D2 | where the map lives | closed | its own feature `way-finding`, one map per terrain grid in a `WeakMap`, a fixed number of forecasts per sim step for all bots | loop-plan | clear-winner over a map in the bot's memory: that is plain values and per bot |
+| D3 | bots on a survival round | closed | fight as on any round; the move choice reads where and when each bomb goes off | orchestrator review | the last blob standing wins, so a knockout is good play. Rejected: avoiding fights to survive longer (built first, then undone) |
+| D4 | what "well enough" is | closed | met at each skill of the lobby (first set at 0.7), per round of 2 bots: damage ≥ 26, weapon pickups ≥ 12 (without weapons: orb points ≥ 7), falls + crushes ≤ 2, none stuck, ≤ 1 lost in 12 rounds. Survival: far fewer hearts lost to bombs than a bot that ignores them, and it lasts when nobody attacks | loop-plan | half of the weaker of Floating Garden and Slush Bowl; a survival level is about dodging, not about how long a fight lasts |
+| D5 | keeping the worst step low | closed | a choice is spread over four sim steps, bots on the ground take turns; work counted in forecasts | orchestrator review | three bots on Piston Works: worst step 8.2 → 2.4 ms (old brain 2.3). Rejected: a time budget, which would break replays |
+
 ## lobby-computers — claude/lobby-computers
 
 Computer players in the lobby (owner picks from the options page "Computer player options", 2026-12-23).
@@ -56,7 +68,7 @@ A computer player that gives normal `PlayerInput`, and a headless soak runner th
 | D1 | how a bot feeds input | closed | the bot returns the shared `PlayerInput`; no new input type | loop-refine | clear-winner. The director's `BotInput` is a partial for scripts and stays with it; both end as `PlayerInput` into `stepGame` |
 | D2 | what the brain may read | closed | `BotView`: the slices it needs, typed from their own features; `GameState` fits it as is | loop-refine | clear-winner over importing `GameState` from match: match can use bots later without an import cycle |
 | D3 | where the runner lives | closed | its own feature `bot-soak`, started by `scripts/bot-soak.mjs` through Vite's SSR loader | loop-refine | clear-winner over a Vitest file (would join the default suite) and over a third-party TS runner (new package) |
-| D4 | movement | closed | local rules: probe the ground ahead, simulate the jump arc, no pathfinder | loop-refine | asked for by the task |
+| D4 | movement | superseded by bot-levels D1 | local rules: probe the ground ahead, simulate the jump arc, no pathfinder | loop-refine | asked for by the task |
 | D5 | skill | closed | one number 0–1, linear between an easy and a hard profile | loop-refine | clear-winner over named levels: a later lap can name points on it |
 | D6 | what a bot sees | closed | decisions use a snapshot of the opponents that is one reaction delay old; its own body and the ground are always fresh | loop-refine | agent-pick. A person feels their own blob at once but reacts late to others |
 | D7 | bots per round in the soak | closed | 2 by default, `--bots` 2–4 | loop-refine | agent-pick: "bot versus bot" |

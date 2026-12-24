@@ -1,0 +1,42 @@
+# way-finding
+
+## Purpose
+
+How a blob can get about a level: where a move would end, and the shortest way from one place to another. Read off the terrain alone, so a new level needs no notes for it. Used by the computer player (`bots`); it never moves a blob and never touches the round.
+
+## Structure
+
+| Layer    | Path                        | Purpose                                                                                    |
+| -------- | --------------------------- | ------------------------------------------------------------------------------------------ |
+| Types    | `types/wayFinding.types.ts` | `MovePlan`, `Forecast`, `Footing`, `ResetPoint`                                            |
+| Services | `services/forecastRun.ts`   | A forecast under way: its world, its body, what is solid                                   |
+| Services | `services/partForecast.ts`  | Moving parts in a forecast: ride, push, crush                                              |
+| Services | `services/moveForecast.ts`  | `forecastMove`: a coarse blob run forward (run, jump, wall jump, headbutt, headbutt reset) |
+| Services | `services/movePlans.ts`     | The moves a player could make, one list for the bot's choice and for the map's links       |
+| Services | `services/routePlaces.ts`   | The places on the map: ground, moving parts, headbutt resets                               |
+| Services | `services/routeLinks.ts`    | The links from a place, one forecast at a time                                             |
+| Services | `services/routeMap.ts`      | `routeMapOf`: the round's map, built and kept up to date a few forecasts per sim step      |
+| Services | `services/routeSearch.ts`   | `routeTo`: seconds to a goal from any place                                                |
+| API      | `api/wayFindingApi.ts`      | The public seam                                                                            |
+
+How the map and the forecast work is told once, at the head of `routeMap.ts` and `moveForecast.ts`.
+
+## Dependencies
+
+- `landingBelow` tells where a falling thing lands: crates and bombs, for `bots`.
+- `arena` (terrain queries, moving part bodies) through its `api/`. Shared: `levelMotion`, `dropMotion`, tunables.
+- Used by `bots`.
+
+## Decisions
+
+- A link is a forecast of a move from the same list a bot picks from, so a route never asks for a move the bot does not have (bot-levels D1).
+- One map per terrain grid, shared by all bots, in a `WeakMap`: a cache that grows back, so bot memory stays plain values (bot-levels D2).
+- At most 6 forecasts per sim step for all bots together, 2 right after a step in which a bot weighed its moves. Work is counted in forecasts, never in time, so a seed replays the same way. A map takes some seconds to grow; until a way is known a bot goes as the crow flies.
+- A crater makes stale only the places and links whose flight passed its chunks.
+- A move that needs a moving part is tried at eight moments of the part's round; its cost includes the average wait.
+
+## Known limits
+
+- Rolls are not forecast. A place only a roll reaches has no route.
+- Parts that spin or swing are things to look out for, not places to ride.
+- A map ignores balls, karts and other blobs, and moving parts that only block the way.

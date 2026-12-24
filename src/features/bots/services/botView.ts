@@ -13,8 +13,8 @@ import type { PlayerState } from "@/features/player/api/playerApi";
 
 /**
  * What a bot may look at: the slices of the round it needs, each typed by its own feature. The
- * match's `GameState` fits as it is, so this feature never imports match and match can use bots
- * later without an import cycle. Read only: a bot acts through its `PlayerInput` alone.
+ * match's `GameState` fits as it is, so this feature never imports match and match uses bots
+ * (through `computer-players`) without an import cycle. Read only: a bot acts through its `PlayerInput` alone.
  */
 export interface BotView {
   readonly timeSeconds: number;

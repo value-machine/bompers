@@ -23,6 +23,7 @@ Run it: `pnpm soak:bots` (`--rounds 10 --bots 2 --skill 0.7 --levels start-arena
 
 - `match` (`createGameState`, `stepGame`, `playersInPlay`), `bots`, `combat` (event types), `level`, `level-file` (`parseLevelFile`) through their `api/` files. Default tunables, never changed.
 - Used only by `scripts/bot-soak.mjs`.
+- Its own test plays a whole round of a 40 s match: bots think, so a 180 s one is too slow for busy CI.
 
 ## How to read the tables
 
@@ -44,24 +45,45 @@ Run it: `pnpm soak:bots` (`--rounds 10 --bots 2 --skill 0.7 --levels start-arena
 
 88 rounds: 8 per built-in level, 2 bots, skill 0.7, seeds 1–8 (`pnpm soak:bots --rounds 8`). A hint, not proof. Versus levels only:
 
-| attack | damage | knockouts | knocked off | pickups | damage / pickup | KO + off / pickup |
-| --- | --- | --- | --- | --- | --- | --- |
-| headbutt | 2609 | 581 | 106 | – | – | – |
-| rocket launcher | 363 | 58 | 10 | 320 | 1.13 | 0.21 |
-| homing launcher | 183 | 28 | 14 | 166 | 1.10 | 0.25 |
-| freeze ray | 78 | 0 | 0 | 308 | 0.25 | 0.00 |
-| torch | 71 | 18 | 0 | 318 | 0.22 | 0.06 |
-| kart | 3 | 0 | 0 | – | – | – |
+| attack          | damage | knockouts | knocked off | pickups | damage / pickup | KO + off / pickup |
+| --------------- | ------ | --------- | ----------- | ------- | --------------- | ----------------- |
+| headbutt        | 2609   | 581       | 106         | –       | –               | –                 |
+| rocket launcher | 363    | 58        | 10          | 320     | 1.13            | 0.21              |
+| homing launcher | 183    | 28        | 14          | 166     | 1.10            | 0.25              |
+| freeze ray      | 78     | 0         | 0           | 308     | 0.25            | 0.00              |
+| torch           | 71     | 18        | 0           | 318     | 0.22            | 0.06              |
+| kart            | 3      | 0         | 0           | –       | –               | –                 |
 
 Points: 1618 from knockouts, 444 from orbs. No thrown error, no NaN. Skill 1 beat skill 0 in 11 of 12 rounds.
 
 What likely skews it (read from traces, not measured apart): an unarmed bot headbutts at every chance, which also blows its flames off before the torch hurts; and a bot has to walk up close for the torch and the freeze ray, which costs it most of their three seconds.
 
-**Levels it plays badly**
+## Second measurement: bots that find their way (2026-12-24, bot-levels)
 
-- Tree Grove: hardly any fighting; it gets caught between trunks and branches.
-- Bobsled Run: rarely reaches a crate; it does not know the roll the level is built around.
-- Piston Works: about one crush by the pistons per round, few crates.
-- Crystal Gap: few orbs and 1.6 falls per round over its wide gaps.
-- Ball Playground: bots hung on the balls in the pit (1 stuck, 8 lost). A blob resting on a ball could not jump; since ball-standing it can, and the bot uses it: 0 stuck, 0 lost in the same 8 rounds.
-- Bomb Meadow: it steps out from under bombs only a little; rounds end after about 35 s.
+Before = the brain of the first measurement, after = with `way-finding`. Per round, 2 bots, skill 0.7, 24 rounds per level (seeds 1–12 and 101–112). `lost` and `stuck` are totals over the 24 rounds.
+
+| level                    | damage  | weapon pickups | orb points  | falls + crushes | lost / stuck   |
+| ------------------------ | ------- | -------------- | ----------- | --------------- | -------------- |
+| Tree Grove               | 6 → 41  | 4.5 → 20.6     | –           | 0 → 0           | 30 / 0 → 0 / 0 |
+| Bobsled Run              | 12 → 38 | 2.8 → 21.3     | 0 → 17.5    | 1.4 → 2.4       | 0 / 0 → 0 / 0  |
+| Piston Works             | 32 → 37 | 6.0 → 14.7     | 4.1 → 9.7   | 1.8 → 0.3       | 0 / 0 → 0 / 0  |
+| Crystal Gap (no weapons) | 17 → 42 | –              | 1.5 → 10.0  | 1.5 → 1.8       | 12 / 0 → 0 / 0 |
+| Ball Playground          | 86 → 96 | 26.6 → 34.4    | –           | 0.1 → 0         | 0 / 0 → 0 / 0  |
+| Beach Court              | 69 → 69 | 18.6 → 22.8    | –           | 0.1 → 0.1       | 0 / 0 → 0 / 0  |
+| Bonfire Bridge           | 26 → 40 | 14.0 → 23.0    | 11.0 → 18.5 | 0.3 → 0.5       | 15 / 3 → 0 / 0 |
+| Floating Garden          | 65 → 62 | 25.1 → 25.6    | 14.0 → 22.9 | 1.9 → 0.8       | 0 / 0 → 0 / 0  |
+| Slush Bowl               | 52 → 49 | 24.6 → 24.8    | 26.1 → 27.9 | 0.2 → 0         | 0 / 0 → 0 / 0  |
+| Start Arena              | 60 → 56 | 21.7 → 25.3    | 3.6 → 9.3   | 1.5 → 0.9       | 0 / 0 → 0 / 0  |
+
+**The bar** (bot-levels D4), half of what the weaker of Floating Garden and Slush Bowl reaches: damage ≥ 26, weapon pickups ≥ 12 (Crystal Gap: orb points ≥ 7), falls + crushes ≤ 2, none stuck, ≤ 1 lost in 12 rounds. It was first set at skill 0.7, where Bobsled Run missed it on falls (2.4) and Crystal Gap did in the run before the last one (2.2; 1.8 in the last). A level opens to computers when it meets the bar at each skill of the lobby. 12 rounds per skill, seeds 201–212, skill 0.2 / 0.5 / 0.85:
+
+| level        | damage       | weapon pickups     | orb points            | falls + crushes     | meets the bar    |
+| ------------ | ------------ | ------------------ | --------------------- | ------------------- | ---------------- |
+| Tree Grove   | 28 / 35 / 46 | 18.5 / 18.5 / 21.9 | –                     | 0 / 0 / 0           | yes              |
+| Piston Works | 29 / 34 / 32 | 14.5 / 15.4 / 16.3 | 9.7 / 9.8 / 10.5      | 0.3 / 0.4 / 0.6     | yes              |
+| Bobsled Run  | 31 / 31 / 40 | 15.4 / 18.0 / 19.8 | 10.4 / 12.7 / 16.5    | 1.6 / **2.5** / 1.5 | no: falls at 0.5 |
+| Crystal Gap  | 33 / 45 / 45 | –                  | **6.3** / 11.3 / 13.3 | 0.9 / 0.9 / 1.9     | no: orbs at 0.2  |
+
+**Bomb Meadow** is judged by the bombs, not by how long a fight lasts: the last blob standing wins. Hearts lost to bombs per minute alive, 24 rounds per skill (0.2 / 0.5 / 0.85): 0.9 / 0.9 / 1.1, against 1.8 / 1.6 / 1.7 for the same bots blind to bombs. With nobody attacking (6 rounds of 100 s, skill 0.5): 7 hearts in all, against 47.
+
+These two comparisons used throwaway scripts, not `soak:bots`.
