@@ -125,9 +125,9 @@ export function createRoundRecorder(): RoundRecorder {
     if (hit.healthLeft === 0) tally.knockouts += 1;
   };
 
-  const recordElimination = (out: EventOf<"playerEliminated">): void => {
+  const recordElimination = (out: EventOf<"playerEliminated">, scores: boolean): void => {
     const credited = out.byPlayerSlot !== null && out.byPlayerSlot !== out.victimSlot;
-    tallies[credited ? "credited" : "uncredited"] += 1;
+    if (scores) tallies[credited ? "credited" : "uncredited"] += 1;
     const byPlace = out.cause === "out-of-bounds" || out.cause === "crush";
     const attack = memory.lastAttack.get(out.victimSlot);
     if (byPlace && credited && attack) tallyOf(attack).knockedOff += 1;
@@ -165,8 +165,11 @@ export function createRoundRecorder(): RoundRecorder {
       for (const event of events) {
         if (event.type === "playerHit") {
           recordHit(event, attackOf(event, launchers), state.tunables.ice.blob.shatterDamage);
-        } else if (event.type === "playerEliminated") recordElimination(event);
-        else if (event.type === "pickupCollected") recordPickup(event);
+        } else if (event.type === "playerEliminated") {
+          // Knockouts in a tie's duel give no points.
+          recordElimination(event, event.seq <= (state.round.duel?.afterSeq ?? Infinity));
+        }
+        if (event.type === "pickupCollected") recordPickup(event);
         memory.lastSeq = event.seq;
       }
     },

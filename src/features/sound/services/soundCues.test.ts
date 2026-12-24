@@ -5,6 +5,7 @@ import {
   readSoundCues,
   readSoundLoops,
   CRATE_LAND_SOUND,
+  TIE_DUEL_SOUND,
   WAVE_START_SOUND,
   WALL_BONK_SOUND,
   DASH_DENIED_SOUND,
@@ -56,6 +57,7 @@ const world = (patch: Partial<SoundWorldSnapshot> = {}): SoundWorldSnapshot => (
   kartEngines: [],
   crateLandings: 0,
   bombWave: 0,
+  tieDuel: false,
   ...patch,
 });
 
@@ -308,6 +310,14 @@ describe("readSoundCues — survival waves (bomb-survival-level)", () => {
   it("should play no wave cue when the wave number stays the same", () => {
     const same = snapshot({ world: world({ bombWave: 2 }) });
     expect(cuesAfter(same, same)).toEqual([]);
+  });
+});
+
+describe("readSoundCues — tie duel (tie-duel D5)", () => {
+  it("should cue the duel once when a tied round goes into it", () => {
+    const frame = snapshot({ world: world({ tieDuel: true }) });
+    expect(cuesAfter(frame)).toEqual([{ soundId: TIE_DUEL_SOUND, slot: null, gain: 1 }]);
+    expect(cuesAfter(frame, frame)).toEqual([]);
   });
 });
 

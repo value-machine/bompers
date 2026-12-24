@@ -106,3 +106,9 @@ Both meet the bar at every skill, nobody stuck or lost; Crystal Gap at 0.5 only 
 The eight other versus levels at 0.5, same seeds: damage 34–85 (was 32–84), falls and crushes at most 1.3 (was 1.0), nobody stuck or lost. Bomb Meadow: 54 s survived (was 49).
 
 **Easy against Normal** (0.2 against 0.5, 24 duels on each of four levels): Normal won 69 to 22 before and 60 to 29 after; the gap went from 4.9 to 3.3 points per round. Fewer falls and more orbs help a weak bot most. Skill sets how a bot reacts, aims and dodges, not how it finds its way.
+
+## Fourth measurement: ties and the one-heart duel (2026-12-24, tie-duel)
+
+60 rounds on Start Arena, Slush Bowl, Floating Garden and Crystal Gap, 2 bots, skill 0.7, seeds 100–114 (`pnpm soak:bots --rounds 15 --seed 100 --levels start-arena,slush-bowl,floating-garden,crystal-gap`): 6 ended level. Their duels took 4.8 s on average, 7.8 s at most, intro and spawn protection (about 3 s) included; none was a draw.
+
+Six duels say little, so a throwaway script forced more ties on the same levels: 71 duels between two bots took 4.3 s on average, 10.3 s at most, and 13 ended in a draw, each time because the two headbutted each other in the same step; people may do that less. 43 duels between three took 5.2 s on average, 11.0 s at most, with 2 draws. None reached its 30 seconds.

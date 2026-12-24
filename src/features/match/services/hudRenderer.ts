@@ -8,6 +8,7 @@ import { playerEmblemShape } from "@/shared/utils/playerEmblem";
 import { roundClockLook } from "@/shared/utils/clockText";
 import { pillRow } from "@/shared/utils/pillRow";
 import { FINAL_MUSIC_SECONDS } from "@/features/music/api/musicApi";
+import { isInDuel } from "@/features/tie-duel/api/tieDuelApi";
 import { weaponTunables, type HeldWeapon } from "@/features/combat/api/combatApi";
 import { isReadyPhase, secondsSinceGo, type GameState } from "@/features/match/services/gameSim";
 
@@ -73,9 +74,11 @@ const AMMO = { y: 66, h: 10, radius: 5, gap: 3 };
 /** Health row width: `max` chunks of `PIP.w`; the ammo row spans the same width. */
 const healthRowWidth = (max: number): number => max * (PIP.w + PIP.gap) - PIP.gap;
 /** The opening words (round-flow D1): above the middle, clear of the blobs most of the time. */
-const OPENING = { size: 96, outline: 14, y: 0.36, goSeconds: 0.7 };
+const OPENING = { size: 96, outline: 14, y: 0.36, goSeconds: 0.7, duelSeconds: 1.2 };
 /** Survival lives badge under the emblem chip and the wave banner (bomb-survival-level D9). */
-const LIVES = { x: 35, y: 73, size: 15, outAlpha: 0.4 };
+const LIVES = { x: 35, y: 73, size: 15 };
+/** The card of a player who is out for the round (no lives left, or not in the duel). */
+const OUT_ALPHA = 0.4;
 const WAVE = { size: 40, showSeconds: 1.2 };
 const OUTLINE = 3;
 
@@ -327,7 +330,9 @@ function syncTimer(view: HudView, frame: HudFrame, scale: number): void {
     finalSeconds: TIMER_FINAL.seconds,
     pulseSeconds: TIMER.pulseSeconds,
   });
-  view.timer.text.text = look.text;
+  // A duel shows "+" like overtime, and its own countdown once it is about to end as a draw.
+  const overtime = round.duel !== null && round.remainingSeconds > TIMER.pulseSeconds;
+  view.timer.text.text = overtime ? "+" : look.text;
   view.timer.text.style.fill = look.final ? GAME_PALETTE.timerWarning : GAME_PALETTE.hud.timer;
   view.timer.text.scale.set(look.pulse);
   // It jumps to its final size and stays there, growing down from the same top edge.
@@ -377,11 +382,16 @@ function syncCards(view: HudView, frame: HudFrame, scale: number): void {
       popOnRise: state.survival === null,
     });
     syncLives(card, state, player.slot);
+    card.root.alpha = isOutForRound(state, player.slot) ? OUT_ALPHA : 1;
     const centre = cardCentre(player.slot, frame, scale);
     card.root.position.set(centre.x, centre.y);
     card.root.scale.set(scale);
   }
 }
+
+/** Only watching until the next round: out of lives, or out of (or never in) a tie's duel. */
+const isOutForRound = ({ survival, round }: GameState, slot: number): boolean =>
+  survival ? survival.out.has(slot) : round.duel !== null && !isInDuel(round.duel, slot);
 
 /**
  * Survival lives badge: "×N", "OUT" (and the card dims) once the lives are spent; it pops when a
@@ -398,7 +408,6 @@ function syncLives(card: PlayerCard, state: GameState, slot: number): void {
     card.lives.text = left > 0 ? `×${left}` : "OUT";
     card.caption.text = "SEC";
   }
-  card.root.alpha = survival.out.has(slot) ? LIVES.outAlpha : 1;
   card.lives.scale.set(settlePopScale(state.timeSeconds - card.livesChangedAt, HUD_POP));
 }
 
@@ -416,17 +425,31 @@ function syncWave(view: HudView, frame: HudFrame, scale: number): void {
   view.wave.root.position.set(frame.viewport.width / 2, (CARD.top + TIMER.h / 2) * scale);
 }
 
-/** "Ready…" until "GO!", then "GO!" for a moment, each popping in (round-flow D1). */
+/** The words over the arena right now and how long they have been up. */
+function bigWords(state: GameState): { label: string; age: number } | null {
+  const { round, timeSeconds } = state;
+  if (isReadyPhase(state)) return { label: "Ready…", age: timeSeconds };
+  const sinceGo = secondsSinceGo(state);
+  if (round.goAt > 0 && sinceGo < OPENING.goSeconds) return { label: "GO!", age: sinceGo };
+  const sinceDuel = round.duel ? timeSeconds - round.duel.startedAt : Infinity;
+  if (round.phase === "playing" && sinceDuel < OPENING.duelSeconds) {
+    return { label: "One heart!", age: sinceDuel };
+  }
+  return null;
+}
+
+/**
+ * "Ready…" until "GO!", then "GO!" for a moment (round-flow D1), and "One heart!" when a tie goes
+ * to a duel (tie-duel D1), each popping in.
+ */
 function syncOpening(view: HudView, frame: HudFrame, scale: number): void {
   const { state, viewport } = frame;
   const { opening } = view;
-  const sinceGo = secondsSinceGo(state);
-  const ready = isReadyPhase(state);
-  opening.visible = state.round.goAt > 0 && sinceGo < OPENING.goSeconds;
-  if (!opening.visible) return;
-  const label = ready ? "Ready…" : "GO!";
-  if (opening.text !== label) opening.text = label;
-  opening.scale.set(scale * settlePopScale(ready ? state.timeSeconds : sinceGo, HUD_POP));
+  const words = bigWords(state);
+  opening.visible = words !== null;
+  if (!words) return;
+  if (opening.text !== words.label) opening.text = words.label;
+  opening.scale.set(scale * settlePopScale(words.age, HUD_POP));
   opening.position.set(viewport.width / 2, viewport.height * OPENING.y);
 }
 

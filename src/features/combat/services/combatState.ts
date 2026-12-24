@@ -146,6 +146,18 @@ const victimMotion = (player: PlayerState) => ({
   vy: player.vy,
 });
 
+/** Out of play without a knockout: nothing is logged, so nothing shows, scores or sounds. */
+export function benchFighter(
+  combat: CombatState,
+  player: PlayerState,
+  tunables: GameTunables
+): void {
+  const fighter = fighterFor(combat, player, tunables);
+  fighter.health = 0;
+  fighter.eliminated = true;
+  fighter.weapon = null;
+}
+
 /** Back in play after a respawn: full health, unarmed, no pending credit. */
 export function respawnFighter(
   combat: CombatState,

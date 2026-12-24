@@ -310,15 +310,17 @@ const torchHolderIds = (weapons: ReadonlyMap<string, BlobWeapon>): Set<string> =
 };
 
 /** Slots that wear the crown; survival has no score to lead by (leader-crown D1, D2). */
-const crownedSlots = (state: GameState): Set<number> =>
-  new Set(
-    state.survival
-      ? []
-      : leadingSlots(
-          state.rules.scores,
-          state.players.map((player) => player.slot)
-        )
+function crownedSlots({ survival, round, rules, players }: GameState): Set<number> {
+  if (survival) return new Set();
+  // In a duel nobody leads any more; the crown comes back for whoever wins it (tie-duel D4).
+  if (round.duel) return new Set(round.winners.length === 1 ? round.winners : []);
+  return new Set(
+    leadingSlots(
+      rules.scores,
+      players.map((player) => player.slot)
+    )
   );
+}
 
 /** Ids of players whose spawn protection is still running. */
 const protectedIds = (state: GameState): Set<string> => {

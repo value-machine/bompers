@@ -39,7 +39,7 @@ Adding a concept: add its slice to `GameState`, its system call at its number in
 
 ## Dependencies
 
-- `level`, `arena`, `player`, `blob-look` (the players layer), `move-hints`, `camera`, `combat`, `dive`, `collectibles`, `sound`, `music` (the round's track), `pause`, `round-result` through their `api/` files (the level arrives in `MatchSetup` from the lobby).
+- `level`, `arena`, `player`, `blob-look` (the players layer), `move-hints`, `camera`, `combat`, `dive`, `collectibles`, `tie-duel`, `sound`, `music` (the round's track), `pause`, `round-result` through their `api/` files (the level arrives in `MatchSetup` from the lobby).
 - Shared engine: `gameLoop`, `gameInputService`, `usePixiApp`, `gameTunables`, `gamePalette`, `gameInput.types`.
 - Mounted by `src/pages/GamePage.tsx` at `/` once the lobby starts a round.
 
@@ -73,6 +73,7 @@ Adding a concept: add its slice to `GameState`, its system call at its number in
 - The match passes `player.crouch` to the player renderer and `crouchCount` into the sound snapshot (crouch lap).
 - Spawn protection only blocks damage (combat), the player moves and fires freely; blink + dashed ring per DESIGN_LANGUAGE § 6 (match-rules D5).
 - Round end: every top scorer wins (a draw lists them); restart by a jump press after `restartLockSeconds`; that press is consumed, so nobody jumps on the first frame of the new round (match-rules D6). A back press after the lock returns to the lobby (lobby D5).
+- A tie at 0:00 (owner, tie-duel D1–D8): `round.duel` is the one switch. `startDuel` sets this match's `maxHealth` to 1, clears orbs and rockets and benches everyone (`clearForDuel`); the respawn queue puts the tied blobs back. `stepDuelRules` replaces steps 6 and 7: no scoring, no respawns, `remainingSeconds` is the duel's own time. So `winners` with several slots only happens after a duel that ended in a draw, or under survival.
 - The crown (owner, leader-crown D1, D2): `leadingSlots` names every top scorer, or nobody while all scores are equal; the renderer hands them to the players layer. Versus only.
 - The last 30 seconds (owner, leader-crown D3, D4): no rule changes; the clock gets 1.3 times as big and orange with the final music (`roundClockLook`, `FINAL_MUSIC_SECONDS`) and stays so; the pulse stays in the last 10 s.
 - HUD drawn on the canvas with fixed canvas colours, never theme tokens (match-rules D7).

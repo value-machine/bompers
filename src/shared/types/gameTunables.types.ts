@@ -47,6 +47,13 @@ export interface GameTunables {
       /** Lives per player; each is a full health bar. At 0 the player is out for the round. */
       lives: number;
     };
+    /** The one-heart duel after a tie (tie-duel D1). */
+    tieDuel: {
+      /** Seconds everyone is out of play before the tied blobs stand on their spawns. */
+      introSeconds: number;
+      /** Length of the duel, intro included; then it is a draw. */
+      seconds: number;
+    };
   };
   /**
    * Falling bombs of the survival round (bomb-survival-level D5, D6, D11): waves of bombs drop

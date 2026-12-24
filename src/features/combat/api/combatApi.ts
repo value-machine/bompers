@@ -37,6 +37,7 @@ export {
   hitDamageFor,
   type HitResult,
   type HitWorld,
+  benchFighter,
   eliminateFighter,
   fighterFor,
   healFighter,

@@ -88,6 +88,7 @@ export function soundWorldOf(state: GameState): SoundWorldSnapshot {
     beamClashes: state.combat.beamClashes.length,
     crateLandings: state.collectibles.crates.landCount,
     bombWave: state.bombs?.wave.number ?? 0,
+    tieDuel: state.round.duel !== null,
     objectMomentCount: state.physicsObjects.momentCount,
     objectSounds: state.physicsObjects.moments.map((moment) => ({
       seq: moment.seq,
@@ -172,6 +173,11 @@ const SURVIVAL_FINAL_LIVES = 2;
 export function matchMusicOf(state: GameState): MatchMusic {
   const { round, survival } = state;
   if (!survival) {
+    // A duel plays the final piece again: a breath of silence first, so it really starts over.
+    const { introSeconds, seconds } = state.tunables.match.tieDuel;
+    if (round.duel && round.remainingSeconds > seconds - introSeconds) {
+      return { track: null, offsetSeconds: 0 };
+    }
     const offsetSeconds = Math.max(0, FINAL_MUSIC_SECONDS - round.remainingSeconds);
     return { track: musicTrackFor(round), offsetSeconds };
   }
