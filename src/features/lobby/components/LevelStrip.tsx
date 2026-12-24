@@ -14,7 +14,7 @@ export const MEMORY_CHIP: Record<LevelMemoryState, { label: string; tone: string
   missing: { label: "File missing", tone: "text-warning" },
 };
 
-/** On a level computers play badly (owner, lobby-computers D4). */
+/** On a level computers still play badly (owner, lobby-computers D4). */
 const PEOPLE_ONLY_CHIP = { label: "People only", tone: "text-foreground" };
 
 export interface LevelStripProps {

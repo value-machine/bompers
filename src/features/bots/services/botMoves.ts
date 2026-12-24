@@ -113,7 +113,11 @@ function groundMoves(view: BotView, self: BotSelf, at: Moment): PlanChoice[] {
   const walkSeconds = at.profile.decisionSeconds + WALK_MARGIN;
   const moves: PlanChoice[] = [
     { plan: STILL, effort: 0 },
-    ...[-1, 1].map((moveX) => ({ plan: { ...STILL, moveX, walkSeconds }, effort: 0 })),
+    ...[-1, 1].map((moveX) => ({
+      plan: { ...STILL, moveX, walkSeconds },
+      // A turn on slippery ground throws away the little speed it has.
+      effort: at.world.grip < SLIPPERY_GRIP && moveX === at.move.moveX ? -CARRY_ON_WORTH : 0,
+    })),
   ];
   const dive = canDive(view, player);
   if (dive && !fighter.weapon) moves.push(...groundDivePlans);

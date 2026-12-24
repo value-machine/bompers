@@ -4,7 +4,7 @@ import { renderHookWithProviders } from "tests/test-utils";
 import type { LevelLibraryEntry } from "@/features/level-file/api/levelFileApi";
 import { useLobby } from "@/features/lobby/hooks/useLobby";
 
-// The mechanism is tested on its own closed levels: the real list may be empty.
+// The mechanism is tested on its own closed levels: the real list changes with what bots can play.
 vi.mock("@/features/lobby/services/peopleOnlyLevels", () => ({
   PEOPLE_ONLY_LEVELS: new Set(["closed-a", "closed-b"]),
 }));

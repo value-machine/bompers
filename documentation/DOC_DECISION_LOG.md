@@ -8,7 +8,7 @@ History of the decisions jobs made: what was chosen, what was rejected, and why.
 
 ## bot-levels — claude/bot-levels
 
-Computer players find their way on every built-in level, so Tree Grove, Bobsled Run, Piston Works, Crystal Gap and Bomb Meadow can open to them.
+Computer players find their way on every built-in level. Tree Grove, Piston Works and Bomb Meadow open to them; Bobsled Run and Crystal Gap still miss the bar on falls.
 
 | id | topic | status | choice | source | notes |
 |----|-------|--------|--------|--------|-------|

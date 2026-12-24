@@ -33,7 +33,7 @@ A computer player. `botInput(view, slot, memory)` returns the `PlayerInput` a pe
 - It reads slices, not match's `GameState` (bot-brain D2).
 - It picks the move that leaves the shortest way to its goal, over `way-finding`'s route map (bot-levels D1, replaces bot-brain D4 "no pathfinder"). A move that ends off the map loses to any that does not, so edges and blown-out holes need no rule of their own.
 - It has seen the moving parts go round: it knows where they will be, and leaves a place where one would crush it.
-- On slippery ground standing about costs it more than starting to walk: a start gains so little there that two bots once stood facing each other for good.
+- On slippery ground standing about costs it more than starting to walk, and it keeps to the side it chose: a start gains so little there that two bots once stood facing each other for good.
 - It gets out from under a falling bomb: a move that ends where one is about to go off costs it. It fights on a survival round as on any other: the last blob standing wins (bot-levels D3).
 - It weighs its moves over four sim steps, an equal count in each, from where it will be when it has chosen. On the ground bots take turns, so two never think in the same step; in the air they do not wait (bot-levels D5).
 - Skill is one number, 0–1 (bot-brain D5).
