@@ -146,3 +146,6 @@ export function wallJumpPlans(wallDir: -1 | 1, { player }: GameTunables): PlanCh
 export const climbOnPlans: readonly PlanChoice[] = SIDES.flatMap((moveX) =>
   CLIMBS.map((climbs) => ({ plan: { ...STILL, moveX, climbs }, effort: 0 }))
 );
+
+/** Extra seconds for a landing that is a near miss: a safer one is worth a detour. */
+export const NEAR_MISS_COST = 2;

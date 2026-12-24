@@ -216,7 +216,10 @@ function advance(run: Run, steers: boolean): void {
     else fall(run);
   }
   body.time += DT;
-  if (body.grounded && body.time > run.landsAfter) run.landed = true;
+  if (body.grounded && body.time > run.landsAfter && !run.landed) {
+    run.landed = true;
+    run.landing = { x: body.x, y: body.y };
+  }
   if (run.world.resets.length > 0) touchReset(run);
 }
 
@@ -233,6 +236,7 @@ function startRun(start: ForecastStart, plan: MovePlan, world: ForecastWorld): R
     flight: plan.jumpSpeed > 0 || plan.dive !== null || !start.grounded,
     landsAfter: plan.dive ? plan.dive.after + world.tunables.dive.windupSeconds + DT : 0,
     landed: false,
+    landing: null,
     crushed: false,
     diveSpent: start.diveSpent ?? false,
     reset: null,
@@ -263,6 +267,25 @@ function widen(span: Forecast["span"], { x, y }: Vec2): void {
 }
 
 const startOf = ({ x, y, vx, vy, grounded }: Body): ForecastStart => ({ x, y, vx, vy, grounded });
+
+/** Ground must reach this far back toward where a flight came from, world units. */
+const LANDING_MARGIN = 26;
+/** How far below its landing the ground may lie there (a slope, a step). */
+const LANDING_DROP = 40;
+
+/** It landed, and right behind it there is nothing: the forecast is not that exact. */
+function isNearMiss(run: Run, from: ForecastStart): boolean {
+  const { body, flight, landing } = run;
+  if (!flight || !landing || body.riding >= 0) return false;
+  const way = Math.sign(landing.x - from.x);
+  const back = landing.x - way * LANDING_MARGIN;
+  // It came from there: a hop on the spot, or down a step it stood on.
+  if (way === 0 || Math.abs(landing.x - from.x) < LANDING_MARGIN * 2) return false;
+  for (let down = 0; down <= LANDING_DROP; down += 8) {
+    if (solidAt(run, back, landing.y + 2 + down)) return false;
+  }
+  return true;
+}
 
 /** Where it came to rest; what happens after that only tells whether the place is safe. */
 interface Rest extends Vec2 {
@@ -341,5 +364,6 @@ export function forecastMove(
   widen(span, run.body);
   const { x, y } = rest ?? run.body;
   const crushedLater = rest !== null && run.crushed;
-  return { x, y, ...outcomeOf(run, rest), crushedLater, seconds, nearest, span };
+  const nearMiss = isNearMiss(run, start);
+  return { x, y, ...outcomeOf(run, rest), crushedLater, nearMiss, seconds, nearest, span };
 }

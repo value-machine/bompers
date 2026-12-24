@@ -106,6 +106,19 @@ describe("move forecast", () => {
       true
     );
   });
+
+  it("should call a landing a near miss when it only just reaches the ground across a gap", () => {
+    const far = (x: number) => ({ x, y: 600, w: 1200 - x, h: 40 });
+    const start = { x: 580, y: 600, vx: 340, vy: 0, grounded: true };
+    const jump = { ...STILL, moveX: 1, jumpSpeed: tunables.player.jumpSpeed, jumpHold: 0.65 };
+    const land = (x: number) =>
+      forecastMove(start, jump, { world: worldOf(terrainOf([floor, far(x)])), watch });
+    const reach = land(700).x;
+    expect(land(700)).toMatchObject({ lethal: false, nearMiss: false });
+    const edge = Math.floor((reach - 40) / 4) * 4;
+    const close = [0, 8, 16, 24, 32, 40].map((by) => land(edge + by)).filter((end) => !end.lethal);
+    expect(close.some((end) => end.nearMiss)).toBe(true);
+  });
 });
 
 /** The map once every link is found. */

@@ -3,9 +3,11 @@ import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { groundFrictionBelow } from "@/features/arena/api/arenaApi";
 import { burningGroundNear, isBurning } from "@/features/blob-fire/api/blobFireApi";
 import { chillSlow } from "@/features/ice/api/iceApi";
+import { magnetDirection } from "@/features/dive/api/diveApi";
 import type { PlayerState } from "@/features/player/api/playerApi";
 import {
   FULL_JUMP_HOLD,
+  NEAR_MISS_COST,
   STILL,
   TOUCH_DISTANCE,
   airDivePlans,
@@ -68,6 +70,8 @@ const ARRIVED = 20;
 const CARRY_ON_WORTH = 0.15;
 /** Moving parts matter to a move this far away. */
 const PART_RANGE = 420;
+/** A headbutt this soon is pressed before the next decision. */
+const AT_ONCE = 0.1;
 /** With moving parts about, it looks this many seconds past a landing before it calls the place safe. */
 const PART_LOOKAHEAD = 1.4;
 
@@ -218,7 +222,8 @@ interface Moment {
 function toll({ plan }: PlanChoice, end: Forecast, scoring: Scoring): number {
   const { view, self } = scoring;
   const douses = plan.dive !== null && isBurning(view.blobFire, self.player);
-  return dangerAt(scoring, end) + (end.crushedLater ? CRUSH_COST : 0) - (douses ? DOUSE_WORTH : 0);
+  const risk = (end.crushedLater ? CRUSH_COST : 0) + (end.nearMiss ? NEAR_MISS_COST : 0);
+  return dangerAt(scoring, end) + risk - (douses ? DOUSE_WORTH : 0);
 }
 
 /** Extra seconds for standing about short of the goal. */
@@ -264,6 +269,30 @@ export function forecastWorld(
       .filter(({ itemId, respawnTimer }) => itemId === "dive-reset" && respawnTimer <= 0)
       .map(({ pointIndex, x, y }) => ({ id: pointIndex, x, y })),
   };
+}
+
+/**
+ * Where a headbutt aimed along `aim` really goes: the game snaps it, and bends it toward where a
+ * rival near its line is going to be (the dive's aim magnet). Up at a falling rival may turn into
+ * straight off the island.
+ */
+function launchDirection(view: BotView, player: PlayerState, aim: Vec2): Vec2 {
+  const inPlay = view.players.filter(
+    ({ id }) => view.combat.fighters.get(id)?.eliminated === false
+  );
+  return magnetDirection({
+    dasher: { ...player, aimX: aim.x, aimY: aim.y },
+    snapped: diveDirection(aim),
+    players: inPlay,
+    tunables: view.tunables,
+  });
+}
+
+/** A headbutt pressed right away flies as the game bends it; one later on is weighed again. */
+function asLaunched(plan: MovePlan, view: BotView, player: PlayerState): MovePlan {
+  if (!plan.dive || plan.dive.after < 0 || plan.dive.after > AT_ONCE) return plan;
+  const { after, direction } = plan.dive;
+  return { ...plan, dive: { after, direction: launchDirection(view, player, direction) } };
 }
 
 const forecastStart = (view: BotView, player: PlayerState): ForecastStart => ({
@@ -328,7 +357,10 @@ export function think(
   const share = Math.ceil(choices.length / THINKING_STEPS);
   let { best } = thought;
   choices.slice(weighed, weighed + share).forEach((choice, i) => {
-    const end = forecastMove(start, choice.plan, { world, watch: heading.at });
+    const end = forecastMove(start, asLaunched(choice.plan, view, self.player), {
+      world,
+      watch: heading.at,
+    });
     const cost = costOf(choice, end, scoring);
     if (cost < best.cost) best = { index: weighed + i, cost };
   });
@@ -373,7 +405,7 @@ const DIVE_MARGIN = 60;
 
 /** True when a headbutt from here along `aim` could end off the map, even when it steers back. */
 export function diveIsLethal(view: BotView, player: PlayerState, aim: Vec2): boolean {
-  const direction = diveDirection(aim);
+  const direction = launchDirection(view, player, aim);
   const back = -Math.sign(direction.x);
   const plan = { ...STILL, moveX: back, dive: { after: 0, direction } };
   const at = { world: forecastWorld(view, player), watch: aim };
