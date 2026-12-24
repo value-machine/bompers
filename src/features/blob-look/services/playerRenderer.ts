@@ -43,6 +43,7 @@ import {
   drawBodyFlash,
   drawBodyGloss,
   drawBodyInk,
+  drawCrown,
   drawEye,
   drawShutEye,
   drawFootFill,
@@ -61,6 +62,12 @@ import {
   stepAntennaSide,
   type AntennaSide,
 } from "@/features/blob-look/services/antennaSide";
+import {
+  buildCrown,
+  createCrownsView,
+  syncCrowns,
+  type CrownsView,
+} from "@/features/blob-look/services/leaderCrown";
 import {
   crouchEyeY,
   crouchGloss,
@@ -100,6 +107,7 @@ export interface PlayersView {
   sprites: Map<string, BlobSprite>;
   /** Slots computers play: their helmet wears an antenna (lobby-computers D3). */
   antennaSlots: readonly number[];
+  crowns: CrownsView;
 }
 
 /** One part of the blob in both trees; every transform is applied to both. */
@@ -136,6 +144,8 @@ interface BlobSprite {
   pop: { lastReady: number; startMs: number };
   /** A computer's antenna on the helmet, or null. */
   antenna: BlobAntenna | null;
+  /** The leader's crown on the helmet; shown and hidden by `syncCrowns`. */
+  crown: Graphics;
   /** White body over the body fill; alpha = hit flash. */
   flash: Graphics;
   /** Body fill and gloss: the crouch reshapes the body and slides the gloss (crouchPose.ts). */
@@ -200,6 +210,10 @@ export interface SyncPlayersOptions {
   crouch?: CrouchTunables;
   /** The barrel's shot pop. Defaults to the shared tunables. */
   barrelPop?: BarrelPopTunables;
+  /** Slots that wear the leader's crown (owner, leader-crown D1). Defaults to nobody. */
+  crownedSlots?: ReadonlySet<number>;
+  /** The OS reduced-motion setting: a crown changes heads without flying. */
+  reducedMotion?: boolean;
 }
 
 /** What the renderer needs of a hit (the effects feature's `PlayerHitFeel` fits). */
@@ -210,12 +224,20 @@ export interface BlobHitFeel {
   flash: number;
 }
 
-export const createPlayersView = (antennaSlots: readonly number[] = []): PlayersView => ({
-  container: new Container({ label: "players" }),
-  shadows: new Container({ label: "player-shadows" }),
-  sprites: new Map(),
-  antennaSlots,
-});
+export function createPlayersView(antennaSlots: readonly number[] = []): PlayersView {
+  // Sorted, so the crowns in the air stay over blobs that join later.
+  const container = new Container({ label: "players", sortableChildren: true });
+  const crowns = createCrownsView();
+  crowns.layer.zIndex = 1;
+  container.addChild(crowns.layer);
+  return {
+    container,
+    shadows: new Container({ label: "player-shadows" }),
+    sprites: new Map(),
+    antennaSlots,
+    crowns,
+  };
+}
 
 const pair = (): PartPair => ({ ink: new Container(), fill: new Container() });
 
@@ -411,6 +433,8 @@ function createBlobSprite(player: PlayerState, hasAntenna: boolean): BlobSprite 
   });
   inkTree.addChild(body.ink);
   fills.addChild(body.fill);
+  // On the helmet's top layer, so it covers the root of a barrel that points up.
+  const crown = helmet[3]!.addChild(buildCrown(m));
   const root = new Container({ label: player.id });
   const rings = { ring: drawProtectionRing(m), holdRing: new Graphics({ visible: false }) };
   root.addChild(rings.ring, rings.holdRing, inkTree, fills);
@@ -423,6 +447,7 @@ function createBlobSprite(player: PlayerState, hasAntenna: boolean): BlobSprite 
     tube,
     helmet,
     antenna: hasAntenna ? buildAntenna(helmet, player.slot, m) : null,
+    crown,
     flash,
     bodyFill,
     gloss,
@@ -456,6 +481,7 @@ function syncInk(sprite: BlobSprite, zoom: number): void {
   drawBodyInk(inks.body, m, { width: outline.width });
   drawHelmetInk(inks.helmet, m, outline.width);
   if (sprite.antenna) drawAntennaInk(sprite.antenna.ink, m, outline.width);
+  drawCrown(sprite.crown, m, outline.width);
   inks.feet.forEach((foot) => drawFootInk(foot, m, outline.width));
   sprite.inkStep = outline.step;
   sprite.inkWidth = outline.width;
@@ -761,6 +787,8 @@ const bodyTunables = (options: SyncPlayersOptions) => ({
   holdSeconds: (options.feet ?? DEFAULT_GAME_TUNABLES.feel.feet).contactHoldSeconds,
 });
 
+const NOBODY: ReadonlySet<number> = new Set();
+
 /** Matches the layer to the current players and poses them. Call once per rendered frame. */
 export function syncPlayersView(
   view: PlayersView,
@@ -809,4 +837,16 @@ export function syncPlayersView(
     applyRings(sprite, player.id, { options, nowMs });
   }
   pruneSprites(view, new Set(players.map((player) => player.id)));
+  syncCrowns(view.crowns, {
+    wearers: [...view.sprites.values()].map(({ slot, metrics, crown, inkWidth }) => ({
+      slot,
+      metrics,
+      crown,
+      outlineWidth: inkWidth,
+    })),
+    crowned: options.crownedSlots ?? NOBODY,
+    space: view.container,
+    nowMs,
+    reducedMotion: options.reducedMotion === true,
+  });
 }

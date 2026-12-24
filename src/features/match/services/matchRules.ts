@@ -205,6 +205,15 @@ export function roundWinners(scores: readonly number[], slots: readonly number[]
   return slots.filter((slot) => (scores[slot] ?? 0) === top).sort((a, b) => a - b);
 }
 
+/**
+ * Slots that lead the round and wear the crown: every top scorer, or nobody while all scores are
+ * equal (so at 0–0 and for a player alone; leader-crown D2).
+ */
+export function leadingSlots(scores: readonly number[], slots: readonly number[]): number[] {
+  const top = roundWinners(scores, slots);
+  return top.length < slots.length ? top : [];
+}
+
 export interface RestartPressArgs {
   phase: "playing" | "ended";
   /** Sim seconds since the round ended. */

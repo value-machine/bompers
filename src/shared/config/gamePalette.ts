@@ -162,6 +162,8 @@ export const GAME_PALETTE = {
   /** Rocket smoke puffs. */
   smoke: 0xffffff,
   timerWarning: 0xff8a1f,
+  /** The leader's crown (DESIGN_LANGUAGE § 1 Effects); never a player hue. */
+  crown: 0xffb21a,
   /** Hit feedback (DESIGN_LANGUAGE § 1 Effects): hit flash, and the explosion mid star for strong hits. */
   hitFlash: 0xffffff,
   hitStrong: 0xffe14d,

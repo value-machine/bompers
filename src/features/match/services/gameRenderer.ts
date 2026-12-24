@@ -101,6 +101,7 @@ import {
   type IceView,
 } from "@/features/ice/api/iceApi";
 import { isReadyPhase, playersInPlay, type GameState } from "@/features/match/services/gameSim";
+import { leadingSlots } from "@/features/match/services/matchRules";
 import {
   createMoveHintsView,
   syncMoveHintsView,
@@ -307,6 +308,17 @@ const torchHolderIds = (weapons: ReadonlyMap<string, BlobWeapon>): Set<string> =
   for (const [id, weapon] of weapons) if (weapon.itemId === "torch") ids.add(id);
   return ids;
 };
+
+/** Slots that wear the crown; survival has no score to lead by (leader-crown D1, D2). */
+const crownedSlots = (state: GameState): Set<number> =>
+  new Set(
+    state.survival
+      ? []
+      : leadingSlots(
+          state.rules.scores,
+          state.players.map((player) => player.slot)
+        )
+  );
 
 /** Ids of players whose spawn protection is still running. */
 const protectedIds = (state: GameState): Set<string> => {
@@ -579,6 +591,8 @@ function syncWorldLayers(renderer: GameRenderer, state: GameState, frame: LayerF
     feet: state.tunables.feel.feet,
     groundTilt: state.tunables.feel.groundTilt,
     crouch: state.tunables.player.crouch,
+    crownedSlots: crownedSlots(state),
+    reducedMotion: prefersReducedMotion(),
   });
   syncDiveView(renderer.dive, state.dive);
   syncPhysicsObjectsView(renderer.physicsObjects, {
