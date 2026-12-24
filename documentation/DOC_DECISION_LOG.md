@@ -6,6 +6,15 @@ History of the decisions jobs made: what was chosen, what was rejected, and why.
 - **Cite with the job key:** `(skill-loop D53)`. Ids restart at D1 in every job, so a bare `D53` is ambiguous.
 - **Who writes it:** `loop-ship` appends the lap's closed rows from its scratch `DECISIONS.md` in the ship commit ([`loop-ship`](../.agents/skills/loop-ship/SKILL.md)). Earlier job logs were deleted in #16; only the ones still cited are restored below from `a920c0d^`.
 
+## ball-wedge — claude/ball-wedge
+
+A blob held between two balls with its headbutt spent can jump out (found by the bot soak).
+
+| id | topic | status | choice | source | notes |
+|----|-------|--------|--------|--------|-------|
+| D1 | when two objects carry a blob together | closed | the line between the two contact normals passes under the blob, and it is leaving neither | orchestrator (owner never-stuck) | extends ball-standing D2, the one resting rule. In a sweep of 42 gaps between balls of 16 to 32 units radius, 11 held a blob with no way out; now none. Rejected: a lower limit for one ball, which would let a blob jump off a ball it leans on |
+| D2 | a ball against a wall or a floor edge | closed | nothing added | loop-build | in 78 positions the blob always had ground or a wall jump |
+
 ## bot-levels — claude/bot-levels
 
 Computer players find their way on every built-in level. Tree Grove, Piston Works and Bomb Meadow open to them; Bobsled Run (falls) and Crystal Gap (orbs on Easy) still miss the bar.
