@@ -13,7 +13,10 @@ const loadLevel = (file: string): LevelDefinition => {
 const startArena = loadLevel("start-arena.html");
 const sum = (values: readonly number[]): number => values.reduce((total, n) => total + n, 0);
 
-describe("bot round", () => {
+/** A whole round of 180 s in the sim, with bots thinking: about 5 s alone, 13 s on busy CI. */
+const ROUND_TIMEOUT = 30_000;
+
+describe("bot round", { timeout: ROUND_TIMEOUT }, () => {
   it("should pick up weapons and deal damage without trouble when two bots play a full round", () => {
     const round = playSoakRound({ level: startArena, seed: 1, bots: 2, skill: 0.7 });
     expect(round.seconds).toBeCloseTo(180, 0);
