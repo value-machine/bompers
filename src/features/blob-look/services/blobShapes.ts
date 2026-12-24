@@ -196,6 +196,25 @@ export const drawAntennaFill = (slot: number, m: BlobMetrics): Graphics =>
     .circle(ANTENNA.tipX * m.u, ANTENNA.tipY * m.u, ANTENNA.ball * m.u)
     .fill(slotColor(GAME_PALETTE.players, slot));
 
+/**
+ * The leader's crown (owner, leader-crown D1): a band with three points, origin at the middle of
+ * its base. It stands on the flat top of the helmet, over the barrel's root: a barrel pointing up
+ * comes out through it with its mouth free. Narrow enough to clear a computer's antenna, low
+ * enough to stay under the heart row.
+ */
+const CROWN_SEAT = -29;
+const CROWN_POINTS = [-12, 0, -14.5, -14.5, -6, -8, 0, -18.5, 6, -8, 14.5, -14.5, 12, 0];
+
+/** Height of the crown's base on the helmet, torso space. */
+export const crownSeatY = (m: BlobMetrics): number => CROWN_SEAT * m.u;
+
+/** The crown in one piece: its own ink line under the gold. */
+export function drawCrown(g: Graphics, m: BlobMetrics, width: number): Graphics {
+  const points = CROWN_POINTS.map((value) => value * m.u);
+  g.clear().poly(points).stroke(blobInk(width));
+  return g.poly(points).fill(GAME_PALETTE.crown);
+}
+
 export const drawFootInk = (g: Graphics, m: BlobMetrics, width: number): Graphics =>
   footPath(g.clear(), m).stroke(blobInk(width));
 

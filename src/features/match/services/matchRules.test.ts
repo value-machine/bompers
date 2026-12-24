@@ -8,6 +8,7 @@ import {
   isRestartPress,
   killZoneOf,
   outOfBoundsMargin,
+  leadingSlots,
   roundWinners,
   scoreEvent,
 } from "@/features/match/services/matchRules";
@@ -282,6 +283,23 @@ describe("roundWinners", () => {
 
   it("should return no winner when nobody joined", () => {
     expect(roundWinners([0, 0], [])).toEqual([]);
+  });
+});
+
+describe("leadingSlots", () => {
+  it("should name whoever is ahead when scores differ, also below zero", () => {
+    expect(leadingSlots([2, 5, 1], [0, 1, 2])).toEqual([1]);
+    expect(leadingSlots([-1, 0], [0, 1])).toEqual([1]);
+  });
+
+  it("should name each top scorer when some but not all share the top", () => {
+    expect(leadingSlots([4, 1, 4], [0, 1, 2])).toEqual([0, 2]);
+  });
+
+  it("should name nobody when all scores are equal or one player is alone", () => {
+    expect(leadingSlots([0, 0, 0], [0, 1, 2])).toEqual([]);
+    expect(leadingSlots([3, 3], [0, 1])).toEqual([]);
+    expect(leadingSlots([7], [0])).toEqual([]);
   });
 });
 

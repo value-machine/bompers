@@ -73,6 +73,8 @@ Adding a concept: add its slice to `GameState`, its system call at its number in
 - The match passes `player.crouch` to the player renderer and `crouchCount` into the sound snapshot (crouch lap).
 - Spawn protection only blocks damage (combat), the player moves and fires freely; blink + dashed ring per DESIGN_LANGUAGE § 6 (match-rules D5).
 - Round end: every top scorer wins (a draw lists them); restart by a jump press after `restartLockSeconds`; that press is consumed, so nobody jumps on the first frame of the new round (match-rules D6). A back press after the lock returns to the lobby (lobby D5).
+- The crown (owner, leader-crown D1, D2): `leadingSlots` names every top scorer, or nobody while all scores are equal; the renderer hands them to the players layer. Versus only.
+- The last 30 seconds (owner, leader-crown D3, D4): no rule changes; the clock gets 1.3 times as big and orange with the final music (`roundClockLook`, `FINAL_MUSIC_SECONDS`) and stays so; the pulse stays in the last 10 s.
 - HUD drawn on the canvas with fixed canvas colours, never theme tokens (match-rules D7).
 - A mid-air jump press is the dive's second input, so armed players can bash too (owner, double-jump-bash D1). The match wires no hook for it: the dive reads the controller's `airJumpPressCount` inside `stepDives`. Acceptance test: `gameSim.test.ts` § jump dive; the roll carry (D11, D13) stays inside `outOfBoundsMargin` (`matchRules.test.ts`).
 - Built-in level routes are checked in the real sim (`gameSim.test.ts` § level routes): Bobsled Run's last gap (810) misses with a running jump + any dive (740) and is made by rolling down the ice chute and jumping out of the roll (owner, bobsled-run-roll).

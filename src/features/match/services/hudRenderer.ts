@@ -5,8 +5,9 @@ import { drawInkHeart } from "@/shared/services/heartRenderer";
 import { settlePopScale, type SettlePop } from "@/shared/utils/easing";
 import { GAME_FONT_FAMILY } from "@/shared/utils/gameFont";
 import { playerEmblemShape } from "@/shared/utils/playerEmblem";
-import { clockText } from "@/shared/utils/clockText";
+import { roundClockLook } from "@/shared/utils/clockText";
 import { pillRow } from "@/shared/utils/pillRow";
+import { FINAL_MUSIC_SECONDS } from "@/features/music/api/musicApi";
 import { weaponTunables, type HeldWeapon } from "@/features/combat/api/combatApi";
 import { isReadyPhase, secondsSinceGo, type GameState } from "@/features/match/services/gameSim";
 
@@ -57,7 +58,9 @@ interface PlayerCard {
 
 const DESIGN_WIDTH = 1280;
 const CARD = { w: 228, h: 86, radius: 18, gap: 12, margin: 16, top: 12, tilt: 0.026 };
-const TIMER = { w: 140, h: 70, radius: 18, warnSeconds: 10 };
+const TIMER = { w: 140, h: 70, radius: 18, pulseSeconds: 10 };
+/** The clock's size in the final phase, which starts with the final music (owner, leader-crown D3). */
+const TIMER_FINAL = { seconds: FINAL_MUSIC_SECONDS, scale: 1.3 };
 /** Health hearts (health-pickups D2): box, gap, position, pop and ink outline (screen px). */
 const PIP = { w: 22, h: 20, gap: 4, x: 70, y: 40, popSeconds: 0.15, outline: 1.5 };
 /**
@@ -320,15 +323,17 @@ function syncTimer(view: HudView, frame: HudFrame, scale: number): void {
   // Survival has no clock (bomb-survival-level D9): the wave banner takes the timer's place.
   view.timer.root.visible = frame.state.survival === null;
   if (!view.timer.root.visible) return;
-  const warn = round.phase === "playing" && round.remainingSeconds <= TIMER.warnSeconds;
-  view.timer.text.text =
-    round.phase === "ended" ? "0:00" : clockText(Math.ceil(round.remainingSeconds));
-  view.timer.text.style.fill = warn ? GAME_PALETTE.timerWarning : GAME_PALETTE.hud.timer;
-  // Last 10 s: one pulse per second, largest as the second ticks over.
-  const pulse = warn ? 1 + 0.12 * (round.remainingSeconds % 1) : 1;
-  view.timer.text.scale.set(pulse);
-  view.timer.root.scale.set(scale);
-  view.timer.root.position.set(frame.viewport.width / 2, (CARD.top + TIMER.h / 2) * scale);
+  const look = roundClockLook(round.phase === "ended" ? 0 : round.remainingSeconds, {
+    finalSeconds: TIMER_FINAL.seconds,
+    pulseSeconds: TIMER.pulseSeconds,
+  });
+  view.timer.text.text = look.text;
+  view.timer.text.style.fill = look.final ? GAME_PALETTE.timerWarning : GAME_PALETTE.hud.timer;
+  view.timer.text.scale.set(look.pulse);
+  // It jumps to its final size and stays there, growing down from the same top edge.
+  const grow = look.final ? TIMER_FINAL.scale : 1;
+  view.timer.root.scale.set(scale * grow * settlePopScale(look.finalAge, HUD_POP));
+  view.timer.root.position.set(frame.viewport.width / 2, (CARD.top + (TIMER.h / 2) * grow) * scale);
 }
 
 /** Card centre for a slot: P1, P2 on the left, P3, P4 on the right, reading left to right. */
