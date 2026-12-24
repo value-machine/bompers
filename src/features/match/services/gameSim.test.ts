@@ -1360,31 +1360,31 @@ describe("gameSim — physics objects", () => {
   });
 });
 
+const pitLevel: LevelDefinition = {
+  ...level,
+  settings: { ...level.settings, cellSize: 4 },
+  terrain: [
+    { shape: { type: "rect", x: 0, y: 320, w: 800, h: 32 }, materialId: "stone" },
+    { shape: { type: "rect", x: 300, y: 256, w: 64, h: 64 }, materialId: "stone" },
+    { shape: { type: "rect", x: 436, y: 256, w: 64, h: 64 }, materialId: "stone" },
+  ],
+  objects: [
+    {
+      kind: "ball",
+      variant: "beach",
+      box: { x: 368, y: 256, w: 64, h: 64 },
+      seed: 1,
+      terrainIndices: [],
+    },
+  ],
+};
+const JUMP = ["Space"];
+
 /**
  * A blob resting on a ball stands on it for a jump (ball-standing). The pit's sides hold the ball
  * (64 wide in a 72-wide pit), so it cannot roll away under the blob.
  */
 describe("gameSim — standing on a physics object", () => {
-  const pitLevel: LevelDefinition = {
-    ...level,
-    settings: { ...level.settings, cellSize: 4 },
-    terrain: [
-      { shape: { type: "rect", x: 0, y: 320, w: 800, h: 32 }, materialId: "stone" },
-      { shape: { type: "rect", x: 300, y: 256, w: 64, h: 64 }, materialId: "stone" },
-      { shape: { type: "rect", x: 436, y: 256, w: 64, h: 64 }, materialId: "stone" },
-    ],
-    objects: [
-      {
-        kind: "ball",
-        variant: "beach",
-        box: { x: 368, y: 256, w: 64, h: 64 },
-        seed: 1,
-        terrainIndices: [],
-      },
-    ],
-  };
-  const JUMP = ["Space"];
-
   /** Player 1 dropped onto the ball's top and settled there. */
   const onBall = () => {
     const state = createGameState({ level: pitLevel, tunables: DEFAULT_GAME_TUNABLES });
@@ -1450,6 +1450,95 @@ describe("gameSim — standing on a physics object", () => {
     expect(state.dive.motions[p.id]!.charged).toBe(false);
     expect(p.landCount).toBe(landed);
     expect(p.grounded).toBe(false);
+  });
+});
+
+/** Held between things, off the ground, with nothing left to press but jump (ball-wedge). */
+describe("gameSim — a blob wedged beside a ball", () => {
+  /** A ball of radius 24 resting on the floor at `x`. */
+  const smallBall = (x: number): NonNullable<LevelDefinition["objects"]>[number] => ({
+    kind: "ball",
+    variant: "beach",
+    box: { x: x - 24, y: 272, w: 48, h: 48 },
+    seed: 1,
+    terrainIndices: [],
+  });
+  const block = (x: number, y: number, w: number): LevelDefinition["terrain"][number] => ({
+    shape: { type: "rect", x, y, w, h: 320 - y },
+    materialId: "stone",
+  });
+
+  /** Player 1 let down at `at` with its headbutt spent, between what `terrain` and `balls` leave. */
+  const wedged = (
+    balls: readonly number[],
+    walls: readonly LevelDefinition["terrain"][number][],
+    at: { x: number; y: number }
+  ) => {
+    const held: LevelDefinition = {
+      ...pitLevel,
+      terrain: [pitLevel.terrain[0]!, ...walls],
+      objects: balls.map(smallBall),
+    };
+    const state = createGameState({ level: held, tunables: DEFAULT_GAME_TUNABLES });
+    stepFor(state, 0.1);
+    const p = state.players[0]!;
+    Object.assign(p, { ...at, vx: 0, vy: 0 });
+    state.dive.motions[p.id]!.charged = false;
+    stepFor(state, 2);
+    return { state, p };
+  };
+
+  /** Two balls 65 apart, kept there by the pit's sides: the gap the bot soak found blobs held in. */
+  const betweenBalls = () =>
+    wedged([368, 433], [block(280, 256, 64), block(457, 256, 64)], { x: 400.5, y: 285 });
+
+  it("should jump when two balls hold the blob from both sides with its headbutt spent", () => {
+    const { state, p } = betweenBalls();
+    expect(p.grounded).toBe(false);
+    const rested = p.y;
+    expect(rested).toBeLessThan(300);
+    stepFor(state, 0.3, keys(...JUMP));
+    expect(p.jumpCount).toBe(1);
+    expect(rested - p.y).toBeGreaterThan(100);
+  });
+
+  it("should get out with a jump press when a ball holds the blob against a wall", () => {
+    const { state, p } = wedged([416], [block(300, 100, 64), block(440, 256, 64)], {
+      x: 379,
+      y: 285,
+    });
+    const rested = p.y;
+    stepFor(state, 0.3, keys(...JUMP));
+    expect(rested - p.y).toBeGreaterThan(60);
+  });
+
+  it("should get out with a jump press when a ball holds the blob against a floor edge", () => {
+    const { state, p } = wedged([430], [block(300, 290, 84), block(454, 256, 64)], {
+      x: 396,
+      y: 280,
+    });
+    const rested = p.y;
+    stepFor(state, 0.3, keys(...JUMP));
+    expect(rested - p.y).toBeGreaterThan(60);
+  });
+
+  it("should not count as standing when the blob falls past two balls and brushes both", () => {
+    const { state, p } = betweenBalls();
+    const [left, right] = state.physicsObjects.objects;
+    const aside = left!.radius + p.width / 2 - 0.5;
+    Object.assign(left!, { x: 400 - aside, y: 60, vx: 0, vy: 0 });
+    Object.assign(right!, { x: 400 + aside, y: 60, vx: 0, vy: 0 });
+    Object.assign(p, { x: 400, y: 72, vx: 0, vy: 500, coyoteTimer: 0 });
+    stepGame(state, keys(), dt);
+    expect(p.coyoteTimer).toBe(0);
+  });
+
+  it("should not count as standing while the blob bounces up off both balls", () => {
+    const { state, p } = betweenBalls();
+    Object.assign(p, { y: p.y - 60, vy: 700, coyoteTimer: 0 });
+    for (let i = 0; i < 60 && p.vy > 0; i += 1) stepGame(state, keys(), dt);
+    expect(p.vy).toBeLessThan(0);
+    expect(p.coyoteTimer).toBe(0);
   });
 });
 
