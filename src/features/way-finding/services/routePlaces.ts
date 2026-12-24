@@ -18,17 +18,6 @@ import type {
 
 /** The places on the route map: where a blob can stand, read off the terrain column by column. */
 
-/**
- * The route map: places a blob can stand, linked by the moves that lead from one to another. The
- * links are forecasts of the same moves a bot picks from, so a route never asks for something it
- * cannot do. It is read off the level alone: no level needs notes for bots.
- *
- * One map per terrain, shared by every bot in the round, and built a few forecasts per sim step
- * (`WORK_PER_STEP`), so neither the start of a round nor a crater costs a frame. A crater makes
- * only the places and flights near it stale. It holds nothing the round or a bot depends on: it
- * can be thrown away and grows back.
- */
-
 /** Distance between two columns of places, world units (about a blob's width). */
 export const COLUMN = 32;
 

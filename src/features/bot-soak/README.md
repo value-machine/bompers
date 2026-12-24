@@ -23,7 +23,7 @@ Run it: `pnpm soak:bots` (`--rounds 10 --bots 2 --skill 0.7 --levels start-arena
 
 - `match` (`createGameState`, `stepGame`, `playersInPlay`), `bots`, `combat` (event types), `level`, `level-file` (`parseLevelFile`) through their `api/` files. Default tunables, never changed.
 - Used only by `scripts/bot-soak.mjs`.
-- Its own test plays a whole round, so it has a longer time limit than the suite's 10 s.
+- Its own test plays a whole round of a 40 s match: bots think, so a 180 s one is too slow for busy CI.
 
 ## How to read the tables
 

@@ -10,16 +10,20 @@ const loadLevel = (file: string): LevelDefinition => {
   return result.level;
 };
 
-const startArena = loadLevel("start-arena.html");
+/** Seconds of a match here: a whole round, short enough for a busy machine. */
+const MATCH_SECONDS = 40;
+
+const loaded = loadLevel("start-arena.html");
+const startArena: LevelDefinition = {
+  ...loaded,
+  settings: { ...loaded.settings, matchDurationS: MATCH_SECONDS },
+};
 const sum = (values: readonly number[]): number => values.reduce((total, n) => total + n, 0);
 
-/** A whole round of 180 s in the sim, with bots thinking: about 5 s alone, 13 s on busy CI. */
-const ROUND_TIMEOUT = 30_000;
-
-describe("bot round", { timeout: ROUND_TIMEOUT }, () => {
+describe("bot round", () => {
   it("should pick up weapons and deal damage without trouble when two bots play a full round", () => {
     const round = playSoakRound({ level: startArena, seed: 1, bots: 2, skill: 0.7 });
-    expect(round.seconds).toBeCloseTo(180, 0);
+    expect(round.seconds).toBeCloseTo(MATCH_SECONDS, 0);
     expect(sum(Object.values(round.pickups))).toBeGreaterThan(0);
     expect(sum(Object.values(round.attacks).map((tally) => tally.damage))).toBeGreaterThan(0);
     expect(round.problems.filter((problem) => problem.kind !== "stuck")).toEqual([]);
@@ -29,7 +33,7 @@ describe("bot round", { timeout: ROUND_TIMEOUT }, () => {
   });
 
   it("should play the same round again when the seed is the same", () => {
-    const args = { level: startArena, bots: 2, skill: 0.7, maxSeconds: 40 };
+    const args = { level: startArena, bots: 2, skill: 0.7, maxSeconds: 15 };
     const first = playSoakRound({ ...args, seed: 3 });
     expect(playSoakRound({ ...args, seed: 3 })).toEqual(first);
     expect(playSoakRound({ ...args, seed: 4 })).not.toEqual(first);

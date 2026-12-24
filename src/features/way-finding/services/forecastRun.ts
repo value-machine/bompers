@@ -11,16 +11,6 @@ import type {
 
 /** A forecast under way: what it runs through, where its body is, and what it touches. */
 
-/**
- * Where a move would end: a coarse blob run forward over the live terrain. It is a bot's guess,
- * like a player's feel for a jump, not a second controller: it knows running, jumping, falling,
- * wall jumps, a headbutt's straight flight, headbutt resets, walls, slopes and where moving parts
- * will be, and nothing about blobs, balls or rolls. It reads the terrain as it is now, so a
- * blown-out hole is an edge like any other.
- * Second copy (code-style F2) of the controller's running and falling in
- * `features/player/services/playerController.ts`, on purpose coarse: never move a real blob with it.
- */
-
 /** Seconds per forecast step: half the sim's rate is close enough. */
 export const DT = 1 / 60;
 

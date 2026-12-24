@@ -19,6 +19,8 @@ How a blob can get about a level: where a move would end, and the shortest way f
 | Services | `services/routeSearch.ts`   | `routeTo`: seconds to a goal from any place                                                |
 | API      | `api/wayFindingApi.ts`      | The public seam                                                                            |
 
+How the map and the forecast work is told once, at the head of `routeMap.ts` and `moveForecast.ts`.
+
 ## Dependencies
 
 - `landingBelow` tells where a falling thing lands: crates and bombs, for `bots`.
