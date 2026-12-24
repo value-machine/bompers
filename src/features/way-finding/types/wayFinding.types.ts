@@ -57,6 +57,8 @@ export interface Forecast {
   lethal: boolean;
   /** Standing on where the move ends, a moving part would crush it: it has to go on in time. */
   crushedLater: boolean;
+  /** It came down on the last bit of ground, on the side it came from: a hair less and it misses. */
+  nearMiss: boolean;
   /** What it stands on at the end; null in the air. */
   footing: Footing | null;
   /** The headbutt reset it touched with a spent headbutt, and its state when it can use it. */

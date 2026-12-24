@@ -3,7 +3,7 @@ import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import { EMPTY_PLAYER_INPUT } from "@/shared/utils/gameInputMapping";
 import { nextRandom } from "@/shared/utils/seededRandom";
 import { isFrozen } from "@/features/ice/api/iceApi";
-import { hurtCenter } from "@/features/player/api/playerApi";
+import { hurtCenter, type PlayerState } from "@/features/player/api/playerApi";
 import { chooseAttack, type Attack } from "@/features/bots/services/botAttack";
 import { chooseGoal } from "@/features/bots/services/botGoals";
 import {
@@ -301,6 +301,12 @@ const resetsOf = (view: BotView) =>
     .filter(({ itemId }) => itemId === "dive-reset")
     .map(({ pointIndex, x, y }) => ({ id: pointIndex, x, y }));
 
+/** Its headbutt has begun and is not over: the button that began it is best let go. */
+const isHeadbutting = (view: BotView, player: PlayerState): boolean => {
+  const phase = view.dive.motions[player.id]?.phase;
+  return phase === "windup" || phase === "travel";
+};
+
 /** What a bot does on one step. Call it every sim step with the memory it gave last. */
 export function botInput(view: BotView, slot: number, memory: BotMemory): BotTurn {
   const now = view.timeSeconds;
@@ -344,7 +350,8 @@ function play(memory: BotMemory, turn: Turn): BotTurn {
   const input: PlayerInput = {
     ...idleInput,
     moveX: move.moveX,
-    jump: view.timeSeconds < move.jumpUntil && !letsGo,
+    // Held through a headbutt, jump would make it roll on past its landing.
+    jump: view.timeSeconds < move.jumpUntil && !letsGo && !isHeadbutting(view, self.player),
     aimX: attack.aim?.x ?? 0,
     aimY: attack.aim?.y ?? 0,
     fire: attack.fire,

@@ -14,7 +14,7 @@ import type { BotGoal, SeenRival, Sighting } from "@/features/bots/types/bots.ty
 /** Worth in seconds of travel: it goes this much out of its way for each. */
 const WORTH = {
   weapon: 4,
-  orb: 2,
+  orb: 2.75,
   healthPerChunk: 1.2,
   armedFight: 2.5,
   unarmedFight: 1,

@@ -87,3 +87,22 @@ Before = the brain of the first measurement, after = with `way-finding`. Per rou
 **Bomb Meadow** is judged by the bombs, not by how long a fight lasts: the last blob standing wins. Hearts lost to bombs per minute alive, 24 rounds per skill (0.2 / 0.5 / 0.85): 0.9 / 0.9 / 1.1, against 1.8 / 1.6 / 1.7 for the same bots blind to bombs. With nobody attacking (6 rounds of 100 s, skill 0.5): 7 hearts in all, against 47.
 
 These two comparisons used throwaway scripts, not `soak:bots`.
+
+## Third measurement: the last two levels (2026-12-24, bot-gaps)
+
+Bobsled Run and Crystal Gap against the bar above, 12 rounds per skill, seeds 701–712, set aside beforehand and not used for tuning. Before → after, per round:
+
+| level       | skill | damage  | weapon pickups | orb points  | falls     |
+| ----------- | ----- | ------- | -------------- | ----------- | --------- |
+| Bobsled Run | 0.2   | 29 → 33 | 14.8 → 16.5    | 7.6 → 9.0   | 1.7 → 1.7 |
+| Bobsled Run | 0.5   | 37 → 39 | 18.5 → 20.2    | 12.1 → 13.8 | 2.2 → 1.3 |
+| Bobsled Run | 0.85  | 40 → 37 | 22.0 → 21.3    | 18.0 → 18.9 | 1.4 → 1.5 |
+| Crystal Gap | 0.2   | 40 → 36 | –              | 8.3 → 9.6   | 0.8 → 0.6 |
+| Crystal Gap | 0.5   | 38 → 37 | –              | 10.3 → 7.2  | 1.3 → 0.7 |
+| Crystal Gap | 0.85  | 42 → 44 | –              | 12.7 → 10.6 | 1.8 → 1.3 |
+
+Both meet the bar at every skill, nobody stuck or lost; Crystal Gap at 0.5 only just (7.2 orb points, at least 7). Orb points there swing by about 1 between two sets of 12 rounds.
+
+The eight other versus levels at 0.5, same seeds: damage 34–85 (was 32–84), falls and crushes at most 1.3 (was 1.0), nobody stuck or lost. Bomb Meadow: 54 s survived (was 49).
+
+**Easy against Normal** (0.2 against 0.5, 24 duels on each of four levels): Normal won 69 to 22 before and 60 to 29 after; the gap went from 4.9 to 3.3 points per round. Fewer falls and more orbs help a weak bot most. Skill sets how a bot reacts, aims and dodges, not how it finds its way.

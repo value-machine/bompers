@@ -7,6 +7,7 @@ export {
 } from "@/features/way-finding/services/moveForecast";
 export {
   FULL_JUMP_HOLD,
+  NEAR_MISS_COST,
   STILL,
   airDivePlans,
   airPlans,

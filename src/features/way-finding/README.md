@@ -33,6 +33,7 @@ How the map and the forecast work is told once, at the head of `routeMap.ts` and
 - One map per terrain grid, shared by all bots, in a `WeakMap`: a cache that grows back, so bot memory stays plain values (bot-levels D2).
 - At most 6 forecasts per sim step for all bots together, 2 right after a step in which a bot weighed its moves. Work is counted in forecasts, never in time, so a seed replays the same way. A map takes some seconds to grow; until a way is known a bot goes as the crow flies.
 - A crater makes stale only the places and links whose flight passed its chunks.
+- A landing on the last bit of ground is a near miss: it counts for two seconds more, in a route and in a bot's choice (bot-gaps D2).
 - A move that needs a moving part is tried at eight moments of the part's round; its cost includes the average wait.
 
 ## Known limits

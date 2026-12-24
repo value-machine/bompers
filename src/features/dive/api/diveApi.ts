@@ -12,6 +12,7 @@ export {
   stepDives,
   type StepDivesArgs,
 } from "@/features/dive/services/diveSim";
+export { magnetDirection } from "@/features/dive/services/diveMagnet";
 export {
   createDiveView,
   diveBlobPoses,

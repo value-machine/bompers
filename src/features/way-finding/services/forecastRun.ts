@@ -75,6 +75,8 @@ export interface Run {
   /** Ground touched before this is not the landing: a headbutt is still to come. */
   landsAfter: number;
   landed: boolean;
+  /** Where its feet first touched the ground after the flight. */
+  landing: Vec2 | null;
   crushed: boolean;
   diveSpent: boolean;
   /** The reset it touched, and when it can headbutt again. */

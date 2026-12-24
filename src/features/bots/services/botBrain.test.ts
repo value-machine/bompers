@@ -188,3 +188,41 @@ describe("bot input", () => {
     expect(state.combat.fighters.get("p0")!.health).toBe(DEFAULT_GAME_TUNABLES.combat.maxHealth);
   });
 });
+
+describe("bot headbutts near an edge", () => {
+  it("should not headbutt up at a falling rival when the aim help would bend it off the edge", () => {
+    const game = newGame({ skill: 1 });
+    let isAsked = false;
+    game.play(6, () => {
+      // Always just inside the right edge, the rival above it and falling fast past the edge.
+      Object.assign(game.blob(0), { x: 1070, vx: 0 });
+      Object.assign(game.blob(1), { x: 1110, y: 130, vx: 0, vy: 420 });
+      isAsked ||= game.inputs.some((input) => input.aimY < -0.9);
+      return game.state.dive.motions["p0"]?.phase === "windup";
+    });
+    expect(isAsked).toBe(true);
+    expect(game.state.dive.motions["p0"]?.phase ?? "idle").toBe("idle");
+  });
+
+  it("should let go of jump when its headbutt is under way", () => {
+    const game = newGame({ other: false });
+    // Armed, it headbutts with the jump button, and here it is about to hold jump for long.
+    game.arm("torch");
+    const { state } = game;
+    game.play(0.3);
+    Object.assign(game.blob(0), { y: 200, vy: 0, grounded: false, coyoteTimer: 0 });
+    state.dive.motions["p0"] = {
+      ...state.dive.motions["p0"]!,
+      phase: "travel",
+      phaseSeconds: 0,
+      phaseDuration: 0.25,
+      trigger: "jump",
+      dirX: 1,
+      dirY: 0,
+      launchSpeed: 900,
+    };
+    const jumpUntil = state.timeSeconds + 1;
+    const memory = { ...game.memory, move: { ...game.memory.move, jumpUntil } };
+    expect(botInput(state, 0, memory).input.jump).toBe(false);
+  });
+});

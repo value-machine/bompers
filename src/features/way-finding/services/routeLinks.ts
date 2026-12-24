@@ -4,6 +4,7 @@ import { boxShapeVersion, type MoverBody, type SampleBox } from "@/features/aren
 import type { ForecastWorld, MovingPart } from "@/features/way-finding/services/forecastRun";
 import { forecastMove } from "@/features/way-finding/services/moveForecast";
 import {
+  NEAR_MISS_COST,
   STILL,
   airDivePlans,
   airPlans,
@@ -90,6 +91,10 @@ const worldAt = (
   ...rest,
 });
 
+/** Seconds a move takes, and what its landing risks. */
+const costOf = (end: Forecast, effort: number): number =>
+  effort + end.seconds + (end.nearMiss ? NEAR_MISS_COST : 0);
+
 const NOWHERE: Vec2 = { x: 0, y: 0 };
 
 /** Moments after a reset at which it may headbutt on. */
@@ -147,7 +152,7 @@ function* linkFlights(map: RouteMap, flights: readonly Flight[], book: LinkBook)
     const end = forecastMove(start, plan, { world, watch: NOWHERE });
     book.cover(end);
     // At a reset it goes on as soon as it can headbutt; the way there is not in `seconds`.
-    book.add(arrivalOf(map, end), effort + end.seconds);
+    book.add(arrivalOf(map, end), costOf(end, effort));
     yield;
   }
 }
@@ -196,7 +201,7 @@ function* linkByPart(map: RouteMap, book: LinkBook, search: RideSearch): Generat
       book.cover(end);
       const to = arrivalOf(map, end);
       const isRide = to !== null && search.counts(to);
-      if (isRide) noteRide(rides, to, { cost: effort + end.seconds, moment });
+      if (isRide) noteRide(rides, to, { cost: costOf(end, effort), moment });
       yield;
     }
   }
