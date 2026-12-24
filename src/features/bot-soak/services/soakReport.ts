@@ -101,6 +101,16 @@ function levelTable(rounds: readonly RoundResult[]): string {
   );
 }
 
+/** How often a versus round tied at 0:00, and how its one-heart duel went. */
+function duelLine(versus: readonly RoundResult[]): string {
+  const duels = versus.flatMap(({ duel }) => duel ?? []);
+  if (duels.length === 0) return `Tied at 0:00: 0 of ${versus.length} rounds.`;
+  const seconds = duels.map((duel) => duel.seconds);
+  const draws = duels.filter((duel) => duel.winners > 1).length;
+  const [mean, longest] = [per(sum(seconds), duels.length), Math.max(...seconds).toFixed(1)];
+  return `Tied at 0:00: ${duels.length} of ${versus.length} rounds. Their duels took ${mean} s on average, ${longest} s at most; ${draws} ended in a draw.`;
+}
+
 /** Everything that points at the game first and in full, then the bot's own way-finding. */
 function problemList(rounds: readonly RoundResult[]): string {
   const found = rounds.flatMap((round) =>
@@ -133,6 +143,7 @@ export function soakReport(rounds: readonly RoundResult[]): string {
     `## Attacks, versus levels (${versus.length} rounds)`,
     attackTable(versus),
     `Points from orbs: ${orbs}. Points from knockouts: ${knockouts}.`,
+    duelLine(versus),
     ...(survival.length > 0
       ? [`## Attacks, survival levels (${survival.length} rounds)`, attackTable(survival)]
       : []),

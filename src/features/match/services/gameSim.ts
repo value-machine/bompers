@@ -40,6 +40,13 @@ import {
   type SurvivalState,
 } from "@/features/survival/api/survivalApi";
 import {
+  createTieDuel,
+  duelWinners,
+  isDuelDecided,
+  noteDuelOuts,
+  type TieDuelState,
+} from "@/features/tie-duel/api/tieDuelApi";
+import {
   applyHit,
   creditAttacker,
   explode,
@@ -132,6 +139,7 @@ import {
 } from "@/features/dive/api/diveApi";
 import {
   awardOrbs,
+  clearForDuel,
   createMatchRulesState,
   isInPlay,
   isOutside,
@@ -195,6 +203,8 @@ import { spawnsOverGround } from "@/features/match/services/spawnChoice";
  *                        `respawnDelaySeconds`, then respawn at the safe spawn farthest from opponents
  *                        with spawn protection and a fresh dive
  *   6. roundTimer      — counts down; at 0 the round ends (winners fixed) and systems 1–5 stop.
+ *                        A tie at 0 starts the one-heart duel instead (tie-duel feature): then
+ *                        `stepDuelRules` is step 5 and 6, and the last blob standing wins
  *                        The survival rule has no clock: `endWhenLastStanding` ends the round
  *                        when at most one player is left standing (survival feature)
  *
@@ -217,6 +227,11 @@ export interface MatchRoundState {
   endedAt: number | null;
   /** Slots with the top score at the end (several = a draw); empty while playing. */
   winners: number[];
+  /**
+   * The one-heart duel once a versus round tied at 0:00, or null. Non-null is the duel: the one
+   * switch every duel branch reads. `remainingSeconds` is then the duel's own time.
+   */
+  duel: TieDuelState | null;
 }
 
 /**
@@ -336,6 +351,7 @@ export function createGameState({
       remainingSeconds: matchTunables.match.durationSeconds,
       endedAt: null,
       winners: [],
+      duel: null,
     },
     ...survivalSlices(normalized.level, matchTunables, roundSeed),
   };
@@ -416,6 +432,8 @@ const spawnPointFor = (state: GameState, slot: number): Vec2 => {
 };
 
 function joinSlots(state: GameState, inputs: PlayerInputs): void {
+  // A duel is between the tied blobs; who joins now plays the next round.
+  if (state.round.duel) return;
   const maxSlots = Math.min(inputs.length, state.tunables.match.maxPlayers);
   for (let slot = 0; slot < maxSlots; slot += 1) {
     if (!inputs[slot]?.connected) continue;
@@ -451,7 +469,38 @@ function roundTimer(state: GameState, dt: number): void {
   const { round } = state;
   round.remainingSeconds = Math.max(0, round.remainingSeconds - dt);
   if (round.remainingSeconds > 0) return;
-  endRound(state, dt, roundWinners(state.rules.scores, joinedSlots(state)));
+  const winners = roundWinners(state.rules.scores, joinedSlots(state));
+  if (winners.length > 1) startDuel(state, winners, dt);
+  else endRound(state, dt, winners);
+}
+
+/**
+ * A tie at 0:00 (owner, tie-duel D1): the clock starts again for a duel between the tied blobs.
+ * One heart is this match's `maxHealth` from here on, so a respawn, a health pickup and the HUD
+ * all know no second one. Point orbs go: points no longer decide anything.
+ */
+function startDuel(state: GameState, slots: number[], dt: number): void {
+  const { round, combat, tunables } = state;
+  const { introSeconds, seconds } = tunables.match.tieDuel;
+  const startedAt = state.timeSeconds + dt;
+  round.duel = createTieDuel({ slots, startedAt, afterSeq: combat.nextSeq - 1 });
+  round.remainingSeconds = seconds;
+  state.tunables = { ...tunables, combat: { ...tunables.combat, maxHealth: 1 } };
+  state.collectibles.orbs = [];
+  combat.rockets = [];
+  clearForDuel(matchRulesArgs(state), { slots, returnAt: startedAt + introSeconds });
+}
+
+/** Step 5 in a duel: nothing scores, whoever goes out stays out, the last blob standing wins. */
+function stepDuelRules(state: GameState, duel: TieDuelState, dt: number): void {
+  const { round } = state;
+  stepMatchRules({
+    ...matchRulesArgs(state),
+    hooks: { canRespawn: () => false, scoreEvents: false },
+  });
+  noteDuelOuts(duel, state.combat.events);
+  round.remainingSeconds = Math.max(0, round.remainingSeconds - dt);
+  if (isDuelDecided(duel) || round.remainingSeconds === 0) endRound(state, dt, duelWinners(duel));
 }
 
 /** Survival's round end (no clock): when at most one player is left standing. */
@@ -1206,7 +1255,7 @@ function stepOrbsAndRules(state: GameState, dt: number): void {
   const { tunables } = state;
   const collected = stepCollectibles({
     collectibles: state.collectibles,
-    points: state.arena.level.collectibles,
+    points: state.round.duel ? [] : state.arena.level.collectibles,
     // Re-read: a player eliminated in step 3 cannot collect in the same step.
     players: playersInPlay(state),
     tunables,
@@ -1215,6 +1264,10 @@ function stepOrbsAndRules(state: GameState, dt: number): void {
   if (state.survival) {
     // Survival scores seconds survived only: orbs and kills don't count (bomb-survival-level D4).
     stepSurvivalRules(state, state.survival, dt);
+    return;
+  }
+  if (state.round.duel) {
+    stepDuelRules(state, state.round.duel, dt);
     return;
   }
   awardOrbs(state.rules, collected, tunables.match.scoring);

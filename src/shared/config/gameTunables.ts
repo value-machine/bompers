@@ -35,6 +35,8 @@ export const DEFAULT_GAME_TUNABLES: GameTunables = {
     scoring: { kill: 2, orb: 1, fallPenalty: 1 },
     // Three stocks, Smash-style (bomb-survival-level D10).
     survival: { lives: 3 },
+    // The clock starts again for a one-heart duel; as long as the final music, which plays again.
+    tieDuel: { introSeconds: 0.6, seconds: 30 },
   },
   // Survival waves (bomb-survival-level D6, D9 pick 2A): 30 s waves with a 3 s calm; each wave
   // drops faster until the floor of one bomb every 0.35 s.

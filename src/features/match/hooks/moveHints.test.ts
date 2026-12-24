@@ -292,6 +292,8 @@ describe("move hints: when a bubble would be wrong", () => {
 
   it("should show nothing when the round is over", () => {
     const { play, asked, state } = match();
+    // Somebody leads: a tie would go on as a duel.
+    state().rules.scores[0] = 2;
     state().round.remainingSeconds = 0.01;
     play(0.1);
     expect(state().round.phase).toBe("ended");

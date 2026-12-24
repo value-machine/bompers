@@ -1,3 +1,4 @@
+import { matchMusicOf } from "@/features/match/services/matchSound";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -136,11 +137,116 @@ describe("gameSim", () => {
 
   it("should end the round and freeze players when the timer runs out", () => {
     const state = newGame(1);
+    stepGame(state, keys(), dt);
+    state.rules.scores[1] = 2;
     for (let i = 0; i < 130; i += 1) stepGame(state, keys(), dt);
-    expect(state.round).toMatchObject({ phase: "ended", remainingSeconds: 0 });
+    expect(state.round).toMatchObject({ phase: "ended", remainingSeconds: 0, winners: [1] });
     const frozenX = state.players[0]!.x;
     stepGame(state, keys("KeyD"), dt);
     expect(state.players[0]!.x).toBe(frozenX);
+  });
+});
+
+describe("a tie at 0:00: the one-heart duel (tie-duel D1–D4)", () => {
+  const { tieDuel, scoring } = DEFAULT_GAME_TUNABLES.match;
+  const idle = keys()[0]!;
+  /** Three blobs, P1 and P2 level at 4 points, P3 behind, stepped up to the buzzer. */
+  const tiedAtBuzzer = (scores = [4, 4, 1]) => {
+    const inputs = [0, 1, 2].map(() => ({ ...idle, connected: true }));
+    const state = stepGame(newGame(1), inputs, dt);
+    state.rules.scores.splice(0, 3, ...scores);
+    while (!state.round.duel && state.round.phase === "playing") stepGame(state, inputs, dt);
+    return { state, inputs };
+  };
+  const slotsInPlay = (state: ReturnType<typeof createGameState>) =>
+    playersInPlay(state).map((player) => player.slot);
+  const duelists = () => {
+    const tied = tiedAtBuzzer();
+    stepFor(tied.state, tieDuel.introSeconds + 0.05, tied.inputs);
+    return tied;
+  };
+
+  it("should put only the tied blobs back in play, apart, with one heart and no weapon", () => {
+    const { state } = duelists();
+    expect(state.round.phase).toBe("playing");
+    expect(slotsInPlay(state)).toEqual([0, 1]);
+    expect(Math.abs(state.players[0]!.x - state.players[1]!.x)).toBe(500);
+    for (const id of ["p0", "p1"]) {
+      expect(state.combat.fighters.get(id)).toMatchObject({ health: 1, weapon: null });
+    }
+    // The one that watches is out without a knockout: nothing shows, scores or sounds.
+    expect(state.combat.fighters.get("p2")!.eliminated).toBe(true);
+    expect(state.combat.events.filter((e) => e.type === "playerEliminated")).toEqual([]);
+  });
+
+  it("should give the win to the other when one falls, without changing the score", () => {
+    const { state, inputs } = duelists();
+    state.players[0]!.y = 2000;
+    stepGame(state, inputs, dt);
+    expect(state.round).toMatchObject({ phase: "ended", winners: [1] });
+    expect(state.rules.scores.slice(0, 3)).toEqual([4, 4, 1]);
+    expect(scoring.fallPenalty).toBeGreaterThan(0);
+  });
+
+  it("should count holding the respawn button as out", () => {
+    const { state, inputs } = duelists();
+    const giveUp = inputs.map((input, slot) => ({ ...input, respawn: slot === 1 }));
+    stepFor(state, DEFAULT_GAME_TUNABLES.match.selfRespawnHoldSeconds + 0.05, giveUp);
+    expect(state.round).toMatchObject({ phase: "ended", winners: [0] });
+  });
+
+  it("should go on until one of three stands when three were tied", () => {
+    const { state, inputs } = tiedAtBuzzer([4, 4, 4]);
+    stepFor(state, tieDuel.introSeconds + 0.05, inputs);
+    state.players[0]!.y = 2000;
+    stepFor(state, respawnDelay + 0.5, inputs);
+    expect(state.round.phase).toBe("playing");
+    expect(slotsInPlay(state)).toEqual([1, 2]);
+    state.players[2]!.y = 2000;
+    stepGame(state, inputs, dt);
+    expect(state.round).toMatchObject({ phase: "ended", winners: [1] });
+  });
+
+  it("should be a draw when both go out in the same step, and when the time runs out", () => {
+    const both = duelists();
+    both.state.players[0]!.y = 2000;
+    both.state.players[1]!.y = 2000;
+    stepGame(both.state, both.inputs, dt);
+    expect(both.state.round).toMatchObject({ phase: "ended", winners: [0, 1] });
+
+    const slow = tiedAtBuzzer();
+    stepFor(slow.state, tieDuel.seconds + 0.05, slow.inputs);
+    expect(slow.state.round).toMatchObject({ phase: "ended", winners: [0, 1] });
+  });
+
+  it("should give no second heart when a duelist touches a health pickup", () => {
+    const { state, inputs } = duelists();
+    const { x, y } = state.players[0]!;
+    state.fixedPickups.push({
+      itemId: "health",
+      pointIndex: 0,
+      x,
+      y: y - 14,
+      respawnTimer: 0,
+      presentSeconds: 1,
+    });
+    stepFor(state, 0.2, inputs);
+    expect(state.combat.fighters.get("p0")!.health).toBe(1);
+    expect(state.fixedPickups[0]!.respawnTimer).toBe(0);
+  });
+
+  it("should leave a late joiner out until the next round", () => {
+    const { state, inputs } = duelists();
+    stepGame(state, [...inputs, { ...idle, connected: true }], dt);
+    expect(state.players.map((player) => player.slot)).toEqual([0, 1, 2]);
+  });
+
+  it("should start the final music over after a short silence", () => {
+    const { state, inputs } = tiedAtBuzzer();
+    expect(matchMusicOf(state).track).toBeNull();
+    stepFor(state, tieDuel.introSeconds + 0.05, inputs);
+    expect(matchMusicOf(state).track).toBe("final");
+    expect(matchMusicOf(state).offsetSeconds).toBeLessThan(1);
   });
 });
 

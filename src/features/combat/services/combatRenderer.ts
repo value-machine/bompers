@@ -42,7 +42,7 @@ export interface CombatView {
 
 interface HealthBar {
   pips: Graphics;
-  /** `health:outlineStep` last drawn. */
+  /** `health:max:outlineStep` last drawn. */
   shown: string;
   health: number;
   /** Sim time the bar last lost or gained health (its pop), seconds. */
@@ -411,7 +411,7 @@ function syncPlayerExtras(view: CombatView, frame: CombatFrame): void {
     if (!fighter || fighter.eliminated) continue;
     const bar = healthBarFor(view, player.id);
     const { health, slot } = { health: fighter.health, slot: player.slot };
-    const key = `${health}:${outline.step}`;
+    const key = `${health}:${maxHealth}:${outline.step}`;
     redrawBar(bar, { health, slot, max: maxHealth, outline: outline.width, key, timeSeconds });
     Object.assign(bar, { slot, grow, outline: outline.width }).pips.visible = true;
     bar.pips.position.set(player.x, healthRowTop(player, frame.zoom));

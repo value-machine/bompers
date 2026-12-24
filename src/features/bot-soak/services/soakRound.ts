@@ -45,6 +45,13 @@ const pointsOf = (state: GameState, tallies: { credited: number; uncredited: num
   };
 };
 
+const duelOf = ({ round, timeSeconds }: GameState): RoundResult["duel"] =>
+  round.duel && {
+    seconds: (round.endedAt ?? timeSeconds) - round.duel.startedAt,
+    duelists: round.duel.slots.length,
+    winners: round.winners.length,
+  };
+
 const messageOf = (error: unknown): string =>
   error instanceof Error
     ? (error.stack ?? error.message).split("\n").slice(0, 3).join(" ")
@@ -109,6 +116,7 @@ export function playSoakRound(args: SoakRoundArgs): RoundResult {
     pickups,
     ...pointsOf(state, recorder.tallies),
     alone,
+    duel: duelOf(state),
     problems,
   };
 }

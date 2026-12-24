@@ -3,6 +3,7 @@ import type { PlayerInputs } from "@/shared/types/gameInput.types";
 import type { Rect, Vec2 } from "@/shared/types/gameGeometry.types";
 import { maxBlastPush } from "@/shared/utils/blastPower";
 import {
+  benchFighter,
   eliminateFighter,
   maxWeaponRecoil,
   respawnFighter,
@@ -212,6 +213,24 @@ export function roundWinners(scores: readonly number[], slots: readonly number[]
 export function leadingSlots(scores: readonly number[], slots: readonly number[]): number[] {
   const top = roundWinners(scores, slots);
   return top.length < slots.length ? top : [];
+}
+
+/**
+ * Clears the field for a one-heart duel (tie-duel D1): everyone is out of play like a knocked-out
+ * player, the tied ones until `returnAt` (the respawn queue then puts each on a spawn, unarmed and
+ * apart), the others for the rest of the round.
+ */
+export function clearForDuel(
+  args: Pick<StepMatchRulesArgs, "rules" | "combat" | "players" | "tunables">,
+  duel: { slots: readonly number[]; returnAt: number }
+): void {
+  for (const player of args.players) {
+    benchFighter(args.combat, player, args.tunables);
+    args.rules.respawnAt.set(
+      player.id,
+      duel.slots.includes(player.slot) ? duel.returnAt : Number.POSITIVE_INFINITY
+    );
+  }
 }
 
 export interface RestartPressArgs {
