@@ -1,20 +1,5 @@
 [
   {
-    "title": "A blob wedged between two balls can jump",
-    "description": "Bug, found by the bot soak on Ball Playground: held between two balls with its headbutt used, a blob gets no jump, person or computer. Judge the support of all touching objects together in `physics-objects/services/objectContacts.ts`. Size XS.",
-    "status": "in-progress"
-  },
-  {
-    "title": "Bobsled Run and Crystal Gap open to computers",
-    "description": "Owner, 2026-12-23: \"We should fix that or the levels\". Still people-only: computers on Normal fall 2.5 times a round on Bobsled Run (at most 2), on Easy they get 6.3 star points on Crystal Gap (at least 7). General fixes in the brain, then delete the lines in `lobby/services/peopleOnlyLevels.ts`. Numbers: `src/features/bot-soak/README.md`. Size S.",
-    "status": "in-progress"
-  },
-  {
-    "title": "A tense last 30 seconds: options",
-    "description": "From the 2026-12-23 audit: in the last 30 s only the music and the timer change, and a tie is a draw. The options page is published and waits for the owner's picks: the rule change, a tie, a mark on the leader, and how the final phase is announced. Build after the picks, then measure lead changes with `pnpm soak:bots`. Size S.",
-    "status": "in-progress"
-  },
-  {
     "title": "Positional gravity and multi-planet levels",
     "description": "Owner: gravity that can be shifted and pointed at certain points (gravity wells), so a level can have several planets you jump between. Level-file syntax for gravity sources, player movement/jump/ground frame relative to local gravity, projectiles and debris under it, prompt + example level. Size M-L, cut into laps. Later.",
     "status": "to-do"

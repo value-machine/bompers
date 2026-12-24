@@ -608,5 +608,20 @@
     "title": "Computer players in the lobby",
     "description": "Landed in #182 (Computers row, one skill for all, antenna, people-only levels) and #183 (route finding on every level). Tree Grove, Piston Works and Bomb Meadow are open to computers again.",
     "status": "done"
+  },
+  {
+    "title": "A blob wedged between two balls can jump",
+    "description": "Landed in #185: two objects that hold a blob from both sides count as standing, for people and computers. Not covered: a blob held between a ball and a kart.",
+    "status": "done"
+  },
+  {
+    "title": "Bobsled Run and Crystal Gap open to computers",
+    "description": "Landed in #186; the people-only list is empty. Crystal Gap on Normal passes only just (7.2 star points a round, at least 7), and Easy and Normal are closer than before (Normal wins 60 of 96 duels, was 69).",
+    "status": "done"
+  },
+  {
+    "title": "A tense last 30 seconds: options",
+    "description": "Owner picks, 2026-12-24: scores stay as they are, a crown on the leader all round, the clock jumps at 0:30, a tie goes to a one-heart duel. Landed in #187 (crown and clock) and #188 (duel).",
+    "status": "done"
   }
 ]
