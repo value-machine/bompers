@@ -15,11 +15,13 @@ import type {
  * **The object always gives way:** the overlap is taken out of the object first, with a move that
  * never enters terrain; only what it could not take moves the blob, with the blob's own terrain-
  * safe move. An object is never terrain to a blob, so it can never trap one (owner never-stuck).
- * A blob at rest on top of one may still jump off it (`restsOn`).
+ * A blob at rest on what it touches may still jump off it (`restsOn`).
  */
 
 /** The object is under the blob when the normal toward it points down more than this. */
 const UNDERFOOT = 0.6;
+/** Two objects hold the blob between them when, together, they lie this far under it. */
+const HELD_BETWEEN = 0.1;
 /** Moving off the object faster than this (units / s) is a bounce, not rest. */
 const REST_SPEED = 1;
 
@@ -84,18 +86,41 @@ function separate(
   moveAxis(player, { axis: "y", delta: -normal.y * left }, contact);
 }
 
-/** After the bump: the object is under the blob and the blob is not on its way off it. */
-function restsOn(object: PhysicsObject, player: PlayerState, normal: Vec2): boolean {
-  const leaving = (object.vx - player.vx) * normal.x + (object.vy - player.vy) * normal.y;
-  return normal.y > UNDERFOOT && leaving <= REST_SPEED;
+/** After the bump: the blob is on its way off the object. */
+function isLeaving(object: PhysicsObject, player: PlayerState, normal: Vec2): boolean {
+  const away = (object.vx - player.vx) * normal.x + (object.vy - player.vy) * normal.y;
+  return away > REST_SPEED;
 }
 
-/** One blob touching one object: bump, dive kick, separation; the contact, or null. */
-function bumpPair(
-  object: PhysicsObject,
-  player: PlayerState,
-  args: BlobBumpArgs
-): ObjectBlobContact | null {
+/**
+ * How far under the blob two objects lie together: where the line between their normals passes
+ * straight below it. Two on the same side hold nothing: the blob slides off them.
+ */
+function underBetween(a: Vec2, b: Vec2): number {
+  if (a.x * b.x >= 0) return 0;
+  return a.y + ((b.y - a.y) * -a.x) / (b.x - a.x);
+}
+
+/**
+ * The blob rests on the objects it touches and is not leaving (`normals` point toward them): one
+ * is under it, or two hold it from both sides, though neither alone is under it enough.
+ */
+const restsOn = (normals: readonly Vec2[]): boolean =>
+  normals.some(
+    (normal, i) =>
+      normal.y > UNDERFOOT ||
+      normals.slice(i + 1).some((other) => underBetween(normal, other) > HELD_BETWEEN)
+  );
+
+/** One blob touching one object, and whether it is on its way off it. */
+interface Touch {
+  contact: ObjectBlobContact;
+  normal: Vec2;
+  leaving: boolean;
+}
+
+/** One blob touching one object: bump, dive kick, separation; null when they do not touch. */
+function bumpPair(object: PhysicsObject, player: PlayerState, args: BlobBumpArgs): Touch | null {
   const { terrain, tunables } = args;
   const { normal, distance } = unitFrom(blobCenter(player), object);
   const overlap = blobRadius(player) + object.radius - distance;
@@ -107,20 +132,31 @@ function bumpPair(
     object.vy += normal.y * kick;
   }
   separate(object, player, { normal, overlap, terrain, tunables });
-  // Standing for a jump and nothing more: `grounded` stays terrain's word. Second copy (code-style
-  // F2) of the kart chassis giving its rider a jump, `standOn` in `karts/services/kartContacts.ts`.
-  if (restsOn(object, player, normal)) player.coyoteTimer = tunables.player.coyoteTime;
+  const leaving = isLeaving(object, player, normal);
   const reach = blobRadius(player) - overlap / 2;
   const center = blobCenter(player);
   const at = { x: center.x + normal.x * reach, y: center.y + normal.y * reach };
-  return { object, playerId: player.id, at, dived };
+  return { contact: { object, playerId: player.id, at, dived }, normal, leaving };
 }
 
 /** Every blob touching an object: bump, dive kick, separation. Returns the contacts. */
 export function bumpObjectsAndBlobs(args: BlobBumpArgs): ObjectBlobContact[] {
-  return args.objects.flatMap((object) =>
-    args.players.flatMap((player) => bumpPair(object, player, args) ?? [])
-  );
+  const support = new Map<PlayerState, Vec2[]>();
+  const contacts: ObjectBlobContact[] = [];
+  for (const object of args.objects) {
+    for (const player of args.players) {
+      const touch = bumpPair(object, player, args);
+      if (!touch) continue;
+      contacts.push(touch.contact);
+      if (!touch.leaving) support.set(player, [...(support.get(player) ?? []), touch.normal]);
+    }
+  }
+  // Standing for a jump and nothing more: `grounded` stays terrain's word. Second copy (code-style
+  // F2) of the kart chassis giving its rider a jump, `standOn` in `karts/services/kartContacts.ts`.
+  for (const [player, normals] of support) {
+    if (restsOn(normals)) player.coyoteTimer = args.tunables.player.coyoteTime;
+  }
+  return contacts;
 }
 
 /** Two objects touching bounce by weight and step apart (each its share, never into terrain). */
