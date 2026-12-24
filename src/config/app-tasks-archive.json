@@ -593,5 +593,20 @@
     "title": "Computer players, step 1: a brain that plays the sim",
     "description": "Landed in #178 (`bots`, `bot-soak`, `pnpm soak:bots`) and #179 (jumping off a ball). First balance table: `src/features/bot-soak/README.md`.",
     "status": "done"
+  },
+  {
+    "title": "Crouch blocks rockets and bombs, not bombs from the sky",
+    "description": "Landed in #181. A crouched blob loses no heart to rockets; bombs that fall from the sky still hurt it (`ignoresCrouch`).",
+    "status": "done"
+  },
+  {
+    "title": "Kill credit for a freeze",
+    "description": "Landed in #181. The last player who hit or froze a blob gets the knockout when it falls off; the window counts from when the ice lets go. A shove that is no hit earns nothing.",
+    "status": "done"
+  },
+  {
+    "title": "Computer players in the lobby",
+    "description": "Landed in #182 (Computers row, one skill for all, antenna, people-only levels) and #183 (route finding on every level). Tree Grove, Piston Works and Bomb Meadow are open to computers again.",
+    "status": "done"
   }
 ]
