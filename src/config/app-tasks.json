@@ -1,22 +1,17 @@
 [
   {
-    "title": "Crouch blocks rockets and bombs, not bombs from the sky",
-    "description": "Owner pick, 2026-12-23: a crouched blob loses no heart to rockets and bombs, except bombs that fall from the sky (survival). Cause: the hit reaction ends the crouch before the damage is counted. The \"crouch, less damage\" key bubble must skip hits that crouching does not help against. Size XS.",
+    "title": "A blob wedged between two balls can jump",
+    "description": "Bug, found by the bot soak on Ball Playground: held between two balls with its headbutt used, a blob gets no jump, person or computer. Judge the support of all touching objects together in `physics-objects/services/objectContacts.ts`. Size XS.",
     "status": "in-progress"
   },
   {
-    "title": "Kill credit for a freeze",
-    "description": "Owner pick, 2026-12-23: a rival who falls off after you froze them counts as your knockout; after only a shove it counts for nobody. Same lap as the crouch rule. Size XS.",
+    "title": "Bobsled Run and Crystal Gap open to computers",
+    "description": "Owner, 2026-12-23: \"We should fix that or the levels\". Still people-only: computers on Normal fall 2.5 times a round on Bobsled Run (at most 2), on Easy they get 6.3 star points on Crystal Gap (at least 7). General fixes in the brain, then delete the lines in `lobby/services/peopleOnlyLevels.ts`. Numbers: `src/features/bot-soak/README.md`. Size S.",
     "status": "in-progress"
   },
   {
     "title": "A tense last 30 seconds: options",
-    "description": "From the 2026-12-23 audit. In the last 30 s only the music and the timer change; no rule does, and there is no comeback, overtime or leader marker. A tie is a draw. Point orbs can be worth as much as 15 kills a round. The bot numbers are in (#178: 1618 points from knockouts, 444 from orbs in 80 rounds), so an options page is next. Size S.",
-    "status": "to-do"
-  },
-  {
-    "title": "Computer players in the lobby",
-    "description": "The options page is published and waits for the owner's picks: how to add and remove them, their skill, how they look different, and levels they play badly (Tree Grove, Bobsled Run, Piston Works, Crystal Gap). Build after the picks. `isRestartPress` accepts a jump from any slot, so it must ignore computer players.",
+    "description": "From the 2026-12-23 audit: in the last 30 s only the music and the timer change, and a tie is a draw. The options page is published and waits for the owner's picks: the rule change, a tie, a mark on the leader, and how the final phase is announced. Build after the picks, then measure lead changes with `pnpm soak:bots`. Size S.",
     "status": "in-progress"
   },
   {
