@@ -8,15 +8,15 @@ History of the decisions jobs made: what was chosen, what was rejected, and why.
 
 ## bot-levels — claude/bot-levels
 
-Computer players find their way on every built-in level. Tree Grove, Piston Works and Bomb Meadow open to them; Bobsled Run and Crystal Gap still miss the bar on falls.
+Computer players find their way on every built-in level. Tree Grove, Piston Works and Bomb Meadow open to them; Bobsled Run (falls) and Crystal Gap (orbs on Easy) still miss the bar.
 
 | id | topic | status | choice | source | notes |
 |----|-------|--------|--------|--------|-------|
 | D1 | how a bot finds its way | closed | a route map: places to stand, linked by forecasts of the bot's own moves; replaces bot-brain D4 | loop-plan | clear-winner: the soak showed the crow's flight as the shared cause on four levels. Rejected: notes for bots in level files (new levels would need them), a rule per level |
 | D2 | where the map lives | closed | its own feature `way-finding`, one map per terrain grid in a `WeakMap`, a fixed number of forecasts per sim step for all bots | loop-plan | clear-winner over a map in the bot's memory: that is plain values and per bot |
 | D3 | bots on a survival round | closed | fight as on any round; the move choice reads where and when each bomb goes off | orchestrator review | the last blob standing wins, so a knockout is good play. Rejected: avoiding fights to survive longer (built first, then undone) |
-| D4 | what "well enough" is | closed | per round of 2 bots at skill 0.7: damage ≥ 26, weapon pickups ≥ 12 (without weapons: orb points ≥ 7), falls + crushes ≤ 2, none stuck, ≤ 1 lost in 12 rounds. Survival: far fewer hearts lost to bombs than a bot that ignores them, and it lasts when nobody attacks | loop-plan | half of the weaker of Floating Garden and Slush Bowl; a survival level is about dodging, not about how long a fight lasts |
-| D5 | keeping the worst step low | closed | a choice is spread over four sim steps, bots on the ground take turns; work counted in forecasts | orchestrator review | three bots on Piston Works: worst step 8.2 → 2.1 ms (old brain 2.4). Rejected: a time budget, which would break replays |
+| D4 | what "well enough" is | closed | met at each skill of the lobby (first set at 0.7), per round of 2 bots: damage ≥ 26, weapon pickups ≥ 12 (without weapons: orb points ≥ 7), falls + crushes ≤ 2, none stuck, ≤ 1 lost in 12 rounds. Survival: far fewer hearts lost to bombs than a bot that ignores them, and it lasts when nobody attacks | loop-plan | half of the weaker of Floating Garden and Slush Bowl; a survival level is about dodging, not about how long a fight lasts |
+| D5 | keeping the worst step low | closed | a choice is spread over four sim steps, bots on the ground take turns; work counted in forecasts | orchestrator review | three bots on Piston Works: worst step 8.2 → 2.4 ms (old brain 2.3). Rejected: a time budget, which would break replays |
 
 ## lobby-computers — claude/lobby-computers
 
