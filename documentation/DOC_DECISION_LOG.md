@@ -6,6 +6,17 @@ History of the decisions jobs made: what was chosen, what was rejected, and why.
 - **Cite with the job key:** `(skill-loop D53)`. Ids restart at D1 in every job, so a bare `D53` is ambiguous.
 - **Who writes it:** `loop-ship` appends the lap's closed rows from its scratch `DECISIONS.md` in the ship commit ([`loop-ship`](../.agents/skills/loop-ship/SKILL.md)). Earlier job logs were deleted in #16; only the ones still cited are restored below from `a920c0d^`.
 
+## bot-gaps — claude/bot-gaps
+
+Bobsled Run and Crystal Gap open to computer players, so no built-in level is people-only any more.
+
+| id | topic | status | choice | source | notes |
+|----|-------|--------|--------|--------|-------|
+| D1 | which way a bot expects its headbutt to go | closed | the way the aim magnet bends it, read from the dive feature | loop-build | clear-winner. The magnet leads a rival, so up at a falling one could become straight off the island. Rejected: a wider safety margin, which would not have caught it |
+| D2 | landings the forecast only just makes | closed | cost two seconds more, in routes and in a move's choice | loop-build | agent-pick. Rejected: forbidding them, since some levels have no other way |
+| D3 | what an orb is worth to a bot | closed | 2.75 seconds of travel (was 2) | loop-build | agent-pick on tuning seeds. 3.5 cost Floating Garden a sixth of its fighting |
+| D4 | the gap between Easy and Normal | open | narrower: Normal wins 60 to 29, was 69 to 22 | loop-check | making Easy fight worse would bring it near the damage bar; tuning by feel is the owner's (lobby-computers D8) |
+
 ## ball-wedge — claude/ball-wedge
 
 A blob held between two balls with its headbutt spent can jump out (found by the bot soak).
