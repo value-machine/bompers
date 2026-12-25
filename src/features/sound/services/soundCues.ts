@@ -236,11 +236,11 @@ function waveCues(previous: SoundWorldSnapshot | undefined, world: SoundWorldSna
   return [cue(WAVE_START_SOUND, null)];
 }
 
-/** A tie going into its duel (tie-duel D5): the `round-start` take, unpitched, as for a wave. */
+/** A bout of a tie's duel starting (tie-duel D5): the `round-start` take, unpitched, as for a wave. */
 export const TIE_DUEL_SOUND = "round-start";
 
 const duelCues = (previous: SoundWorldSnapshot | undefined, world: SoundWorldSnapshot) =>
-  previous && world.tieDuel && !previous.tieDuel ? [cue(TIE_DUEL_SOUND, null)] : [];
+  previous && world.duelBouts > previous.duelBouts ? [cue(TIE_DUEL_SOUND, null)] : [];
 
 function roundCues(cursor: SoundCursor | null, frame: SoundSnapshot): SoundCue[] {
   if (cursor === null) return [cue("round-start", null)];

@@ -88,7 +88,7 @@ export function soundWorldOf(state: GameState): SoundWorldSnapshot {
     beamClashes: state.combat.beamClashes.length,
     crateLandings: state.collectibles.crates.landCount,
     bombWave: state.bombs?.wave.number ?? 0,
-    tieDuel: state.round.duel !== null,
+    duelBouts: state.round.duel?.bouts ?? 0,
     objectMomentCount: state.physicsObjects.momentCount,
     objectSounds: state.physicsObjects.moments.map((moment) => ({
       seq: moment.seq,

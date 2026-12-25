@@ -6,4 +6,5 @@ export {
   isDuelDecided,
   isInDuel,
   noteDuelOuts,
+  startNextBout,
 } from "@/features/tie-duel/services/tieDuel";

@@ -51,7 +51,7 @@ De eerste en meest toegankelijke map richt zich op overzichtelijke platformactie
 Een ronde draait om het verzamelen van zoveel mogelijk punten binnen de gestelde tijd.
 
 > * **Winvoorwaarde:** De speler met de hoogste score aan het einde van de ronde wint.  
-> * **Gelijkspel (eigenaar, 2026-12-24):** Staan er om 0:00 meerdere spelers bovenaan, dan vechten alleen zij door, elk met één hartje. Wie als laatste overblijft wint. Gaan de laatsten tegelijk uit, of is er na 30 seconden nog geen winnaar, dan is het gelijkspel.  
+> * **Gelijkspel (eigenaar, 2026-12-24):** Staan er om 0:00 meerdere spelers bovenaan, dan vechten alleen zij door, elk met één hartje. Wie als laatste overblijft wint. Gaan de laatsten tegelijk uit, dan begint het duel voor hen opnieuw (eigenaar, 2026-12-25). Is er na 30 seconden in totaal nog geen winnaar, dan is het gelijkspel.  
 > * **Punten verdienen (Kills):** Het uitschakelen van een tegenstander levert punten op.  
 > * **Punten verdienen (Omgeving):** Extra punten kunnen worden verdiend door verzamelobjecten (zoals punten die uit het dak vallen) op te pakken.
 

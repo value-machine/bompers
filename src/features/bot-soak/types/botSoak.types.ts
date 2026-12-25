@@ -45,7 +45,7 @@ export interface RoundResult {
   points: { orbs: number; knockouts: number; penalties: number };
   /** Eliminations nobody gets credit for. */
   alone: { falls: number; crushes: number };
-  /** The one-heart duel after a tie at 0:00, or null: its length and how many it ended on. */
-  duel: { seconds: number; duelists: number; winners: number } | null;
+  /** The one-heart duel after a tie at 0:00, or null: its length, restarts included, and how many it ended on. */
+  duel: { seconds: number; restarts: number; winners: number } | null;
   problems: RoundProblem[];
 }

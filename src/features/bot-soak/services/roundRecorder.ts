@@ -167,7 +167,7 @@ export function createRoundRecorder(): RoundRecorder {
           recordHit(event, attackOf(event, launchers), state.tunables.ice.blob.shatterDamage);
         } else if (event.type === "playerEliminated") {
           // Knockouts in a tie's duel give no points.
-          recordElimination(event, event.seq <= (state.round.duel?.afterSeq ?? Infinity));
+          recordElimination(event, event.timeSeconds < (state.round.duel?.startedAt ?? Infinity));
         }
         if (event.type === "pickupCollected") recordPickup(event);
         memory.lastSeq = event.seq;

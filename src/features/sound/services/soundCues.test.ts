@@ -57,7 +57,7 @@ const world = (patch: Partial<SoundWorldSnapshot> = {}): SoundWorldSnapshot => (
   kartEngines: [],
   crateLandings: 0,
   bombWave: 0,
-  tieDuel: false,
+  duelBouts: 0,
   ...patch,
 });
 
@@ -314,8 +314,10 @@ describe("readSoundCues — survival waves (bomb-survival-level)", () => {
 });
 
 describe("readSoundCues — tie duel (tie-duel D5)", () => {
-  it("should cue the duel once when a tied round goes into it", () => {
-    const frame = snapshot({ world: world({ tieDuel: true }) });
+  it("should cue every bout once when a tied round goes into its duel or restarts it", () => {
+    const again = [1, 2].map((duelBouts) => snapshot({ world: world({ duelBouts }) }));
+    expect(cuesAfter(again[1]!, again[0]!)).toHaveLength(1);
+    const frame = again[0]!;
     expect(cuesAfter(frame)).toEqual([{ soundId: TIE_DUEL_SOUND, slot: null, gain: 1 }]);
     expect(cuesAfter(frame, frame)).toEqual([]);
   });
