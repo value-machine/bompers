@@ -106,9 +106,10 @@ function duelLine(versus: readonly RoundResult[]): string {
   const duels = versus.flatMap(({ duel }) => duel ?? []);
   if (duels.length === 0) return `Tied at 0:00: 0 of ${versus.length} rounds.`;
   const seconds = duels.map((duel) => duel.seconds);
+  const restarted = duels.filter((duel) => duel.restarts > 0).length;
   const draws = duels.filter((duel) => duel.winners > 1).length;
   const [mean, longest] = [per(sum(seconds), duels.length), Math.max(...seconds).toFixed(1)];
-  return `Tied at 0:00: ${duels.length} of ${versus.length} rounds. Their duels took ${mean} s on average, ${longest} s at most; ${draws} ended in a draw.`;
+  return `Tied at 0:00: ${duels.length} of ${versus.length} rounds. Their duels took ${mean} s on average, ${longest} s at most; ${restarted} started again after a double knockout, ${draws} ended in a draw.`;
 }
 
 /** Everything that points at the game first and in full, then the bot's own way-finding. */

@@ -44,6 +44,7 @@ import {
   duelWinners,
   isDuelDecided,
   noteDuelOuts,
+  startNextBout,
   type TieDuelState,
 } from "@/features/tie-duel/api/tieDuelApi";
 import {
@@ -481,17 +482,30 @@ function roundTimer(state: GameState, dt: number): void {
  */
 function startDuel(state: GameState, slots: number[], dt: number): void {
   const { round, combat, tunables } = state;
-  const { introSeconds, seconds } = tunables.match.tieDuel;
   const startedAt = state.timeSeconds + dt;
   round.duel = createTieDuel({ slots, startedAt, afterSeq: combat.nextSeq - 1 });
-  round.remainingSeconds = seconds;
+  round.remainingSeconds = tunables.match.tieDuel.seconds;
   state.tunables = { ...tunables, combat: { ...tunables.combat, maxHealth: 1 } };
   state.collectibles.orbs = [];
-  combat.rockets = [];
-  clearForDuel(matchRulesArgs(state), { slots, returnAt: startedAt + introSeconds });
+  sendDuelistsIn(state, round.duel);
 }
 
-/** Step 5 in a duel: nothing scores, whoever goes out stays out, the last blob standing wins. */
+/** Clears the field and sends this bout's blobs back onto spawns after the short intro. */
+function sendDuelistsIn(state: GameState, { slots, boutAt }: TieDuelState): void {
+  const { introSeconds } = state.tunables.match.tieDuel;
+  state.combat.rockets = [];
+  clearForDuel(matchRulesArgs(state), { slots, returnAt: boutAt + introSeconds });
+}
+
+/** Time for a bout somebody can lose: the intro and the spawn protection fit, with some to spare. */
+const hasTimeForBout = ({ round, tunables }: GameState): boolean =>
+  round.remainingSeconds >
+  tunables.match.tieDuel.introSeconds + tunables.match.spawnProtectionSeconds;
+
+/**
+ * Step 5 in a duel: nothing scores, whoever goes out stays out, the last blob standing wins. The
+ * last ones going out in the same step fight another bout on the same clock (owner, tie-duel D3).
+ */
 function stepDuelRules(state: GameState, duel: TieDuelState, dt: number): void {
   const { round } = state;
   stepMatchRules({
@@ -500,7 +514,16 @@ function stepDuelRules(state: GameState, duel: TieDuelState, dt: number): void {
   });
   noteDuelOuts(duel, state.combat.events);
   round.remainingSeconds = Math.max(0, round.remainingSeconds - dt);
-  if (isDuelDecided(duel) || round.remainingSeconds === 0) endRound(state, dt, duelWinners(duel));
+  const isDecided = isDuelDecided(duel);
+  if (!isDecided && round.remainingSeconds > 0) return;
+  const winners = duelWinners(duel);
+  if (!isDecided || winners.length === 1 || !hasTimeForBout(state)) {
+    endRound(state, dt, winners);
+    return;
+  }
+  const boutAt = state.timeSeconds + dt;
+  startNextBout(duel, { slots: winners, boutAt, afterSeq: state.combat.nextSeq - 1 });
+  sendDuelistsIn(state, duel);
 }
 
 /** Survival's round end (no clock): when at most one player is left standing. */

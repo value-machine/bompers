@@ -207,16 +207,73 @@ describe("a tie at 0:00: the one-heart duel (tie-duel D1–D4)", () => {
     expect(state.round).toMatchObject({ phase: "ended", winners: [1] });
   });
 
-  it("should be a draw when both go out in the same step, and when the time runs out", () => {
-    const both = duelists();
-    both.state.players[0]!.y = 2000;
-    both.state.players[1]!.y = 2000;
-    stepGame(both.state, both.inputs, dt);
-    expect(both.state.round).toMatchObject({ phase: "ended", winners: [0, 1] });
+  /** Knocks these slots off the map in one step. */
+  const dropTogether = ({ state, inputs }: ReturnType<typeof tiedAtBuzzer>, slots: number[]) => {
+    for (const slot of slots) state.players[slot]!.y = 2000;
+    stepGame(state, inputs, dt);
+  };
 
-    const slow = tiedAtBuzzer();
-    stepFor(slow.state, tieDuel.seconds + 0.05, slow.inputs);
-    expect(slow.state.round).toMatchObject({ phase: "ended", winners: [0, 1] });
+  it("should start again on the same clock when both go out in the same step", () => {
+    const tied = duelists();
+    const { state, inputs } = tied;
+    state.combat.rockets.push({
+      id: 99,
+      kind: "rocket",
+      targetId: null,
+      ownerSlot: 0,
+      ownerId: "p0",
+      x: 300,
+      y: 100,
+      dirX: 0,
+      dirY: -1,
+      age: 0,
+    });
+    dropTogether(tied, [0, 1]);
+    expect(state.round).toMatchObject({ phase: "playing", winners: [], duel: { bouts: 2 } });
+    expect(state.combat.rockets).toEqual([]);
+    expect(slotsInPlay(state)).toEqual([]);
+    const left = state.round.remainingSeconds;
+    expect(left).toBeLessThan(tieDuel.seconds - tieDuel.introSeconds);
+    expect(matchMusicOf(state).track).toBe("final");
+
+    stepFor(state, tieDuel.introSeconds + 0.05, inputs);
+    expect(state.round.remainingSeconds).toBeLessThan(left);
+    expect(slotsInPlay(state)).toEqual([0, 1]);
+    expect(Math.abs(state.players[0]!.x - state.players[1]!.x)).toBe(500);
+    for (const id of ["p0", "p1"]) {
+      const fighter = state.combat.fighters.get(id)!;
+      expect(fighter).toMatchObject({ health: 1, weapon: null });
+      expect(fighter.invulnerableUntil).toBeGreaterThan(state.timeSeconds);
+    }
+    dropTogether(tied, [0]);
+    expect(state.round).toMatchObject({ phase: "ended", winners: [1] });
+    expect(state.rules.scores.slice(0, 3)).toEqual([4, 4, 1]);
+  });
+
+  it("should bring back only the last two when a third went out before them", () => {
+    const tied = tiedAtBuzzer([4, 4, 4]);
+    stepFor(tied.state, tieDuel.introSeconds + 0.05, tied.inputs);
+    dropTogether(tied, [0]);
+    stepFor(tied.state, 0.5, tied.inputs);
+    dropTogether(tied, [1, 2]);
+    stepFor(tied.state, respawnDelay + 0.5, tied.inputs);
+    expect(tied.state.round.phase).toBe("playing");
+    expect(slotsInPlay(tied.state)).toEqual([1, 2]);
+  });
+
+  it("should be a draw when the time runs out, restarts included", () => {
+    const tied = duelists();
+    dropTogether(tied, [0, 1]);
+    stepFor(tied.state, tieDuel.seconds - tieDuel.introSeconds, tied.inputs);
+    expect(tied.state.round).toMatchObject({ phase: "ended", winners: [0, 1] });
+  });
+
+  it("should be a draw when both go out with too little time left for another bout", () => {
+    const tied = duelists();
+    tied.state.round.remainingSeconds =
+      tieDuel.introSeconds + DEFAULT_GAME_TUNABLES.match.spawnProtectionSeconds;
+    dropTogether(tied, [0, 1]);
+    expect(tied.state.round).toMatchObject({ phase: "ended", winners: [0, 1] });
   });
 
   it("should give no second heart when a duelist touches a health pickup", () => {

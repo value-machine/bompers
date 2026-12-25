@@ -48,7 +48,7 @@ const pointsOf = (state: GameState, tallies: { credited: number; uncredited: num
 const duelOf = ({ round, timeSeconds }: GameState): RoundResult["duel"] =>
   round.duel && {
     seconds: (round.endedAt ?? timeSeconds) - round.duel.startedAt,
-    duelists: round.duel.slots.length,
+    restarts: round.duel.bouts - 1,
     winners: round.winners.length,
   };
 

@@ -6,6 +6,7 @@ import {
   isDuelDecided,
   isInDuel,
   noteDuelOuts,
+  startNextBout,
 } from "@/features/tie-duel/services/tieDuel";
 
 const out = (victimSlot: number, seq: number, timeSeconds: number): CombatEvent => ({
@@ -39,7 +40,7 @@ describe("tieDuel", () => {
     expect(isInDuel(duel, 0)).toBe(true);
   });
 
-  it("should be a draw between those that went out last when nobody is left", () => {
+  it("should end on those that went out last when nobody is left", () => {
     const duel = duelOf(0, 1, 2);
     noteDuelOuts(duel, [out(2, 11, 184), out(0, 12, 190), out(1, 13, 190)]);
     expect(isDuelDecided(duel)).toBe(true);
@@ -50,6 +51,18 @@ describe("tieDuel", () => {
     const duel = duelOf(0, 1, 2);
     noteDuelOuts(duel, [out(2, 11, 184)]);
     expect(duelWinners(duel)).toEqual([0, 1]);
+  });
+
+  it("should count only the new bout's knockouts when it starts again", () => {
+    const duel = duelOf(0, 1, 2);
+    const log = [out(2, 11, 184), out(0, 12, 190), out(1, 13, 190)];
+    noteDuelOuts(duel, log);
+    startNextBout(duel, { slots: duelWinners(duel), boutAt: 190, afterSeq: 13 });
+    noteDuelOuts(duel, log);
+    expect([0, 1, 2].filter((slot) => isInDuel(duel, slot))).toEqual([0, 1]);
+    expect(duel).toMatchObject({ bouts: 2, startedAt: 180, boutAt: 190 });
+    noteDuelOuts(duel, [...log, out(0, 14, 195)]);
+    expect(duelWinners(duel)).toEqual([1]);
   });
 
   it("should count a slot that was not tied as out of the duel", () => {

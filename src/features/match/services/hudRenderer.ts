@@ -431,9 +431,9 @@ function bigWords(state: GameState): { label: string; age: number } | null {
   if (isReadyPhase(state)) return { label: "Ready…", age: timeSeconds };
   const sinceGo = secondsSinceGo(state);
   if (round.goAt > 0 && sinceGo < OPENING.goSeconds) return { label: "GO!", age: sinceGo };
-  const sinceDuel = round.duel ? timeSeconds - round.duel.startedAt : Infinity;
-  if (round.phase === "playing" && sinceDuel < OPENING.duelSeconds) {
-    return { label: "One heart!", age: sinceDuel };
+  const sinceBout = round.duel ? timeSeconds - round.duel.boutAt : Infinity;
+  if (round.phase === "playing" && sinceBout < OPENING.duelSeconds) {
+    return { label: "One heart!", age: sinceBout };
   }
   return null;
 }

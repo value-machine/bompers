@@ -6,6 +6,17 @@ History of the decisions jobs made: what was chosen, what was rejected, and why.
 - **Cite with the job key:** `(skill-loop D53)`. Ids restart at D1 in every job, so a bare `D53` is ambiguous.
 - **Who writes it:** `loop-ship` appends the lap's closed rows from its scratch `DECISIONS.md` in the ship commit ([`loop-ship`](../.agents/skills/loop-ship/SKILL.md)). Earlier job logs were deleted in #16; only the ones still cited are restored below from `a920c0d^`.
 
+## duel-restart — claude/duel-restart
+
+A double knockout starts the one-heart duel again instead of ending it in a draw.
+
+| id | topic | status | choice | source | notes |
+|----|-------|--------|--------|--------|-------|
+| D1 | the last blobs of a duel go out in the same step | closed | the duel starts again between them | owner, 2026-12-25 | replaces the draw of tie-duel D3. Bots, ties forced between two: 13 draws in 71 duels before, none in 44 after |
+| D2 | the clock | closed | 30 seconds for the whole duel, restarts included; time up is a draw | orchestrator | else it could go on forever |
+| D3 | too little time for another bout | closed | a draw when the intro and the spawn protection (3.1 s) no longer fit | orchestrator | nobody could be hurt in it |
+| D4 | what a restart shows and sounds | closed | "One heart!" and its cue again; the final music plays on | orchestrator | |
+
 ## tie-duel — claude/tie-duel
 
 A versus round that ends level is settled in a one-heart duel (second of two laps from the last-30-seconds options page).
@@ -14,7 +25,7 @@ A versus round that ends level is settled in a one-heart duel (second of two lap
 |----|-------|--------|--------|--------|-------|
 | D1 | a tie at 0:00 | closed | a duel between the tied blobs, one heart each; the last one standing wins; the others watch | owner (options page, 2026-12-24) | rejected: next point wins, keeping the draw. round-flow D3 holds for the draws that are left |
 | D2 | what ends a blob's duel | closed | any knockout, a fall, a crush, the respawn button; late joiners wait for the next round | orchestrator | |
-| D3 | when a duel is a draw | closed | the last ones out go in the same step, or 30 seconds pass | orchestrator | bots: 0 of 6 duels in 60 real rounds; 13 of 71 with a tie forced between two, all from two blobs headbutting each other at once |
+| D3 | when a duel is a draw | closed; the first half replaced by duel-restart D1 | the last ones out go in the same step, or 30 seconds pass | orchestrator | bots: 0 of 6 duels in 60 real rounds; 13 of 71 with a tie forced between two, all from two blobs headbutting each other at once |
 | D4 | crown and clock in the duel | closed | no crown until somebody wins it; the clock shows "+" (as on the page) and counts down its last 10 seconds | loop-build | several share the lead, so a crown would point at nobody; without a countdown the draw would come out of nowhere |
 | D5 | sound | closed | the `round-start` take, then the final music from its top | loop-build | reused, as for a survival wave, until the owner picks one |
 | D6 | how one heart is made | closed | the match's own `maxHealth` is 1 from the duel on | loop-build | clear-winner: respawn, health pickups, HUD and bots all read it. Rejected: a rule of its own in each |
