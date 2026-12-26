@@ -6,6 +6,21 @@ History of the decisions jobs made: what was chosen, what was rejected, and why.
 - **Cite with the job key:** `(skill-loop D53)`. Ids restart at D1 in every job, so a bare `D53` is ambiguous.
 - **Who writes it:** `loop-ship` appends the lap's closed rows from its scratch `DECISIONS.md` in the ship commit ([`loop-ship`](../.agents/skills/loop-ship/SKILL.md)). Earlier job logs were deleted in #16; only the ones still cited are restored below from `a920c0d^`.
 
+## planet-gravity — feat/local-down
+
+Gravity with a direction, for levels with several planets. First lap: the groundwork, nothing changes in play.
+
+| id | topic | status | choice | source | notes |
+|----|-------|--------|--------|--------|-------|
+| D1 | left and right on a planet | closed | along the ground: right is always clockwise. A menu setting offers "by the screen" instead: read from the screen when you start or change direction, kept while you hold | owner (options page, 2026-12-26) | owner's note: "Options menu to toggle between clockwise counter clockwise and screen relative left/right with lookup at direction change. Default is always along the ground." Rejected as default: keep going while you hold |
+| D2 | pull between planets | closed | all planets pull together | owner (options page) | rejected: the nearest takes over, only inside a ring |
+| D3 | showing the crossover | closed | nothing extra, only the turning blob | owner (options page) | rejected: the planet lights up, coloured areas |
+| D4 | rockets | closed | bend a little toward the planets | owner (options page) | rejected: straight, bending hard. Levels without planets keep straight rockets |
+| D5 | falling out | closed | a small drain in space with its own pull; sides and top stay free space | owner (options page) | rejected: all four edges, only the bottom |
+| D6 | first planet level | closed | one big planet and two smaller ones | owner (options page) | |
+| D7 | the control setting | closed | one setting shared by everyone, next to the menu options, at once in effect and kept; a small lap of its own after walking on planets | orchestrator | |
+| D8 | groundwork first | closed | one place answers "which way is down here, and how strong" (`downAt`), every body asks it; proven by replays equal to main | orchestrator | 28 rounds of up to 60 s on 14 levels, scripted and with bots: every step equal |
+
 ## duel-restart — claude/duel-restart
 
 A double knockout starts the one-heart duel again instead of ending it in a draw.

@@ -56,3 +56,4 @@ The headbutt (GDD § 3 "Ongewapende aanval", the "bomp"): fire (unarmed) or a mi
 - No press is dropped silently: it dives or it is denied with the head shake and click (owner, dash-feel D1). The ground waiver makes the cooldown an air-only rule; ground dashes can chain about every 0.36 s (wind-up 0.1 + travel 0.25 + one step), ≈ 620 units/s on the flat vs 340 running (dash-feel D2, owner's rule "feet on the ground ⇒ always able to dash").
 - The back-out and quad eases come from `shared/utils/easing.ts` (pickup-juice D5: four copies of the back-out ease extracted).
 - A landed dive hit that took nothing (crouched) draws no impact pop; the effects layer marks it with the blocked ring (owner, hurt-feedback D1, 2026-11-20).
+- Hit reach measures between `bodyCenter`s, and the aim magnet leads a target with that blob's own `down.strength` (planet-gravity).

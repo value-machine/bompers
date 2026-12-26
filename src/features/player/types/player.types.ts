@@ -1,4 +1,5 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
+import type { LocalDown } from "@/shared/types/localDown.types";
 
 /**
  * One player's simulation state. Position is the feet point (bottom-center of the body), so
@@ -61,6 +62,8 @@ export interface PlayerState {
   /** Scales input steering and braking: 0 keeps the current horizontal velocity untouched. */
   steerScale: number;
   gravityScale: number;
+  /** Which way is down for this body and how strong, read where it is at the start of its step. */
+  down: LocalDown;
   /** A buffered jump does not fire while set. */
   jumpLocked: boolean;
   /**

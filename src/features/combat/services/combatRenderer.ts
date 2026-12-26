@@ -13,7 +13,7 @@ import { syncDisplayById } from "@/shared/utils/displaySync";
 import { capCarry, flyOffAlpha, flyOffPose } from "@/shared/utils/flyOff";
 import { DESIGN_SCALE, outlineWidth } from "@/shared/utils/outlineWidth";
 import { surfaceBelow, type TerrainGrid } from "@/features/arena/api/arenaApi";
-import type { PlayerState } from "@/features/player/api/playerApi";
+import { bodyCenter, type PlayerState } from "@/features/player/api/playerApi";
 import type { CombatState, RocketState } from "@/features/combat/types/combat.types";
 
 /**
@@ -437,9 +437,9 @@ function drawLowHealth(g: Graphics, frame: CombatFrame): void {
     if (!fighter || fighter.eliminated || fighter.health > chunks) continue;
     const phase = (frame.timeSeconds / pulseSeconds + player.slot * 0.29) % 1;
     const pulse = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
-    const cy = player.y - player.height / 2;
+    const center = bodyCenter(player);
     const pad = 3 + 4 * pulse;
-    g.ellipse(player.x, cy, player.width / 2 + pad, player.height / 2 + pad).stroke({
+    g.ellipse(center.x, center.y, player.width / 2 + pad, player.height / 2 + pad).stroke({
       width: 3 + 3 * pulse,
       color: slotColor(player.slot),
       alpha: 0.35 + 0.5 * pulse,

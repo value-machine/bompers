@@ -1,5 +1,6 @@
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import {
+  bodyCenter,
   respondToBodyContact,
   type BodyContact,
   type PlayerState,
@@ -24,8 +25,6 @@ export interface ReachContactsArgs {
   tunables: GameTunables;
 }
 
-const centerY = (player: PlayerState): number => player.y - player.height / 2;
-
 const travelling = (dive: DiveState, player: PlayerState): boolean =>
   dive.motions[player.id]?.phase === "travel";
 
@@ -34,12 +33,14 @@ const touching = (contacts: readonly BodyContact[], a: PlayerState, b: PlayerSta
 
 /** A contact for a pair whose centres are `distance` apart (a → b), before any response. */
 function reachContact(a: PlayerState, b: PlayerState, distance: number): BodyContact {
-  const normal = { x: (b.x - a.x) / distance, y: (centerY(b) - centerY(a)) / distance };
+  const from = bodyCenter(a);
+  const to = bodyCenter(b);
+  const normal = { x: (to.x - from.x) / distance, y: (to.y - from.y) / distance };
   return {
     a,
     b,
     normal,
-    at: { x: (a.x + b.x) / 2, y: (centerY(a) + centerY(b)) / 2 },
+    at: { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 },
     aApproachSpeed: a.vx * normal.x + a.vy * normal.y,
     bApproachSpeed: -(b.vx * normal.x + b.vy * normal.y),
     aImpulse: 0,
@@ -67,7 +68,9 @@ export function resolveReachContacts(args: ReachContactsArgs): BodyContact[] {
   players.forEach((a, i) => {
     for (const b of players.slice(i + 1)) {
       if (!travelling(args.dive, a) && !travelling(args.dive, b)) continue;
-      const distance = Math.hypot(b.x - a.x, centerY(b) - centerY(a));
+      const from = bodyCenter(a);
+      const to = bodyCenter(b);
+      const distance = Math.hypot(to.x - from.x, to.y - from.y);
       const touchDistance = (a.width + b.width) / 2;
       if (distance <= touchDistance || distance > tunables.dive.hitReach) continue;
       if (touching(contacts, a, b)) continue;

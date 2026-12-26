@@ -22,7 +22,7 @@ import {
   type BlobWeapon,
   type PlayersView,
 } from "@/features/blob-look/api/blobLookApi";
-import { stepPlayers, type PlayerState } from "@/features/player/api/playerApi";
+import { bodyCenter, stepPlayers, type PlayerState } from "@/features/player/api/playerApi";
 import {
   createKnockoutView,
   createKnockoutWorld,
@@ -343,12 +343,13 @@ function syncReadyRings(rings: Graphics, state: GameState, inPlay: readonly Play
   rings.clear();
   for (const player of inPlay) {
     const unit = state.tunables.player.height;
+    const center = bodyCenter(player);
     const color = GAME_PALETTE.players[player.slot % GAME_PALETTE.players.length];
     for (const stroke of [
       { width: (READY_RING.width + READY_RING.outline * 2) * unit, color: GAME_PALETTE.ink },
       { width: READY_RING.width * unit, color },
     ]) {
-      rings.circle(player.x, player.y - player.height / 2, READY_RING.radius * unit).stroke(stroke);
+      rings.circle(center.x, center.y, READY_RING.radius * unit).stroke(stroke);
     }
   }
 }

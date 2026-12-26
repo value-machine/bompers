@@ -2,16 +2,20 @@
 export type { PlayerState } from "@/features/player/types/player.types";
 export {
   createPlayer,
-  hurtBox,
-  hurtCenter,
-  hurtHeight,
   moveAxis,
   placePlayer,
-  playerBody,
   stepPlayers,
   type ContactArgs,
   type StepPlayersArgs,
 } from "@/features/player/services/playerController";
+export {
+  bodyCenter,
+  gripUnderFeet,
+  hurtBox,
+  hurtCenter,
+  hurtHeight,
+  playerBody,
+} from "@/features/player/services/playerBody";
 export {
   resolveBodyContacts,
   respondToBodyContact,

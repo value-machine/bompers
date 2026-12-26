@@ -18,7 +18,7 @@ import { frozenVersionOf, getCellInfo, type TerrainGrid } from "@/features/arena
 import { burningCount } from "@/features/fire/api/fireApi";
 import { thawedCount } from "@/features/ice/api/iceApi";
 import { resolveCatalogEntry } from "@/features/content-catalog/api/contentCatalogApi";
-import type { PlayerState } from "@/features/player/api/playerApi";
+import { bodyCenter, type PlayerState } from "@/features/player/api/playerApi";
 import { kartEngines } from "@/features/karts/api/kartsApi";
 import { isInPlay } from "@/features/match/services/matchRules";
 import type { GameState } from "@/features/match/services/gameSim";
@@ -29,7 +29,7 @@ import type { GameState } from "@/features/match/services/gameSim";
  * untouched: the bonk frame still has the blob pressed against the wall (material-sounds D3).
  */
 export function bonkedMaterialSound(terrain: TerrainGrid, player: PlayerState, dir: Vec2): string {
-  const center = { x: player.x, y: player.y - player.height / 2 };
+  const center = bodyCenter(player);
   const reach = {
     x: player.width / 2 + terrain.cellSize / 2,
     y: player.height / 2 + terrain.cellSize / 2,

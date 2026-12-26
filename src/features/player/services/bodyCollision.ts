@@ -2,6 +2,7 @@ import type { GameTunables } from "@/shared/types/gameTunables.types";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { TerrainGrid } from "@/features/arena/api/arenaApi";
 import type { PlayerState } from "@/features/player/types/player.types";
+import { bodyCenter } from "@/features/player/services/playerBody";
 import { moveAxis, type ContactArgs } from "@/features/player/services/playerController";
 
 /**
@@ -42,19 +43,21 @@ export interface ResolveBodyContactsArgs {
 }
 
 const bodyRadius = (player: PlayerState): number => player.width / 2;
-const centerY = (player: PlayerState): number => player.y - player.height / 2;
 
 /** Normal from a to b; exactly coincident centres separate along x, in list order. */
 function contactNormal(a: PlayerState, b: PlayerState): { normal: Vec2; distance: number } {
-  const dx = b.x - a.x;
-  const dy = centerY(b) - centerY(a);
+  const from = bodyCenter(a);
+  const to = bodyCenter(b);
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
   const distance = Math.hypot(dx, dy);
   if (distance < 1e-6) return { normal: { x: 1, y: 0 }, distance: 0 };
   return { normal: { x: dx / distance, y: dy / distance }, distance };
 }
 
-/** Standing on ground and pushed downward: this blob cannot give way along `push`. */
-const isBlocked = (player: PlayerState, push: Vec2): boolean => player.grounded && push.y > 0.5;
+/** Standing on ground and pushed down onto it: this blob cannot give way along `push`. */
+const isBlocked = ({ grounded, down }: PlayerState, push: Vec2): boolean =>
+  grounded && push.x * down.x + push.y * down.y > 0.5;
 
 /** Moves both blobs apart by the overlap (half each, all of it for one if the other is blocked). */
 function separate(contact: BodyContact, overlap: number, terrain: ContactArgs): void {
@@ -105,11 +108,12 @@ function contactBetween(
   const overlap = bodyRadius(a) + bodyRadius(b) - distance;
   if (overlap <= 0) return null;
   const reach = bodyRadius(a) - overlap / 2;
+  const from = bodyCenter(a);
   return {
     a,
     b,
     normal,
-    at: { x: a.x + normal.x * reach, y: centerY(a) + normal.y * reach },
+    at: { x: from.x + normal.x * reach, y: from.y + normal.y * reach },
     aApproachSpeed: a.vx * normal.x + a.vy * normal.y,
     bApproachSpeed: -(b.vx * normal.x + b.vy * normal.y),
     aImpulse: 0,

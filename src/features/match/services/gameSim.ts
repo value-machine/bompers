@@ -120,6 +120,7 @@ import {
   type FixedPickupItem,
 } from "@/features/fixed-pickups/api/fixedPickupsApi";
 import {
+  bodyCenter,
   createPlayer,
   escapeSolid,
   placePlayer,
@@ -814,7 +815,7 @@ function freeStuckPlayers(state: GameState, players: readonly PlayerState[]): vo
 /** The squeeze a trapped player's pancake follows: the part it is deepest in, if any. */
 function trappedSqueeze(state: GameState, player: PlayerState): Pick<EliminateArgs, "squeeze"> {
   const { terrain } = state.arena;
-  const center = { x: player.x, y: player.y - player.height / 2 };
+  const center = bodyCenter(player);
   const inside = moverAt(terrain, center);
   if (!inside || inside.distance <= -player.width / 2) return {};
   const normal = fieldNormalAt(terrain, center);

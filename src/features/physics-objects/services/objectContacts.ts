@@ -2,7 +2,7 @@ import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { blastHitPushAt } from "@/shared/utils/blastPower";
 import type { TerrainGrid } from "@/features/arena/api/arenaApi";
-import { moveAxis, type PlayerState } from "@/features/player/api/playerApi";
+import { bodyCenter, moveAxis, type PlayerState } from "@/features/player/api/playerApi";
 import { moveObjectSafely } from "@/features/physics-objects/services/objectMotion";
 import type {
   ObjectBlobContact,
@@ -25,10 +25,6 @@ const HELD_BETWEEN = 0.1;
 /** Moving off the object faster than this (units / s) is a bounce, not rest. */
 const REST_SPEED = 1;
 
-const blobCenter = (player: PlayerState): Vec2 => ({
-  x: player.x,
-  y: player.y - player.height / 2,
-});
 const blobRadius = (player: PlayerState): number => player.width / 2;
 
 /** Unit vector from `a` to `b`; straight up when they coincide. */
@@ -122,7 +118,7 @@ interface Touch {
 /** One blob touching one object: bump, dive kick, separation; null when they do not touch. */
 function bumpPair(object: PhysicsObject, player: PlayerState, args: BlobBumpArgs): Touch | null {
   const { terrain, tunables } = args;
-  const { normal, distance } = unitFrom(blobCenter(player), object);
+  const { normal, distance } = unitFrom(bodyCenter(player), object);
   const overlap = blobRadius(player) + object.radius - distance;
   if (overlap <= 0) return null;
   const dived = bumpVelocities(object, player, { normal, tunables }) && args.isDiving(player);
@@ -134,7 +130,7 @@ function bumpPair(object: PhysicsObject, player: PlayerState, args: BlobBumpArgs
   separate(object, player, { normal, overlap, terrain, tunables });
   const leaving = isLeaving(object, player, normal);
   const reach = blobRadius(player) - overlap / 2;
-  const center = blobCenter(player);
+  const center = bodyCenter(player);
   const at = { x: center.x + normal.x * reach, y: center.y + normal.y * reach };
   return { contact: { object, playerId: player.id, at, dived }, normal, leaving };
 }

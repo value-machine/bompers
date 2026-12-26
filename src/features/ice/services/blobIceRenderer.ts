@@ -4,7 +4,7 @@ import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { inkColor } from "@/shared/utils/debugInk";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { BlobPoseOverlay } from "@/features/blob-look/api/blobLookApi";
-import type { PlayerState } from "@/features/player/api/playerApi";
+import { bodyCenter, type PlayerState } from "@/features/player/api/playerApi";
 import { CRACK_HOP_SECONDS } from "@/features/ice/services/frozenBlobs";
 import type { IceBlob, IceBlobMoment, IceState } from "@/features/ice/types/ice.types";
 
@@ -69,8 +69,8 @@ export interface BlockBox {
 export function blockBox(player: PlayerState, look: { scale: number; lift: number }): BlockBox {
   const w = (player.width + BLOCK_LOOK.margin * 2) * look.scale;
   const h = (player.height + BLOCK_LOOK.margin * 2) * look.scale;
-  const cy = player.y - player.height / 2 - look.lift;
-  return { x: player.x - w / 2, y: cy - h / 2, w, h };
+  const center = bodyCenter(player);
+  return { x: center.x - w / 2, y: center.y - look.lift - h / 2, w, h };
 }
 
 /** Crack lines across the cube, one per press, as fractions of its box. */

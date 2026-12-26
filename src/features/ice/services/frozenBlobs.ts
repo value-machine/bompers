@@ -1,8 +1,13 @@
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import type { PlayerInputs } from "@/shared/types/gameInput.types";
 import { EMPTY_PLAYER_INPUT } from "@/shared/utils/gameInputMapping";
-import { groundFrictionBelow, type TerrainGrid } from "@/features/arena/api/arenaApi";
-import { endRoll, playerBody, type PlayerState } from "@/features/player/api/playerApi";
+import type { TerrainGrid } from "@/features/arena/api/arenaApi";
+import {
+  bodyCenter,
+  endRoll,
+  gripUnderFeet,
+  type PlayerState,
+} from "@/features/player/api/playerApi";
 import type { IceBlob, IceBlobMoment, IceState } from "@/features/ice/types/ice.types";
 
 /**
@@ -42,7 +47,7 @@ function addMoment(
   ice.blobMoments.push({
     kind: look.kind,
     slot: player.slot,
-    at: { x: player.x, y: player.y - player.height / 2 },
+    at: bodyCenter(player),
     atSeconds: look.now,
   });
 }
@@ -70,9 +75,7 @@ function freeze(
 /** Standing on ground as slippery as ice (ice terrain, or frozen ground): chill fills faster. */
 function onSlipperyGround(player: PlayerState, terrain: TerrainGrid): boolean {
   if (!player.grounded) return false;
-  const body = playerBody(player);
-  const grip = groundFrictionBelow(terrain, { x: body.x, y: player.y, w: body.w });
-  return grip <= terrain.frozenFriction + 1e-9;
+  return gripUnderFeet(player, terrain) <= terrain.frozenFriction + 1e-9;
 }
 
 function chillRate(player: PlayerState, step: { terrain: TerrainGrid; tunables: GameTunables }) {
