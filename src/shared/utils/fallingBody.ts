@@ -6,6 +6,8 @@
  * reuse it. Pure; axis-separated like the player controller, so it never tunnels on a cell grid
  * as long as one step moves less than the radius plus a cell.
  */
+import { fromBody, isUpright, toBody } from "@/shared/utils/localDown";
+import type { LocalDown } from "@/shared/types/localDown.types";
 import type { FallingBody, SolidAt } from "@/shared/types/fallingBody.types";
 
 export type { FallingBody, SolidAt } from "@/shared/types/fallingBody.types";
@@ -22,8 +24,8 @@ export interface FallingStepArgs {
 
 /** The surface a step ran into: its outward normal, the speed into it and the touch point. */
 export interface FallingContact {
-  nx: -1 | 0 | 1;
-  ny: -1 | 0 | 1;
+  nx: number;
+  ny: number;
   speed: number;
   x: number;
   y: number;
@@ -71,8 +73,8 @@ function moveAxis(
   if (axis === "x") body.vx = -velocity * args.bounce;
   else body.vy = -velocity * args.bounce;
   return {
-    nx: axis === "x" ? (-into as -1 | 0 | 1) : 0,
-    ny: axis === "y" ? (-into as -1 | 0 | 1) : 0,
+    nx: axis === "x" ? -into : 0,
+    ny: axis === "y" ? -into : 0,
     speed,
     x: body.x + (axis === "x" ? into * body.radius : 0),
     y: body.y + (axis === "y" ? into * body.radius : 0),
@@ -95,4 +97,36 @@ export function stepFallingBody(body: FallingBody, args: FallingStepArgs): Falli
   if (!side) return vertical;
   if (!vertical) return side;
   return side.speed >= vertical.speed ? side : vertical;
+}
+
+/**
+ * `stepFallingBody` toward any down (planet-gravity): the step is done as the body itself sees it,
+ * turned about its centre so that its down is +y, and turned back. A body whose down is straight
+ * down steps as ever.
+ */
+export function stepFallingToward(
+  body: FallingBody,
+  down: LocalDown,
+  args: Omit<FallingStepArgs, "gravity">
+): FallingContact | null {
+  const own = { ...args, gravity: down.strength };
+  if (isUpright(down)) return stepFallingBody(body, own);
+  const from = { x: body.x, y: body.y };
+  /** A point as the body sees it (itself at 0, 0) → the world. */
+  const toWorld = (x: number, y: number) => {
+    const v = fromBody(down, { x, y });
+    return { x: from.x + v.x, y: from.y + v.y };
+  };
+  const v = toBody(down, { x: body.vx, y: body.vy });
+  Object.assign(body, { x: 0, y: 0, vx: v.x, vy: v.y });
+  const solidAt: SolidAt = (x, y) => {
+    const at = toWorld(x, y);
+    return args.solidAt(at.x, at.y);
+  };
+  const contact = stepFallingBody(body, { ...own, solidAt });
+  const speed = fromBody(down, { x: body.vx, y: body.vy });
+  Object.assign(body, toWorld(body.x, body.y), { vx: speed.x, vy: speed.y });
+  if (!contact) return null;
+  const normal = fromBody(down, { x: contact.nx, y: contact.ny });
+  return { ...contact, ...toWorld(contact.x, contact.y), nx: normal.x, ny: normal.y };
 }

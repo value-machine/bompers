@@ -33,6 +33,7 @@ Gravity with a direction, for levels with several planets. First lap: the ground
 | D19 | hard-hit balls | closed | the air slows a ball around planets by 30 % of its speed per second | loop-build | without it one hit at 1300 still flew after 40 s; with it 15 s at most |
 | D20 | rockets | closed | owner's number (1150) as `combat.rocket.planetBend`; the speed stays; a homing missile on a target does not bend | loop-build | its own steering would fight the bend |
 | D21 | karts on planet levels | closed | left out at import with W27 | orchestrator | a kart drives and hops down the page |
+| D22 | debris, goo and knockouts | closed | everything thrown off falls toward the down where it is; goo stains on planets do not run | loop-build | a run goes down the page and would cross a planet sideways |
 
 ## duel-restart — claude/duel-restart
 

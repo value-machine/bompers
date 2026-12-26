@@ -321,7 +321,7 @@ A `<circle data-role="gravity" cx cy r data-pull>` pulls bodies toward its centr
 - **Down is each body's own:** a blob stands, runs, jumps, slides and crouches toward the sum of the pulls where it is. Right on the stick is clockwise along the ground (owner, D1). Aim stays a direction on the screen.
 - **Kill zone:** the bottom of `bounds` is free space too, like the sides and top; the kill lines lie far out on all four sides.
 - **Spawns** may lie on any side of a planet; a spawn counts as over ground when something solid lies along its own down.
-- **What follows the pull:** blobs (rolling, headbutting and knocked out too), balls, weapon crates, point orbs and bombs. Goo, loose helmets and debris still fall down the page; they follow in a later lap.
+- **What follows the pull:** blobs (rolling, headbutting and knocked out too), balls, weapon crates, point orbs, bombs, debris, goo, loose helmets and scattered hearts. Flames and the teaching bubbles still point up the page.
 - **Drops** (crates, bombs) keep no sideways speed: they fall straight toward the down of the place they are at, so they always come down on a planet, never circle and never hang between two. A crate lands on the planet that pulls hardest where its `drop` point is; give every planet a drop point 100–250 above its surface. Point orbs come in from 200 out along their point's own down and stop on it.
 - **Balls** fly freely and are slowed a little (`physicsObjects.planetAirDrag`), so even the hardest hit ends on the ground.
 - **Rockets** keep their speed and bend toward the pull (owner, D4; `combat.rocket.planetBend`); a homing missile on a target steers for itself. Every rocket still ends after its lifetime.

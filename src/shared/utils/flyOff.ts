@@ -1,3 +1,6 @@
+import type { Vec2 } from "@/shared/types/gameGeometry.types";
+import { fromBody } from "@/shared/utils/localDown";
+
 /**
  * The fly-off of health pieces (hurt-feedback D1; owner, death-health-bar D1): pieces pop up and
  * out in a fan, fall with gravity and spin, and fade over the last third of their time. Shared by
@@ -44,6 +47,8 @@ export interface FlyOffPiece {
   seed: number;
   /** Velocity inherited from what the pieces came off (pass it through `capCarry`); none = 0. */
   carry?: { vx: number; vy: number };
+  /** Which way the pieces fall; left out = straight down. */
+  down?: Vec2;
 }
 
 /** Offset (world units) and rotation of one piece `age` seconds into its flight. */
@@ -52,9 +57,14 @@ export function flyOffPose(piece: FlyOffPiece): { x: number; y: number; rotation
   const carry = piece.carry ?? { vx: 0, vy: 0 };
   const middle = (piece.count - 1) / 2;
   const angle = -Math.PI / 2 + (i - middle) * FLY_OFF.spread + (hashNoise(seed, i) - 0.5) * 0.6;
+  const own = {
+    x: Math.cos(angle) * FLY_OFF.speed * age,
+    y: Math.sin(angle) * FLY_OFF.speed * age + 0.5 * FLY_OFF.gravity * age * age,
+  };
+  const flown = piece.down ? fromBody(piece.down, own) : own;
   return {
-    x: (Math.cos(angle) * FLY_OFF.speed + carry.vx) * age,
-    y: (Math.sin(angle) * FLY_OFF.speed + carry.vy) * age + 0.5 * FLY_OFF.gravity * age * age,
+    x: flown.x + carry.vx * age,
+    y: flown.y + carry.vy * age,
     rotation: (hashNoise(seed, i + 7) - 0.5) * FLY_OFF.spin * age * 2,
   };
 }

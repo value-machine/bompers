@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   circleHitsSolid,
   stepFallingBody,
+  stepFallingToward,
   type FallingBody,
   type SolidAt,
 } from "@/shared/utils/fallingBody";
@@ -50,6 +51,30 @@ describe("fallingBody", () => {
     const contact = step(b);
     expect(contact).toMatchObject({ nx: -1, ny: 0, speed: 900 });
     expect(b.vx).toBe(-450);
+  });
+
+  it("should fall, bounce and roll the same, turned a quarter, when down is to the right", () => {
+    const upright = body({ y: 60, vx: 120, vy: 300 });
+    // The same scene turned: down is +x, the body's right is the page's up.
+    const turned = body({ x: 60, y: -50, vx: 300, vy: -120 });
+    const args = { dt: 1 / 60, bounce: 0.5, friction: 0.2 };
+    const sideways: SolidAt = (x, y) => solidAt(-y, x);
+    let contacts = 0;
+    for (let i = 0; i < 40; i += 1) {
+      const a = stepFallingBody(upright, { ...args, gravity: 1000, solidAt });
+      const down = { x: 1, y: 0, strength: 1000 };
+      const b = stepFallingToward(turned, down, { ...args, solidAt: sideways });
+      expect(b === null).toBe(a === null);
+      if (a && b) {
+        contacts += 1;
+        expect(b.nx).toBeCloseTo(a.ny);
+        expect(b.ny).toBeCloseTo(-a.nx);
+      }
+      expect(turned.x).toBeCloseTo(upright.y);
+      expect(turned.y).toBeCloseTo(-upright.x);
+      expect(turned.spin).toBeCloseTo(upright.spin);
+    }
+    expect(contacts).toBeGreaterThan(0);
   });
 
   it("should lose sideways speed and roll when sliding on a floor", () => {

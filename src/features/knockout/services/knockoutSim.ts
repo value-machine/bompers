@@ -1,11 +1,13 @@
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import type { WeaponItemId } from "@/shared/types/weaponItems.types";
 import {
-  stepFallingBody,
+  stepFallingToward,
   type FallingBody,
   type FallingContact,
   type SolidAt,
 } from "@/shared/utils/fallingBody";
+import type { Vec2 } from "@/shared/types/gameGeometry.types";
+import { bodyTurn, downAt, fromBody, isUpright, toBody } from "@/shared/utils/localDown";
 import { unposePoint } from "@/shared/utils/levelMotion";
 import { moverDistanceAt, type MoverBody } from "@/features/arena/api/arenaApi";
 import type { CombatEvent, CrushSqueeze } from "@/features/combat/api/combatApi";
@@ -149,12 +151,12 @@ function centreOf(knockout: Knockout): FallingBody {
   const { body } = knockout;
   const radius = bodyRadius(body.height);
   return {
-    x: body.x,
-    y: body.y - CENTRE_LIFT * radius,
+    x: body.x - body.down.x * CENTRE_LIFT * radius,
+    y: body.y - body.down.y * CENTRE_LIFT * radius,
     vx: body.vx,
     vy: body.vy,
     radius,
-    angle: body.rollAngle,
+    angle: bodyTurn(body.down) + body.rollAngle,
     spin: 0,
   };
 }
@@ -218,7 +220,8 @@ export function noteKnockoutEvents(world: KnockoutWorld, args: NoteKnockoutsArgs
 
 export interface StepKnockoutsArgs {
   dt: number;
-  gravity: number;
+  /** Where down is (`downAt`): goo and pieces fall toward planets too. */
+  world: GameTunables["world"];
   solidAt: SolidAt;
   /**
    * Steps a flung knockout's copy of the victim by `dt` in the shared roll: the player
@@ -239,9 +242,8 @@ const PART_PROBES = [2, 6, 12] as const;
 type SubStep = StepKnockoutsArgs & { h: number };
 
 const fall = (body: FallingBody, step: SubStep, bounce: number) =>
-  stepFallingBody(body, {
+  stepFallingToward(body, downAt(step.world, body), {
     dt: step.h,
-    gravity: step.gravity,
     solidAt: step.solidAt,
     bounce,
     friction: step.tunables.friction,
@@ -254,6 +256,15 @@ const hitSpeed = (body: PlayerState): number =>
     body.terrainHitY !== 0 ? body.terrainHitSpeedY : 0
   );
 
+type Velocity = Knockout["carry"];
+
+/** A velocity after a bounce off the floor a body with this `down` stands on. */
+function offFloor({ vx, vy }: Velocity, down: Vec2, bounce: number): Velocity {
+  const own = toBody(down, { x: vx, y: vy });
+  const off = fromBody(down, { x: own.x, y: -Math.abs(own.y) * bounce });
+  return { vx: off.x, vy: off.y };
+}
+
 /** Flight in the shared roll: the first hard contact (or the time limit) starts the squash. */
 function fly(knockout: Knockout, step: SubStep): void {
   const { body } = knockout;
@@ -264,9 +275,7 @@ function fly(knockout: Knockout, step: SubStep): void {
     // Off a floor (a blocked move down) the goo skids on along it; into a wall or ceiling it
     // keeps going into it.
     const floor = body.terrainHitY === 1;
-    knockout.carry = floor
-      ? { vx: before.vx, vy: -Math.abs(before.vy) * step.tunables.bounce }
-      : { ...before };
+    knockout.carry = floor ? offFloor(before, body.down, step.tunables.bounce) : { ...before };
     return;
   }
   if (knockout.age >= step.tunables.flungMaxSeconds) {
@@ -305,14 +314,18 @@ function burstDroplets(world: KnockoutWorld, knockout: Knockout, tunables: Knock
 
 function burstPieces(world: KnockoutWorld, knockout: Knockout, step: SubStep): void {
   const body = centreOf(knockout);
-  const { carry, key } = knockout;
+  const { key } = knockout;
+  const { down } = knockout.body;
+  // Pieces pop off as the blob stood: placed and thrown in its own upright frame, then turned.
+  const carry = toBody(down, { x: knockout.carry.vx, y: knockout.carry.vy });
   const { piecePop, blinkSeconds } = step.tunables;
   const lifeSeconds = Math.max(blinkSeconds, step.respawnDelaySeconds - knockout.age);
   const piece = (
     kind: KnockoutPiece["kind"],
-    at: { x: number; y: number },
-    over: Partial<FallingBody>
+    off: { at: Vec2; speed: Vec2; radius: number; spin: number }
   ) => {
+    const at = fromBody(down, off.at);
+    const speed = fromBody(down, off.speed);
     world.pieces.push({
       key: `${key}:${kind}`,
       kind,
@@ -320,31 +333,31 @@ function burstPieces(world: KnockoutWorld, knockout: Knockout, step: SubStep): v
       itemId: knockout.itemId,
       age: 0,
       lifeSeconds,
-      body: { ...at, vx: 0, vy: 0, radius: body.radius, angle: body.angle, spin: 0, ...over },
+      body: {
+        x: body.x + at.x,
+        y: body.y + at.y,
+        vx: speed.x,
+        vy: speed.y,
+        radius: off.radius,
+        angle: body.angle,
+        spin: off.spin,
+      },
     });
   };
-  piece(
-    "helmet",
-    { x: body.x, y: body.y - HELMET_LIFT * body.radius },
-    {
-      radius: HELMET_RADIUS * body.radius,
-      vx: carry.vx * 0.8 + (noise(key, 41) - 0.5) * 120,
-      vy: carry.vy * 0.6 - piecePop,
-      spin: (noise(key, 43) - 0.5) * 14,
-    }
-  );
+  piece("helmet", {
+    at: { x: 0, y: -HELMET_LIFT * body.radius },
+    speed: { x: carry.x * 0.8 + (noise(key, 41) - 0.5) * 120, y: carry.y * 0.6 - piecePop },
+    radius: HELMET_RADIUS * body.radius,
+    spin: (noise(key, 43) - 0.5) * 14,
+  });
   if (!knockout.itemId) return;
-  const side = carry.vx >= 0 ? 1 : -1;
-  piece(
-    "tube",
-    { x: body.x + side * 0.5 * body.radius, y: body.y - HELMET_LIFT * body.radius },
-    {
-      radius: TUBE_RADIUS * body.radius,
-      vx: carry.vx * 0.9 + side * 100,
-      vy: carry.vy * 0.6 - piecePop * 0.8,
-      spin: (noise(key, 47) - 0.5) * 24,
-    }
-  );
+  const side = carry.x >= 0 ? 1 : -1;
+  piece("tube", {
+    at: { x: side * 0.5 * body.radius, y: -HELMET_LIFT * body.radius },
+    speed: { x: carry.x * 0.9 + side * 100, y: carry.y * 0.6 - piecePop * 0.8 },
+    radius: TUBE_RADIUS * body.radius,
+    spin: (noise(key, 47) - 0.5) * 24,
+  });
 }
 
 /** A splat's surface normal snapped to the axis the splat shapes know. */
@@ -436,11 +449,19 @@ function partAt(movers: readonly MoverBody[] | undefined, contact: FallingContac
 }
 
 /**
+ * The way a landed droplet's surface faces, as the stain shapes know it. On a planet every surface
+ * is its floor: goo does not run down the page there.
+ */
+const stainNormal = (contact: FallingContact, down: Vec2) =>
+  isUpright(down) ? axisNormal(contact.nx, contact.ny) : ({ nx: 0, ny: -1 } as const);
+
+/**
  * A droplet becomes a stain the instant it touches terrain (no bounce, no squish). On a moving
  * part the stain is stored in the part's rest pose and rides with it, like a crush's.
  */
 function stepDroplet(world: KnockoutWorld, droplet: GooDroplet, step: SubStep): boolean {
   droplet.age += step.h;
+  const down = downAt(step.world, droplet.body);
   const contact = fall(droplet.body, step, 0);
   if (contact) {
     const part = partAt(step.movers, contact);
@@ -449,8 +470,7 @@ function stepDroplet(world: KnockoutWorld, droplet: GooDroplet, step: SubStep): 
       slot: droplet.slot,
       x: part ? part.rest.x : contact.x,
       y: part ? part.rest.y : contact.y,
-      nx: contact.nx,
-      ny: contact.ny,
+      ...stainNormal(contact, down),
       radius: droplet.body.radius,
       age: 0,
       ...(part && { rides: { mover: part.mover } }),
@@ -493,17 +513,26 @@ export const knockoutBodies = (world: KnockoutWorld, tunables: KnockoutTunables)
  * Where each knocked-out blob's head is now, by slot (owner, death-bar-follow D1): the top of the
  * flying, squashing or crushed body while it exists, then the top of its loose helmet until the
  * respawn. The match hands it to combat so the dying health hearts ride the head. A slot with
- * neither (fell off the arena) is absent.
+ * neither (fell off the arena) is absent. `down` is the head's own: the hearts sit above it that way.
  */
-export function knockoutHeadPoints(world: KnockoutWorld): Map<number, { x: number; y: number }> {
-  const heads = new Map<number, { x: number; y: number }>();
+export function knockoutHeadPoints(
+  world: KnockoutWorld,
+  tunables: Pick<GameTunables, "world">
+): Map<number, Vec2 & { down: Vec2 }> {
+  const heads = new Map<number, Vec2 & { down: Vec2 }>();
+  const above = (at: Vec2, down: Vec2, up: number) => ({
+    x: at.x - down.x * up,
+    y: at.y - down.y * up,
+    down,
+  });
   for (const piece of world.pieces) {
     if (piece.kind !== "helmet") continue;
-    heads.set(piece.slot, { x: piece.body.x, y: piece.body.y - piece.body.radius });
+    const { body } = piece;
+    heads.set(piece.slot, above(body, downAt(tunables.world, body), body.radius));
   }
   // A body still in flight wins over a helmet left from an earlier knockout of the same slot.
   for (const { slot, body } of world.knockouts) {
-    heads.set(slot, { x: body.x, y: body.y - body.height });
+    heads.set(slot, above(body, body.down, body.height));
   }
   return heads;
 }

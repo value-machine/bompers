@@ -69,6 +69,8 @@ interface BarDeath {
   rest: { x: number; y: number }[];
   /** The body's velocity at the knockout, capped; the hearts fly off with it. */
   carry: { vx: number; vy: number };
+  /** Which way its hearts fall: the down of the head it rode. */
+  down: Vec2;
 }
 
 /** The pop of the hearts still full when a blob is knocked out (GAME_JUICE `squash` window). */
@@ -337,6 +339,7 @@ function startBarDeath(
     at: look.at,
     rest: pieces.children.map((p) => p.position.clone()),
     carry: capCarry(look.carry),
+    down: { x: 0, y: 1 },
   };
 }
 
@@ -357,7 +360,14 @@ function placeBarDeath(
   const count = death.pieces.children.length;
   death.pieces.alpha = flyOffAlpha(fly, at.flySeconds);
   death.pieces.children.forEach((piece, index) => {
-    const pose = flyOffPose({ index, count, age: fly, seed: at.seed, carry: death.carry });
+    const pose = flyOffPose({
+      index,
+      count,
+      age: fly,
+      seed: at.seed,
+      carry: death.carry,
+      down: death.down,
+    });
     const rest = death.rest[index]!;
     // The pose is in world units; the row is drawn enlarged by `root.scale`.
     piece.position.set(rest.x + pose.x / death.root.scale.x, rest.y + pose.y / death.root.scale.y);
@@ -389,10 +399,15 @@ function knockoutVelocity(combat: CombatState, slot: number): { vx: number; vy: 
  */
 function rideHead(
   bar: HealthBar,
-  at: { head: { x: number; y: number } | undefined; age: number }
+  at: { head: { x: number; y: number; down: Vec2 } | undefined; age: number }
 ): void {
   if (!bar.death || !at.head || at.age >= BAR_DEATH.popSeconds) return;
-  bar.death.root.position.set(at.head.x, at.head.y - PIP.lift - PIP.h * bar.grow);
+  const { x, y, down } = at.head;
+  const half = (PIP.h * bar.grow) / 2;
+  // The row's middle sits above the head, along the head's own up; the row itself stays level.
+  const away = PIP.lift + half;
+  bar.death.root.position.set(x - down.x * away, y - down.y * away - half);
+  bar.death.down = down;
 }
 
 function syncBarsOutOfPlay(view: CombatView, frame: CombatFrame): void {
@@ -535,7 +550,7 @@ export interface CombatFrame {
    * Where each knocked-out blob's head is now, by slot (the knockout's `knockoutHeadPoints`):
    * the dying health hearts ride it. A slot without one keeps its hearts where they were.
    */
-  knockoutHeads: ReadonlyMap<number, { x: number; y: number }>;
+  knockoutHeads: ReadonlyMap<number, { x: number; y: number; down: Vec2 }>;
 }
 
 /** Matches the combat layers to the state. Call once per rendered frame. */

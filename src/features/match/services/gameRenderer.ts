@@ -455,7 +455,7 @@ function stepKnockoutLayer(renderer: GameRenderer, state: GameState, dt: number)
   });
   stepKnockouts(renderer.knockout, {
     dt: Math.min(dt, MAX_KNOCKOUT_DT),
-    gravity: tunables.world.gravity,
+    world: tunables.world,
     solidAt: (x, y) => isSolidAt(terrain, x, y),
     roll: (body, h) => stepPlayers({ players: [body], inputs: [], terrain, tunables, dt: h }),
     movers: terrain.movers,
@@ -631,11 +631,12 @@ function syncWorldLayers(renderer: GameRenderer, state: GameState, frame: LayerF
     terrain: state.arena.terrain,
     world: state.tunables.world,
     zoom,
-    knockoutHeads: knockoutHeadPoints(renderer.knockout),
+    knockoutHeads: knockoutHeadPoints(renderer.knockout, state.tunables),
   });
   syncEffectsView(renderer.effects, {
     events: state.combat.events,
     timeSeconds: state.timeSeconds,
+    world: state.tunables.world,
     zoom,
     reducedMotion: prefersReducedMotion(),
     chunkSeconds: state.tunables.feel.hurt.chunkSeconds,
