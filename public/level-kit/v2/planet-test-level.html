@@ -7,7 +7,7 @@
     <script src="preview.js" defer></script>
   </head>
   <body>
-    <svg id="level" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" data-level-format="2" data-theme="night-sky" data-level-id="planet-test" data-title="Planet Test" data-author="Bompers" data-description="One big planet and two smaller ones to run around and jump between. No weapon crates: they do not fall toward planets yet." data-cell-size="4" data-weapons="none" style="display: block; width: 100%; height: auto; background: #161b33">
+    <svg id="level" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" data-level-format="2" data-theme="night-sky" data-level-id="planet-test" data-title="Planet Test" data-author="Bompers" data-description="One big planet and two smaller ones to run around and jump between. Weapon crates, point orbs and beach balls fall toward them." data-cell-size="4" style="display: block; width: 100%; height: auto; background: #161b33">
       <rect data-role="bounds" x="0" y="0" width="1600" height="1000" fill="none" stroke="#d24b3a" />
       <circle data-role="gravity" cx="460" cy="570" r="200" fill="none" stroke="#8fd6ff" />
       <circle data-role="terrain" data-material="earth" data-color="moss" cx="460" cy="570" r="200" fill="#5f8f3e" />
@@ -22,8 +22,16 @@
       <circle data-role="spawn" cx="236" cy="570" r="14" fill="#3f8f5f" />
       <circle data-role="spawn" cx="1030" cy="176" r="14" fill="#3f8f5f" />
       <circle data-role="spawn" cx="1319" cy="790" r="14" fill="#3f8f5f" />
-      <circle data-role="drop" cx="460" cy="60" r="12" fill="#c94f7c" />
-      <circle data-role="drop" cx="1030" cy="40" r="12" fill="#c94f7c" />
+      <circle data-role="drop" cx="460" cy="190" r="12" fill="#c94f7c" />
+      <circle data-role="drop" cx="1030" cy="60" r="12" fill="#c94f7c" />
+      <circle data-role="drop" cx="1420" cy="790" r="12" fill="#c94f7c" />
+      <circle data-role="collectible" data-item="point-orb" cx="214" cy="570" r="10" fill="#e0b62c" />
+      <circle data-role="collectible" data-item="point-orb" cx="460" cy="816" r="10" fill="#e0b62c" />
+      <circle data-role="collectible" data-item="point-orb" cx="1030" cy="504" r="10" fill="#e0b62c" />
+      <circle data-role="collectible" data-item="point-orb" cx="1190" cy="648" r="10" fill="#e0b62c" />
+      <circle data-role="collectible" data-item="point-orb" cx="780" cy="470" r="10" fill="#e0b62c" />
+      <rect data-role="object" data-kind="ball" data-variant="beach" x="276" y="396" width="48" height="48" fill="#5f8f3e" />
+      <rect data-role="object" data-kind="ball" data-variant="beach" x="1280" y="280" width="40" height="40" fill="#5f8f3e" />
     </svg>
   </body>
 </html>

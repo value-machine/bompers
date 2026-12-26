@@ -1,4 +1,7 @@
+import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
+import type { LocalDown } from "@/shared/types/localDown.types";
+import { downAt } from "@/shared/utils/localDown";
 
 /**
  * Motion every sim body that drops shares: capped gravity, and the deterministic drop timer (no
@@ -35,3 +38,31 @@ export const fallSpeed = (
   world: Pick<GameTunables["world"], "gravity" | "maxFallSpeed">,
   dt: number
 ): number => Math.min(world.maxFallSpeed, vy + world.gravity * dt);
+
+/** One step of a plain fall: which way is down there, the new speed that way and the move. */
+export interface FallStep {
+  down: LocalDown;
+  /** Fall speed toward `down`, units / s. */
+  speed: number;
+  move: Vec2;
+}
+
+/**
+ * The one way a drop falls (crates, orbs, bombs): straight toward the down of the place it is at,
+ * on a speed that only ever points there. It keeps no sideways speed, so around planets it always
+ * comes down on one and never circles between them (planet-gravity).
+ */
+export function fallStep(at: Vec2, speed: number, step: FallWorld): FallStep {
+  const down = step.down ?? downAt(step.world, at);
+  const { maxFallSpeed } = step.world;
+  const next = fallSpeed(speed, { gravity: down.strength, maxFallSpeed }, step.dt);
+  const distance = next * step.dt;
+  return { down, speed: next, move: { x: down.x * distance, y: down.y * distance } };
+}
+
+interface FallWorld {
+  world: GameTunables["world"];
+  dt: number;
+  /** A fixed way down (an orb falls straight onto its point); left out = asked at the place. */
+  down?: LocalDown;
+}

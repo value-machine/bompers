@@ -74,4 +74,4 @@ Seams for later work:
 - **Rockets explode on physics objects (physics-objects lap):** `stepCombat` takes optional `roundBodies` (circles); a rocket touching one explodes like on a player. The blast itself is unchanged; the physics-objects feature reads this step's `explosion` events and pushes balls by `blastHitPushAt` ÷ weight.
 - `benchFighter` takes a player out of play without a knockout event, so nothing shows, scores or sounds (tie-duel D7).
 - The helmet and the low-health pulse sit on the player feature's `bodyCenter` (planet-gravity).
-- **On planets (planet-gravity):** the helmet, the spray recoil's sideways cap and the heart row follow the blob's own down; the row is always level on the screen.
+- **On planets (planet-gravity):** rockets keep their speed and bend toward the pull (`bendToPull`, owner D4; a homing missile on a target does not); the helmet, the spray recoil's sideways cap and the heart row follow the blob's own down; the row is always level on the screen.

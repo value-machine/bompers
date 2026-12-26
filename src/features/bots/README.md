@@ -48,3 +48,4 @@ A computer player. `botInput(view, slot, memory)` returns the `PlayerInput` a pe
 - It learns of a ball or kart only by running into it: a run that moved it less than 4 units since the last decision is blocked, and it jumps over, also off a ball it rests on. It never drives, and never rolls on purpose.
 - A pickup it gets no closer to for 1.6 s (longer where moving parts go round) it gives up on, and wanders for a moment.
 - It never crouches, though a crouch takes no damage from a one-chunk hit, and never rocket-jumps.
+- An orb is worth walking to at its `rest` point, where it will stop.

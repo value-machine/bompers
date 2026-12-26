@@ -30,7 +30,8 @@ export type LevelWarningCode =
   | "W23"
   | "W24"
   | "W25"
-  | "W26";
+  | "W26"
+  | "W27";
 
 export interface LevelIssue {
   /** Spec rule; absent for engine notes the spec has no number for. */

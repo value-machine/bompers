@@ -11,7 +11,6 @@ import {
   moversDistanceAt,
   surfaceBelow,
   type ArenaState,
-  type TerrainGrid,
 } from "@/features/arena/api/arenaApi";
 import {
   inheritOnLeave,
@@ -635,7 +634,7 @@ function stepMovingParts(state: GameState, players: PlayerState[], dt: number): 
   playPartSounds(state, dt);
   const crateBodies = crateRiders(state);
   const objects = objectsInPlay(state.physicsObjects);
-  const objectBodies = objects.map((object) => riderOf(object, terrain));
+  const objectBodies = objects.map((object) => riderOf(object, state));
   const bodies: MovingRider[] = [...players, ...crateBodies, ...objectBodies];
   const ride = rideMovers(terrain, bodies, {
     crushGapFraction: state.tunables.player.crushGapFraction,
@@ -659,7 +658,7 @@ function stepMovingParts(state: GameState, players: PlayerState[], dt: number): 
   });
 }
 
-/** Crates as riders. They have no horizontal speed: what they keep on leaving a part is its vertical speed. */
+/** Crates as riders. They only have a fall speed, so on leaving a part they keep its speed along their down. */
 function crateRiders(state: GameState): MovingRider[] {
   const size = state.tunables.combat.drops.size;
   return state.collectibles.crates.list.map((crate) => ({
@@ -668,12 +667,13 @@ function crateRiders(state: GameState): MovingRider[] {
     y: crate.y,
     width: size,
     height: size,
-    vx: 0,
-    vy: crate.vy,
+    down: crate.down,
+    vx: crate.down.x * crate.vy,
+    vy: crate.down.y * crate.vy,
   }));
 }
 
-/** Crates take their carried position and vertical speed back from their rider bodies. */
+/** Crates take their carried position and fall speed back from their rider bodies. */
 function syncCrates(
   crates: GameState["collectibles"]["crates"]["list"],
   bodies: readonly MovingRider[]
@@ -682,7 +682,7 @@ function syncCrates(
     const body = bodies[i]!;
     crate.x = body.x;
     crate.y = body.y;
-    crate.vy = body.vy;
+    crate.vy = body.vx * crate.down.x + body.vy * crate.down.y;
   });
 }
 
@@ -693,23 +693,32 @@ function syncCrates(
  */
 function riderOf(
   object: PhysicsObjectsState["objects"][number],
-  terrain: TerrainGrid
+  { arena: { terrain }, tunables }: GameState
 ): MovingRider {
+  const down = downAt(tunables.world, object);
   const proxy = Math.min(object.radius, FIELD_BAND_SAMPLES * terrain.cellSize * 0.75);
   return {
     id: object.id,
-    x: object.x,
-    y: object.y + object.radius,
+    x: object.x + down.x * object.radius,
+    y: object.y + down.y * object.radius,
     width: proxy * 2,
     height: proxy * 2,
+    down,
     vx: object.vx,
     vy: object.vy,
   };
 }
 
+/** Where a ball's middle is by its rider body (the body is at its lowest point). */
+const middleOf = (object: { radius: number }, { x, y, down }: MovingRider): Vec2 => ({
+  x: x - (down?.x ?? 0) * object.radius,
+  y: y - (down?.y ?? 1) * object.radius,
+});
+
 /** A part carried or pushed the ball this step (its rider body moved): a sleeping ball wakes. */
 const partMoved = (object: PhysicsObjectsState["objects"][number], body: MovingRider): boolean =>
-  Math.abs(body.x - object.x) > 1e-6 || Math.abs(body.y - object.radius - object.y) > 1e-6;
+  Math.abs(middleOf(object, body).x - object.x) > 1e-6 ||
+  Math.abs(middleOf(object, body).y - object.y) > 1e-6;
 
 /**
  * A ball's own speed stays relative to the part it rides: leaving a part it keeps the part's
@@ -754,8 +763,7 @@ function rideObjects(
     const body = ride.objectBodies[i]!;
     const by = ride.carried[ride.first + i] ?? null;
     keepRelativeSpeed(object, { body, by, wasCarried: ride.wasCarried.has(object.id) });
-    object.x = body.x;
-    object.y = body.y - object.radius;
+    Object.assign(object, middleOf(object, body));
   });
   for (const pin of ride.pinned) {
     const object = ride.objects[pin.index - ride.first];

@@ -1,6 +1,6 @@
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import type { Rect } from "@/shared/types/gameGeometry.types";
-import { fallSpeed, tickDropTimer } from "@/shared/utils/dropMotion";
+import { fallStep, tickDropTimer } from "@/shared/utils/dropMotion";
 import { nextRandom } from "@/shared/utils/seededRandom";
 import { squareAround } from "@/shared/utils/shapeGeometry";
 import { rectHitsSolid, type TerrainGrid } from "@/features/arena/api/arenaApi";
@@ -10,8 +10,8 @@ import type { Bomb, BombsState, BombWave, Detonation } from "@/features/bombs/ty
 
 /**
  * Falling bombs (bomb-survival-level D5, D6, D11): in waves, bombs drop from above the level
- * bounds at x positions from a seeded generator (deterministic, combat D6), fall with the match
- * gravity and go off when they touch terrain or a blob; the match turns each detonation into
+ * bounds at x positions from a seeded generator (deterministic, combat D6), fall toward
+ * the down of the place they are at (`fallStep`) and go off when they touch terrain or a blob; the match turns each detonation into
  * combat's blast. Each wave drops faster; a calm follows every wave. Numbers: the `bombs` tunables.
  */
 type BombTunables = GameTunables["bombs"];
@@ -107,10 +107,10 @@ function stepFalls(args: StepBombsArgs): Detonation[] {
   const detonations: Detonation[] = [];
   const kept: Bomb[] = [];
   for (const bomb of state.list) {
-    const vy = fallSpeed(bomb.vy, tunables.world, dt);
-    const next = { x: bomb.x, y: bomb.y + vy * dt };
+    const { speed, move } = fallStep(bomb, bomb.vy, { world: tunables.world, dt });
+    const next = { x: bomb.x + move.x, y: bomb.y + move.y };
     if (!touches(args, squareAround(next, tunables.bombs.size))) {
-      Object.assign(bomb, { vy, y: next.y });
+      Object.assign(bomb, { vy: speed, ...next });
       if (!isBelow(bomb, args.killZone)) kept.push(bomb);
     } else if (detonations.length < tunables.bombs.maxDetonationsPerStep) {
       detonations.push({ at: { x: bomb.x, y: bomb.y }, kind: "plain" });

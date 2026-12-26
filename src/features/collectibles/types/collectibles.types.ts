@@ -1,3 +1,5 @@
+import type { Vec2 } from "@/shared/types/gameGeometry.types";
+import type { LocalDown } from "@/shared/types/localDown.types";
 import type { WeaponItemId } from "@/shared/types/weaponItems.types";
 
 /**
@@ -13,8 +15,11 @@ export interface PointOrb {
   pointIndex: number;
   x: number;
   y: number;
-  /** The authored point: the orb falls until it reaches this y, then hovers. */
-  restY: number;
+  /** The authored point: the orb falls until it reaches it, then hovers. */
+  rest: Vec2;
+  /** The way down at that point: the whole fall follows it. */
+  down: LocalDown;
+  /** Fall speed toward `down`. */
   vy: number;
   /** Sim seconds since it appeared (render pop-in). */
   ageSeconds: number;
@@ -26,9 +31,12 @@ export interface PointOrb {
 export interface WeaponCrate {
   id: number;
   itemId: WeaponItemId;
-  /** Bottom-centre of the crate box (like the player feet point). */
+  /** Bottom-centre of the crate box (like the player feet point), on the side of `down`. */
   x: number;
   y: number;
+  /** Which way is down for it: toward a planet it stands or falls turned (planet-gravity). */
+  down: LocalDown;
+  /** Fall speed toward `down`. */
   vy: number;
   grounded: boolean;
   /** Sim seconds since it was released (render pop-in). */
@@ -61,6 +69,8 @@ export interface PickupBurst {
   itemId: "point-orb" | WeaponItemId;
   x: number;
   y: number;
+  /** The pickup's own down: its pieces fall that way. */
+  down: LocalDown;
   ageSeconds: number;
 }
 

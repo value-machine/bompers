@@ -1,9 +1,12 @@
 import type { GameTunables } from "@/shared/types/gameTunables.types";
-import type { Rect } from "@/shared/types/gameGeometry.types";
+import type { Rect, Vec2 } from "@/shared/types/gameGeometry.types";
 import { rectHitsSolid, type TerrainGrid } from "@/features/arena/api/arenaApi";
 import type { LevelDrop } from "@/features/level/api/levelApi";
 import type { PlayerState } from "@/features/player/api/playerApi";
-import { fallSpeed, tickDropTimer } from "@/shared/utils/dropMotion";
+import { rectHits, turnTerrain } from "@/features/turned-terrain/api/turnedTerrainApi";
+import { downAt, isUpright } from "@/shared/utils/localDown";
+import { squareAround } from "@/shared/utils/shapeGeometry";
+import { fallStep, tickDropTimer } from "@/shared/utils/dropMotion";
 import { firstToucher } from "@/features/collectibles/services/skyDrops";
 import type {
   CrateStepResult,
@@ -17,8 +20,8 @@ import type {
  * `firstDelaySeconds`, then every `intervalSeconds` while fewer than `maxActive` lie in the
  * arena, the next drop point (round-robin) releases a weapon crate. Which weapon: the match's
  * weapons setting (`tunables.match.weaponIds`, level-direction D6) in turn, by a counter over all
- * released crates (homing-missiles D4); an empty setting drops no crates. Crates fall with the match
- * gravity, land on terrain (and fall again when the ground is blasted away), vanish out of
+ * released crates (homing-missiles D4); an empty setting drops no crates. Crates fall toward the
+ * down of the place they are at (`fallStep`: straight down, or onto a planet), land on terrain (and fall again when the ground is blasted away), vanish out of
  * bounds, and are taken by the first player touching them. Combat arms the collector (`match`
  * hands it the step result). Numbers: the `combat.drops` tunables.
  */
@@ -46,12 +49,29 @@ export interface StepWeaponCratesArgs {
   bursts: PickupBurst[];
 }
 
-export const crateBox = (crate: WeaponCrate, size: number): Rect => ({
+/** The crate's box as it sees itself: standing up, its feet at `x`, `y`. */
+const standingBox = (crate: WeaponCrate, size: number): Rect => ({
   x: crate.x - size / 2,
   y: crate.y - size,
   w: size,
   h: size,
 });
+
+/** Middle of the crate's box, wherever its down points. */
+export const crateCenter = (crate: Pick<WeaponCrate, "x" | "y" | "down">, size: number): Vec2 => ({
+  x: crate.x - (crate.down.x * size) / 2,
+  y: crate.y - (crate.down.y * size) / 2,
+});
+
+/** The box a player touches; one turned to a planet is a level square around the same middle. */
+const touchBox = (crate: WeaponCrate, size: number): Rect =>
+  isUpright(crate.down) ? standingBox(crate, size) : squareAround(crateCenter(crate, size), size);
+
+/** Does a box around the crate's feet, in the crate's own upright frame, hit terrain? */
+function hits(terrain: TerrainGrid, crate: WeaponCrate, box: Rect): boolean {
+  if (isUpright(crate.down)) return rectHitsSolid(terrain, box);
+  return rectHits(turnTerrain(terrain, { pivot: crate, down: crate.down }), box);
+}
 
 function spawnCrate(args: StepWeaponCratesArgs, result: CrateStepResult): void {
   const { crates: state, drops } = args;
@@ -67,6 +87,7 @@ function spawnCrate(args: StepWeaponCratesArgs, result: CrateStepResult): void {
     itemId,
     x: drop.at.x,
     y: drop.at.y,
+    down: downAt(args.tunables.world, drop.at),
     vy: 0,
     grounded: false,
     ageSeconds: 0,
@@ -84,9 +105,25 @@ function stepDropSchedule(args: StepWeaponCratesArgs, result: CrateStepResult): 
   if (tick.due && drops.length > 0) spawnCrate(args, result);
 }
 
-/** Snaps the crate onto the top of the cell row it entered; counts the landing (its sound). */
-function land(state: WeaponCratesState, crate: WeaponCrate, cell: number): void {
-  crate.y = Math.floor(crate.y / cell) * cell;
+/** A turned crate is lifted out of the ground it entered in steps of this size, world units. */
+const LIFT_STEP = 0.25;
+
+/** Puts a crate that entered the ground onto it: on the cell row's top, or lifted along its down. */
+function setOnGround(terrain: TerrainGrid, crate: WeaponCrate, size: number): void {
+  const cell = terrain.cellSize;
+  if (isUpright(crate.down)) {
+    crate.y = Math.floor(crate.y / cell) * cell;
+    return;
+  }
+  for (let lift = 0; lift < size && hits(terrain, crate, standingBox(crate, size)); ) {
+    crate.x -= crate.down.x * LIFT_STEP;
+    crate.y -= crate.down.y * LIFT_STEP;
+    lift += LIFT_STEP;
+  }
+}
+
+/** The crate comes to rest where it is; counts the landing (its sound). */
+function land(state: WeaponCratesState, crate: WeaponCrate): void {
   crate.vy = 0;
   crate.grounded = true;
   crate.groundedSeconds = 0;
@@ -95,9 +132,9 @@ function land(state: WeaponCratesState, crate: WeaponCrate, cell: number): void 
 
 /** Ages the crate; true while it still rests on terrain (the floor under it may be blasted away). */
 function stillGrounded(args: StepWeaponCratesArgs, crate: WeaponCrate): boolean {
-  const below = { ...crateBox(crate, args.tunables.combat.drops.size), y: crate.y, h: 1 };
+  const below = { ...standingBox(crate, args.tunables.combat.drops.size), y: crate.y, h: 1 };
   crate.ageSeconds += args.dt;
-  if (crate.grounded && rectHitsSolid(args.terrain, below)) {
+  if (crate.grounded && hits(args.terrain, crate, below)) {
     crate.groundedSeconds += args.dt;
     return true;
   }
@@ -106,19 +143,25 @@ function stillGrounded(args: StepWeaponCratesArgs, crate: WeaponCrate): boolean 
   return false;
 }
 
-/** Falls in half-cell sub-steps; on contact lands on the cell row it entered. */
+/** Falls in half-cell sub-steps and lands on the ground it enters. */
 function fall(args: StepWeaponCratesArgs, crate: WeaponCrate): void {
   const { terrain, tunables, dt } = args;
   const size = tunables.combat.drops.size;
   const cell = terrain.cellSize;
   if (stillGrounded(args, crate)) return;
-  crate.vy = fallSpeed(crate.vy, tunables.world, dt);
-  const distance = crate.vy * dt;
-  const steps = Math.max(1, Math.ceil(distance / (cell / 2)));
+  const { down, speed, move } = fallStep(crateCenter(crate, size), crate.vy, {
+    world: tunables.world,
+    dt,
+  });
+  crate.down = down;
+  crate.vy = speed;
+  const steps = Math.max(1, Math.ceil((speed * dt) / (cell / 2)));
   for (let i = 0; i < steps; i += 1) {
-    crate.y += distance / steps;
-    if (!rectHitsSolid(terrain, crateBox(crate, size))) continue;
-    land(args.crates, crate, cell);
+    crate.x += move.x / steps;
+    crate.y += move.y / steps;
+    if (!hits(terrain, crate, standingBox(crate, size))) continue;
+    setOnGround(terrain, crate, size);
+    land(args.crates, crate);
     return;
   }
 }
@@ -133,10 +176,11 @@ export function stepWeaponCrates(args: StepWeaponCratesArgs): CrateStepResult {
     // Drop points may sit above the bounds top; only the bottom and sides remove a crate.
     const { x, w, y, h } = args.bounds;
     if (crate.y > y + h || crate.x < x || crate.x > x + w) return false;
-    const player = firstToucher(crateBox(crate, size), args.players);
+    const player = firstToucher(touchBox(crate, size), args.players);
     if (!player) return true;
     result.collected.push({ itemId: crate.itemId, slot: player.slot });
-    args.bursts.push({ id: crate.id, itemId: crate.itemId, x: crate.x, y: crate.y, ageSeconds: 0 });
+    const { id, itemId, down } = crate;
+    args.bursts.push({ id, itemId, x: crate.x, y: crate.y, down, ageSeconds: 0 });
     return false;
   });
   return result;

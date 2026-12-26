@@ -8,13 +8,13 @@ Terrain as a body with its own "down" sees it (planet-gravity): the same questio
 
 | Layer    | Path                        | Purpose                                                                                                                                                                                   |
 | -------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Services | `services/turnedTerrain.ts` | `turnTerrain(grid, { pivot, down })`, the questions on a `Ground` (plain or turned): `circleHits`, `normalAt`, `settle`, `rectHits`, `gripBelow`, `topBelow`; `hasGroundAlong` for spawns |
+| Services | `services/turnedTerrain.ts` | `turnTerrain(grid, { pivot, down })`, the questions on a `Ground` (plain or turned): `circleHits`, `normalAt`, `settle`, `rectHits`, `gripBelow`, `topBelow`; `hasGroundAlong` for spawns; `gapBelow` (how far the ground is along a point's down) for contact shadows and the bombs' rings |
 | API      | `api/turnedTerrainApi.ts`   | Public seam                                                                                                                                                                               |
 
 ## Dependencies
 
 - `arena` (field and grid queries), `src/shared/utils/localDown.ts` (`toBody`, `fromBody`).
-- Consumed by `player` (`inBodyFrame`) and `match` (spawns). Falling things take it in a later lap.
+- Consumed by `player` (`inBodyFrame`), `match` (spawns), `collectibles` (crates) and the shadows of `collectibles`, `combat`, `physics-objects` and `bombs`.
 
 ## Decisions
 

@@ -1,5 +1,5 @@
 import type { Rect, Vec2 } from "@/shared/types/gameGeometry.types";
-import { fromBody, toBody } from "@/shared/utils/localDown";
+import { fromBody, isUpright, toBody } from "@/shared/utils/localDown";
 import {
   EDGE_EPSILON,
   circleHitsSolid,
@@ -121,6 +121,20 @@ export function topBelow(ground: Ground, span: Span & { range: number }): number
     if (rectHits(ground, { x: span.x, y: top, w: span.w, h: 1 })) return top;
   }
   return null;
+}
+
+/**
+ * How far below a point the ground is, along the point's own down; null when there is none within
+ * `range` (contact shadows, a bomb's landing ring).
+ */
+export function gapBelow(
+  grid: TerrainGrid,
+  from: { at: Vec2; down: Vec2; width: number; range: number }
+): number | null {
+  const { at, down, width, range } = from;
+  const ground = isUpright(down) ? grid : turnTerrain(grid, { pivot: at, down });
+  const top = topBelow(ground, { x: at.x - width / 2, y: at.y, w: width, range });
+  return top === null ? null : top - at.y;
 }
 
 /** Something solid straight along `down` from a point, within `range` (spawns on planets). */
