@@ -159,6 +159,19 @@ export const airDivePlans = (after: number): PlanChoice[] =>
     effort: EFFORT.dive,
   }));
 
+/** Crouched out of a stream, to either side or straight down. */
+export const sinkPlans: readonly PlanChoice[] = [-1, 0, 1].map((moveX) => ({
+  plan: { ...STILL, moveX, sinks: true },
+  effort: 0,
+}));
+
+/** The ways out of a stream that carries it: a jump, a headbutt, or down through it. */
+export function ridePlans({ down = UPRIGHT }: ForecastStart, tunables: GameTunables): PlanChoice[] {
+  const jump = { ...STILL, jumpSpeed: tunables.player.jumpSpeed, jumpHold: FULL_JUMP_HOLD };
+  const jumps = [-1, 0, 1].map((moveX) => ({ plan: { ...jump, moveX }, effort: EFFORT.jump }));
+  return [...sinkPlans, ...jumps, ...aimedOn(down, airDivePlans(0))];
+}
+
 /** Off the wall on side `wallDir`, once or all the way up. */
 export function wallJumpPlans(wallDir: -1 | 1, { player }: GameTunables): PlanChoice[] {
   const away = -wallDir;

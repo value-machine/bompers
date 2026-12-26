@@ -10,7 +10,9 @@ import {
   type SampleBox,
   type TerrainGrid,
 } from "@/features/arena/api/arenaApi";
-import { UPRIGHT, hasPlanets } from "@/features/way-finding/services/planetGround";
+import type { Stream } from "@/shared/types/stream.types";
+import { flowOf, streamAt } from "@/shared/utils/streams";
+import { UPRIGHT, hasPlanets, pullAt } from "@/features/way-finding/services/planetGround";
 import type {
   Footing,
   Forecast,
@@ -49,6 +51,8 @@ export interface Place extends Footing {
   links: Link[];
   /** For a reset: the blob's state when it can headbutt again. */
   reset: { id: number; state: ForecastStart } | null;
+  /** For a point on a stream: a blob riding through it, and the way it goes. */
+  ride: { state: ForecastStart; way: Vec2 } | null;
   /** The samples its links flew through, and their version then. */
   box: SampleBox | null;
   version: number;
@@ -77,6 +81,8 @@ export interface RouteMap {
   onLines: number[][];
   onParts: number[][];
   onResets: Map<string, number>;
+  /** The points on each stream, in flow order. */
+  onStreams: number[][];
   lineVersions: number[];
   /** Places whose links are still to be found. */
   queue: number[];
@@ -208,11 +214,11 @@ export function lineBox({ lines, terrain }: RouteMap, line: number): SampleBox {
 function addPlace(
   map: RouteMap,
   at: Footing & { down?: Vec2; line?: number },
-  reset: Place["reset"] = null
+  { reset = null, ride = null }: Partial<Pick<Place, "reset" | "ride">> = {}
 ): number {
   const { x, y, part, down = UPRIGHT, line = -1 } = at;
   map.places.push({
-    ...{ x, y, part, down, line, reset },
+    ...{ x, y, part, down, line, reset, ride },
     ...{ alive: true, links: [], box: null, version: 0 },
   });
   map.queue.push(map.places.length - 1);
@@ -261,6 +267,50 @@ function scanPart(map: RouteMap, body: MoverBody, part: number): number[] {
   return found;
 }
 
+/** Distance between two points of the map on a stream, world units. */
+const STREAM_STRIDE = 112;
+
+/** Points along a stream, with a blob riding through each. */
+function pointsOn(map: RouteMap, stream: Stream): number[] {
+  const { world, player } = map.tunables;
+  const { points } = stream;
+  const gap = Math.hypot(points[1]!.x - points[0]!.x, points[1]!.y - points[0]!.y);
+  const every = Math.max(1, Math.round(STREAM_STRIDE / gap));
+  return points
+    .filter((_, i) => i % every === 0)
+    .flatMap((middle) => {
+      const pull = streamAt({ ...world, streams: [stream] }, middle);
+      if (!pull) return [];
+      const down = hasPlanets(world) ? pullAt(world, middle) : { ...UPRIGHT };
+      const half = player.height / 2;
+      const at = { x: middle.x + down.x * half, y: middle.y + down.y * half };
+      const v = toBody(down, flowOf(pull, world));
+      const state = { ...at, down, vx: v.x, vy: v.y, grounded: false, carried: true };
+      return [addPlace(map, { ...at, part: -1, down }, { ride: { state, way: pull.dir } })];
+    });
+}
+
+/** The point on a stream a blob riding at `middle` comes to next, or null off the streams. */
+export function ridePlace(map: RouteMap, middle: Vec2): number | null {
+  let best: { index: number; away: number } | null = null;
+  for (const index of map.onStreams.flat()) {
+    const place = map.places[index]!;
+    const half = map.tunables.player.height / 2;
+    const by = {
+      x: place.x - place.down.x * half - middle.x,
+      y: place.y - place.down.y * half - middle.y,
+    };
+    // Just past it still counts as there.
+    if (by.x * place.ride!.way.x + by.y * place.ride!.way.y < -PASSED) continue;
+    const away = Math.hypot(by.x, by.y);
+    if (!best || away < best.away) best = { index, away };
+  }
+  return best?.index ?? null;
+}
+
+/** A ride this far past a point counts as at it, world units. */
+const PASSED = 20;
+
 export function createMap({
   terrain,
   killZone,
@@ -279,6 +329,7 @@ export function createMap({
     onLines: [],
     onParts: [],
     onResets: new Map(),
+    onStreams: [],
     lineVersions: [],
     queue: [],
     search: null,
@@ -289,6 +340,7 @@ export function createMap({
   };
   map.onParts = terrain.movers.map((body, part) => scanPart(map, body, part));
   map.lines.forEach((_, line) => scanLine(map, line));
+  map.onStreams = (tunables.world.streams ?? []).map((stream) => pointsOn(map, stream));
   return map;
 }
 
@@ -365,11 +417,12 @@ export function arrivalOf(map: RouteMap, end: Forecast): number | null {
     const index = addPlace(
       map,
       { x: state.x, y: state.y, down: state.down, part: -1 },
-      { id, state }
+      { reset: { id, state } }
     );
     map.onResets.set(resetKey(id, state.vx), index);
     return index;
   }
+  if (end.ride) return ridePlace(map, end.ride);
   return end.footing && nearestOf(map, placesAt(map, end.footing), end.footing);
 }
 

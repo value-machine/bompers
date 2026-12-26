@@ -44,6 +44,8 @@ export interface BotMove {
   dive: { direction: Vec2; at: number } | null;
   /** It jumps off every wall it meets in the air (way-finding's `ClimbWay`). */
   climbs: "across" | "back" | null;
+  /** It crouches until it lands, to drop out of a stream. */
+  sinks?: boolean;
 }
 
 /** Where the bot is heading. `key` names the goal, so it can tell a new one from the same one. */

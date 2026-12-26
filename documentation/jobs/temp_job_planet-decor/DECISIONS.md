@@ -19,3 +19,6 @@ The owner gave full creative freedom for this lap; every pick below is the agent
 | D13 | people first | closed | Milky Way opens for people only; computers follow in the next PR once they ride the river and meet the bar | agent, as the orchestrator set out | the level need not wait for it |
 | D14 | layout | closed | the river loops round the outside of all three planets (8.5 s a lap); the middle stays open, with the sweets and a headbutt reset | agent | you ride round, or dare the jump straight across; sweets give cover only where no river helps you |
 | D15 | no drain | closed | none on this level | agent | the river is the danger here: riders are easy targets, and nobody is carried into a hole |
+| D16 | how computers ride | closed | a point every 112 units along a stream is a place on their map, with the way on and the ways out as links; a forecast knows the flow and ends as a ride | agent | the same shape as headbutt resets: no rules for this level |
+| D17 | the rounds that count | closed, before they were played | seeds 3201–3212 per skill; for a near miss (D7) seeds 3301–3348 | agent | tuning used 3001–3004 and 3101–3110 |
+| D18 | open to computers | closed | the bar is met at 0.2, 0.5 and 0.85 without the extra rounds | measured | numbers in `bot-soak/README.md` |

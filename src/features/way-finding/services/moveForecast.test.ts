@@ -247,3 +247,72 @@ describe("around planets", () => {
     expect(landingBelow(grid, { x: drain.x, y: drain.y + 50 }, world)).toBeNull();
   });
 });
+
+describe("streams on the way", () => {
+  const islands = [
+    { x: 0, y: 600, w: 200, h: 40 },
+    { x: 1000, y: 600, w: 200, h: 40 },
+  ];
+  // From over the left island to over the right one, a jump above the ground.
+  const river = {
+    points: Array.from({ length: 81 }, (_, i) => ({ x: 60 + i * 13.5, y: 500 })),
+    closed: false,
+    width: 90,
+    speed: 1,
+    colorId: "milk",
+  };
+  const flowing = { ...tunables, world: { ...tunables.world, streams: [river] } };
+  const terrain = terrainOf(islands);
+  const world = worldOf(terrain, { tunables: flowing });
+  const jump = { ...STILL, jumpSpeed: tunables.player.jumpSpeed, jumpHold: FULL_JUMP_HOLD };
+  const aboard = { x: 600, y: 514, vx: 420, vy: 0, grounded: false, carried: true };
+
+  it("should end a jump into a stream as a ride, and run on under it when it stays down", () => {
+    const feet = { x: 100, y: 600, vx: 0, vy: 0, grounded: true };
+    const end = forecastMove(feet, jump, { world, watch });
+    expect(end).toMatchObject({ lethal: false, footing: null });
+    expect(end.ride!.y).toBeCloseTo(500, -2);
+    const run = { ...STILL, moveX: 1, walkSeconds: 0.2 };
+    expect(forecastMove(feet, run, { world, watch }).ride).toBeNull();
+  });
+
+  it("should let go of a blob that crouches or jumps out, to its fate", () => {
+    expect(forecastMove(aboard, STILL, { world, watch }).ride).not.toBeNull();
+    const sunk = forecastMove(aboard, { ...STILL, sinks: true }, { world, watch });
+    expect(sunk).toMatchObject({ ride: null, lethal: true });
+    const over = { ...aboard, x: 1050 };
+    const landed = forecastMove(over, { ...STILL, sinks: true }, { world, watch });
+    expect(landed).toMatchObject({ ride: null, lethal: false });
+    expect(Math.abs(landed.y - 600)).toBeLessThan(3);
+  });
+
+  it("should find the way over a gap no jump crosses when a stream leads across, and a dearer one back against it", () => {
+    const mapOf = (rules: typeof tunables): RouteMap => {
+      const source = { terrain: terrainOf(islands), killZone, tunables: rules, resets: [] };
+      let map = routeMapOf({ ...source, timeSeconds: 0 });
+      for (let step = 1; step < 400; step += 1) map = routeMapOf({ ...source, timeSeconds: step });
+      return map;
+    };
+    const left = { x: 100, y: 600, part: -1 };
+    const right = { x: 1100, y: 600, part: -1 };
+    const goalAt = ({ x }: { x: number }) => ({ at: { x, y: 586 }, touch: true });
+    const map = mapOf(flowing);
+    const across = routeTo(map, goalAt(right));
+    expect(across.from(left)!).toBeLessThan(5);
+    expect(across.riding({ x: 600, y: 500 })!).toBeLessThan(across.from(left)!);
+    // Headbutt after headbutt upstream: it can be done, but the flow takes most of it back.
+    const back = routeTo(map, goalAt(left)).from(right);
+    expect(back!).toBeGreaterThan(across.from(left)! + 1);
+    expect(routeTo(mapOf(tunables), goalAt(right)).from(left)).toBeNull();
+  });
+
+  it("should reach a pickup on the stream by riding past it", () => {
+    const source = { terrain: terrainOf(islands), killZone, tunables: flowing, resets: [] };
+    let map = routeMapOf({ ...source, timeSeconds: 0 });
+    for (let step = 1; step < 400; step += 1) map = routeMapOf({ ...source, timeSeconds: step });
+    const route = routeTo(map, { at: { x: 600, y: 500 }, touch: true });
+    expect(route.from({ x: 100, y: 600, part: -1 })!).toBeLessThan(3);
+    // Flowing toward it is quicker than having to come back to it.
+    expect(route.riding({ x: 300, y: 500 })!).toBeLessThan(route.riding({ x: 900, y: 500 })!);
+  });
+});

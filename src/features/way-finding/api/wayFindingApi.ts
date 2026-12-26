@@ -16,6 +16,7 @@ export {
   diveDirection,
   groundDivePlans,
   jumpPlans,
+  sinkPlans,
   wallJumpPlans,
 } from "@/features/way-finding/services/movePlans";
 export { alongGround, hasPlanets, pullAt } from "@/features/way-finding/services/planetGround";

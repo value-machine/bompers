@@ -104,6 +104,10 @@ export interface Run {
   diveSpent: boolean;
   /** The reset it touched, and when it can headbutt again. */
   reset: { id: number; readyAt: number } | null;
+  /** Seconds a stream has carried it now; 0 while none does. */
+  carriedFor: number;
+  /** No stream takes it before this: it has just jumped out of one. */
+  releasedUntil: number;
 }
 
 /** `isSolidAt` of one grid's own samples, read off the cells: a forecast asks it thousands of times. */

@@ -6,19 +6,19 @@ How a blob can get about a level: where a move would end, and the shortest way f
 
 ## Structure
 
-| Layer    | Path                        | Purpose                                                                                         |
-| -------- | --------------------------- | ----------------------------------------------------------------------------------------------- |
-| Types    | `types/wayFinding.types.ts` | `MovePlan`, `Forecast`, `Footing`, `ResetPoint`                                                 |
-| Services | `services/forecastRun.ts`   | A forecast under way: its world, its body, what is solid                                        |
-| Services | `services/partForecast.ts`  | Moving parts in a forecast: ride, push, crush                                                   |
-| Services | `services/moveForecast.ts`  | `forecastMove`: a coarse blob run forward (run, jump, wall jump, headbutt, headbutt reset)      |
-| Services | `services/movePlans.ts`     | The moves a player could make, one list for the bot's choice and for the map's links            |
-| Services | `services/routePlaces.ts`   | The places on the map: ground, moving parts, headbutt resets                                    |
-| Services | `services/routeLinks.ts`    | The links from a place, one forecast at a time                                                  |
+| Layer    | Path                        | Purpose                                                                                                              |
+| -------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Types    | `types/wayFinding.types.ts` | `MovePlan`, `Forecast`, `Footing`, `ResetPoint`                                                                      |
+| Services | `services/forecastRun.ts`   | A forecast under way: its world, its body, what is solid                                                             |
+| Services | `services/partForecast.ts`  | Moving parts in a forecast: ride, push, crush                                                                        |
+| Services | `services/moveForecast.ts`  | `forecastMove`: a coarse blob run forward (run, jump, wall jump, headbutt, headbutt reset)                           |
+| Services | `services/movePlans.ts`     | The moves a player could make, one list for the bot's choice and for the map's links                                 |
+| Services | `services/routePlaces.ts`   | The places on the map: ground, moving parts, headbutt resets                                                         |
+| Services | `services/routeLinks.ts`    | The links from a place, one forecast at a time                                                                       |
 | Services | `services/planetGround.ts`  | Levels with planets: the pull off a coarse table, "so far along the ground" (the nearest planet: shared `localDown`) |
-| Services | `services/routeMap.ts`      | `routeMapOf`: the round's map, built and kept up to date a few forecasts per sim step           |
-| Services | `services/routeSearch.ts`   | `routeTo`: seconds to a goal from any place                                                     |
-| API      | `api/wayFindingApi.ts`      | The public seam                                                                                 |
+| Services | `services/routeMap.ts`      | `routeMapOf`: the round's map, built and kept up to date a few forecasts per sim step                                |
+| Services | `services/routeSearch.ts`   | `routeTo`: seconds to a goal from any place                                                                          |
+| API      | `api/wayFindingApi.ts`      | The public seam                                                                                                      |
 
 How the map and the forecast work is told once, at the head of `routeMap.ts` and `moveForecast.ts`.
 
@@ -39,6 +39,7 @@ How the map and the forecast work is told once, at the head of `routeMap.ts` and
 - Around planets (planet-gravity D28) it is the same forecast, map and search. A forecast makes each step in the body's own frame; places are read along lines in to each planet's middle instead of down columns; headbutts are planned as the body sees them and aimed in the game's sixteen ways. A drain is deadly, and getting past one by less than 40 units is a near miss.
 - Bots read the pull off a table (`pullAt`), the round itself asks `downAt`. A forecast between planets skips looking for ground where a square around it holds none: ground is only ever blown away, so open space stays open.
 - Around planets the map takes 3 forecasts per step (1 beside a bot that weighs its moves): one costs about twice as much there.
+- **Streams (planet-decor D16):** a point every 112 units along a stream is a place on the map, with the way on along it and the ways out (jump, headbutt, crouched through) as links. A forecast knows the flow; carried for a quarter of a second it ends as a `ride`. A pickup on the line is reached by riding past it.
 
 ## Known limits
 

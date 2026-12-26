@@ -227,3 +227,37 @@ describe("bot headbutts near an edge", () => {
     expect(botInput(state, 0, memory).input.jump).toBe(false);
   });
 });
+
+describe("a bot and a stream", () => {
+  it("should ride the stream to an orb on the far island and get off there", () => {
+    const island = (x: number) => ({
+      shape: { type: "rect" as const, x, y: 420, w: 220, h: 32 },
+      materialId: "stone",
+    });
+    const river = {
+      points: Array.from({ length: 81 }, (_, i) => ({ x: 60 + i * 13.5, y: 315 })),
+      closed: false,
+      width: 90,
+      speed: 1,
+      colorId: "milk",
+    };
+    const crossing: LevelDefinition = {
+      ...level,
+      terrain: [island(0), island(980)],
+      streams: [river],
+      spawns: [{ x: 110, y: 420 }],
+      collectibles: [{ at: { x: 1120, y: 396 }, itemId: "point-orb" }],
+    };
+    const state = createGameState({ level: crossing, tunables: DEFAULT_GAME_TUNABLES });
+    let memory = createBotMemory({ skill: 0.7, seed: 3 });
+    let rode = false;
+    for (let t = 0; t < 25 && !state.collectibles.orbCounts[0]; t += dt) {
+      const turn = botInput(state, 0, memory);
+      memory = turn.memory;
+      stepGame(state, [turn.input], dt);
+      rode ||= (state.players[0]?.stream?.grip ?? 0) > 0;
+    }
+    expect(rode).toBe(true);
+    expect(state.collectibles.orbCounts[0]).toBeGreaterThan(0);
+  });
+});
