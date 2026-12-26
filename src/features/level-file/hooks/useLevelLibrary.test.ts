@@ -70,6 +70,7 @@ describe("useLevelLibrary", () => {
       ["/levels/ball-playground.html", "Ball Playground", "Bompers team"],
       ["/levels/bomb-meadow.html", "Bomb Meadow", "Bompers team"],
       ["/levels/planet-hop.html", "Planet Hop", "Bompers team"],
+      ["/levels/milky-way.html", "Milky Way", "Bompers team"],
     ]);
   });
 });

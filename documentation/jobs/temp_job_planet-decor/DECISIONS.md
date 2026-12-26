@@ -16,3 +16,6 @@ The owner gave full creative freedom for this lap; every pick below is the agent
 | D10 | crates may not stay in it | closed | a crate sinks after 8 s afloat and lies on the ground as ever | agent, on the orchestrator's note | only two crates may be out at once: two in a loop would leave the planets without weapons |
 | D11 | riding is a risk | closed | no protection, a steady line and speed, and any hard hit knocks a rider out | agent, on the orchestrator's note | whoever stays in is an easy target |
 | D12 | getting in sounds like landing | closed | the landing's sound and squash, plus drops | agent | no new sound without the owner; a splash of its own can come later |
+| D13 | people first | closed | Milky Way opens for people only; computers follow in the next PR once they ride the river and meet the bar | agent, as the orchestrator set out | the level need not wait for it |
+| D14 | layout | closed | the river loops round the outside of all three planets (8.5 s a lap); the middle stays open, with the sweets and a headbutt reset | agent | you ride round, or dare the jump straight across; sweets give cover only where no river helps you |
+| D15 | no drain | closed | none on this level | agent | the river is the danger here: riders are easy targets, and nobody is carried into a hole |
