@@ -33,7 +33,8 @@ export type LevelWarningCode =
   | "W26"
   | "W27"
   | "W28"
-  | "W29";
+  | "W29"
+  | "W30";
 
 export interface LevelIssue {
   /** Spec rule; absent for engine notes the spec has no number for. */
@@ -56,6 +57,7 @@ export type LevelRole =
   | "gravity"
   | "drain"
   | "object"
+  | "dressing"
   | "spawn"
   | "drop"
   | "collectible"

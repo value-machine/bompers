@@ -72,7 +72,7 @@ export function renderObjects(cell: number): string {
     "",
     'Place ready-made objects with one `<rect data-role="object">` each. There are two classes:',
     "",
-    "- **Terrain objects** (trees): the game builds the object inside the rect from catalog materials, so it behaves like terrain: players stand on it, blasts crater its breakable parts, fire burns its cardboard parts away, cold freezes its trunk and leaves. It never moves (except inside a moving part).",
+    "- **Terrain objects** (trees, sweets): the game builds the object inside the rect from catalog materials, so it behaves like terrain: players stand on it, blasts crater its breakable parts, fire burns its cardboard parts away, cold freezes its trunk and leaves. It never moves (except inside a moving part).",
     "- **Physics objects** (balls): one moving body. It falls, bounces, rolls downhill and rides moving parts; blobs bump it and blasts and headbutts knock it away. Fire and frost always take the whole object (a burning ball sets blobs it touches alight, a frozen one slides). It is never cut or chipped. If it leaves the arena or burns through, it comes back at its spot after 3 s. Players can't stand on it like ground: it gives way.",
     "- **Karts** (a physics object players drive): a blob standing beside a kart presses down to get in and down again to get out; left and right drive, jump hops, and the driver keeps firing its weapon. Other blobs push it, stand on it and blast it; a kart driven fast into a blob knocks off a chunk. Give a kart a flat run of at least 4 kart lengths and keep it out of narrow gaps.",
     "",

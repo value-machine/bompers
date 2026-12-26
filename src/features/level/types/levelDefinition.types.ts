@@ -1,5 +1,6 @@
 import type { Rect, Shape2D, Vec2 } from "@/shared/types/gameGeometry.types";
 import type { GravitySource } from "@/shared/types/localDown.types";
+import type { LevelDressing } from "@/shared/types/dressing.types";
 import type { LevelMotion } from "@/shared/types/levelMotion.types";
 
 /**
@@ -126,6 +127,8 @@ export interface LevelDefinition {
   objects?: readonly LevelObject[];
   /** Points that pull bodies toward them (planets). With any, gravity no longer points straight down. */
   gravitySources?: readonly GravitySource[];
+  /** Looks lying on the ground: patterns, stripes and faces. Nobody collides with them. */
+  dressing?: LevelDressing;
   /** The in-bounds area; leaving it eliminates a player. */
   bounds: Rect;
 }

@@ -207,6 +207,8 @@ function warnContents(
 ): void {
   const { group, name } = part;
   for (const item of ctx.items) {
+    // A dressing there was already left out (W30).
+    if (item.role === "dressing") continue;
     if (item.role !== "terrain" && item.role !== "object" && group.contains(item.el)) {
       addWarning(
         ctx.log,

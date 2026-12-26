@@ -108,3 +108,4 @@ Adding a concept: add its slice to `GameState`, its system call at its number in
 - Tests: `gameSim.test.ts` sends a blob, a crate, a ball, a rocket and a bomb down the drain of the planet test level (planet-gravity D25).
 - The fire layers get the match's `world`, so flames around planets stand on their own ground (planet-gravity D30).
 - The sweep that compares a headbutt with a rocket runs over the flat shipped levels only: it lines blobs up along the page. The spawn check of every shipped level asks with the level's own `world`, planets included (planet-gravity D32).
+- What lies on the ground (`ground-dressing`) is drawn right above the terrain, under stains, frost and fire (planet-decor D1).

@@ -68,7 +68,8 @@ Root attributes:
 | `terrain` | rect, polygon, circle | ≥ 1 | Ground. `data-material` = behaviour (default `stone`), `data-color` = looks (optional, default = the material's colour). Optional `data-effect`, `data-sound`, `data-label`, `id`. Later shapes paint over earlier ones where they overlap. |
 | `gravity` | `<circle>` | ≥ 0 | Pulls everyone toward its centre: makes the round `terrain` it lies on a planet (§ Planets). `data-pull` = strength (optional, default `1`). `fill="none" stroke="#8fd6ff"`. |
 | `drain` | `<circle>` | ≥ 0 | Only on a planet level: a hole in space that pulls and swallows whatever comes inside its circle (§ Planets). `data-pull` = strength (optional, default `1`). `fill="#1b1030"`. |
-| `object` | `<rect>` | ≥ 0 | A ready-made object built inside the rect (§ 3 Objects): `data-kind` (`tree`, `ball`, `kart`), optional `data-variant`, `data-seed`. A terrain object is solid ground made of catalog materials; a physics object (a ball, a kart) moves. `fill="#5f8f3e"`. |
+| `object` | `<rect>` | ≥ 0 | A ready-made object built inside the rect (§ 3 Objects): `data-kind` (`tree`, `ball`, `kart`, `sweet`), optional `data-variant`, `data-seed`. A terrain object is solid ground made of catalog materials; a physics object (a ball, a kart) moves. `fill="#5f8f3e"`. |
+| `dressing` | `<circle>`, `<rect>` | ≥ 0 | Looks lying on the ground, nobody collides with them (§ Dressing): `data-kind` (`icing`, `sprinkles`, `chips`, `seeds`, `leaves`, `face`). A circle dresses the rim of the round terrain it lies on, a rect the top edge of a platform. `fill="none"`. |
 | `spawn` | `<circle>` | ≥ 4 | Player start (the centre counts, `r="14"`). Inside bounds, never inside terrain, centre ~`24` above a solid surface, not over a pit. `fill="#3f8f5f"`. |
 | `drop` | `<circle>` | ≥ 1 | Weapon crates fall from here (`r="12"`); place high up. The game picks each crate's weapon. `fill="#c94f7c"`. |
 | `collectible` | `<circle>` | ≥ 0 | A pickup point (`r="10"`), `data-item` = one collectible item (§ 4). `point-orb`: point orbs fall from the sky onto it. `dive-reset`: a headbutt reset floats there; a player who spent their headbutt in the air gets it back by flying through it (it returns 2.5 s after use) — hang them in the air between platforms and off edges for headbutt chains. `health`: a health pickup (a candy heart) sits there; a hurt player who touches it gets 1 health chunk back, never above full, and a player at full health passes through and leaves it (it returns 12 s after use) — put a few where fights happen or at the end of a risky route, never on a spawn. `fill="#e0b62c"`. |
@@ -107,7 +108,7 @@ Wrap terrain shapes in `<g data-motion="…">` to move them as one part. Draw th
 
 Place ready-made objects with one `<rect data-role="object">` each. There are two classes:
 
-- **Terrain objects** (trees): the game builds the object inside the rect from catalog materials, so it behaves like terrain: players stand on it, blasts crater its breakable parts, fire burns its cardboard parts away, cold freezes its trunk and leaves. It never moves (except inside a moving part).
+- **Terrain objects** (trees, sweets): the game builds the object inside the rect from catalog materials, so it behaves like terrain: players stand on it, blasts crater its breakable parts, fire burns its cardboard parts away, cold freezes its trunk and leaves. It never moves (except inside a moving part).
 - **Physics objects** (balls): one moving body. It falls, bounces, rolls downhill and rides moving parts; blobs bump it and blasts and headbutts knock it away. Fire and frost always take the whole object (a burning ball sets blobs it touches alight, a frozen one slides). It is never cut or chipped. If it leaves the arena or burns through, it comes back at its spot after 3 s. Players can't stand on it like ground: it gives way.
 - **Karts** (a physics object players drive): a blob standing beside a kart presses down to get in and down again to get out; left and right drive, jump hops, and the driver keeps firing its weapon. Other blobs push it, stand on it and blast it; a kart driven fast into a blob knocks off a chunk. Give a kart a flat run of at least 4 kart lengths and keep it out of narrow gaps.
 
@@ -127,11 +128,42 @@ Place ready-made objects with one `<rect data-role="object">` each. There are tw
   - `beach` (Beach ball): width 1–1 × height; light and bouncy (half a blob's weight); rolls downhill, rides moving parts, blobs and blasts knock it around; burns as a whole and pops, then comes back.
 - `kart` (Kart, physics object: moves; keep the rect inside the variant's width range below): height `32`–`48`; default variant `go-kart`. Variants:
   - `go-kart` (Go-kart): width 2–2 × height; a low open kart on two wheels (2 blobs' weight), springy; a blob presses down beside it to get in and drives it (jump hops), pressing down again gets out; it rams blobs at speed, burns as a whole and pops, then comes back.
+- `sweet` (Sweet, terrain object: solid ground that never moves): height `48`–`240`; default variant `lollipop`. Variants:
+  - `lollipop` (Lollipop): width 0.42–0.62 × height; a round candy on a stick, both earth: blasts dig into them, fire only scorches them.
+  - `candy-cane` (Candy cane): width 0.42–0.6 × height; a striped earth hook: blasts dig into it, blobs can stand on its bend.
+  - `candle` (Birthday candle): width 0.16–0.26 × height; cardboard from wick to foot: it burns down.
+  - `wafer` (Rolled wafer): width 0.2–0.34 × height; a cardboard roll: it breaks easily and burns away.
+  - `cupcake` (Cupcake): width 0.85–1.15 × height; a cardboard cup that burns under earth cream and a cherry that don't.
 
 ```svg
 <rect data-role="object" data-kind="tree" data-variant="pine" x="800" y="400" width="120" height="208" fill="#5f8f3e" />
 <rect data-role="object" data-kind="ball" data-variant="beach" x="1000" y="560" width="48" height="48" fill="#5f8f3e" />
 <rect data-role="object" data-kind="kart" data-variant="go-kart" x="1080" y="576" width="64" height="32" fill="#5f8f3e" />
+```
+
+### Dressing (optional)
+
+Gives ground a character of its own: an iced donut, a cookie, a strawberry, a field with a face. It is only drawn: players run over it, and each small piece goes when a blast or fire takes the ground from under it.
+
+- One element per pattern, after the terrain it lies on: `<circle data-role="dressing">` with the same `cx`, `cy` and `r` as a round terrain shape (every side of a planet, underneath too), or `<rect data-role="dressing">` whose top edge is the top of a platform (`height` = how deep the pattern may go).
+- Lay several on one shape for more: later ones lie on top (icing first, then sprinkles).
+- `data-kind`, REQUIRED:
+  - `icing`: a glaze with round drips along the ground (default colour `rose`).
+  - `sprinkles`: coloured sugar rods just under the surface; lay them after icing (default colour `rose`).
+  - `chips`: dark lumps spread half way into the ground (default colour `bark`).
+  - `seeds`: rows of small pale drops, like on a strawberry (default colour `cream`).
+  - `leaves`: a crown of pointed leaves standing 20 to 34 above the ground (default colour `moss`).
+  - `face` (circle only): a face that fills the circle. Its eyes follow the nearest player and it winces when a blast hits its ground. `data-mood`: `happy`, `sleepy`, `grumpy` (sleepy wakes when a player is close). Put it on a planet's unbreakable core, a little larger than the core, with `data-color` = the core's colour. Use light colours: the lines are dark.
+- `data-color`: optional, a colour from § 4. `data-seed`: optional whole number, for another arrangement.
+- `data-arc="from to"`: optional, circles only: only that part of the rim, in degrees clockwise from the top (`"-40 40"` = a crown on top).
+- Not on moving parts.
+
+```svg
+<circle data-role="terrain" data-material="earth" data-color="cardboard" cx="460" cy="570" r="190" fill="#c99a62" />
+<circle data-role="terrain" data-material="stone" data-color="cream" cx="460" cy="570" r="95" fill="#f1d9b8" />
+<circle data-role="dressing" data-kind="icing" data-color="rose" cx="460" cy="570" r="190" fill="none" />
+<circle data-role="dressing" data-kind="sprinkles" data-color="rose" cx="460" cy="570" r="190" fill="none" />
+<circle data-role="dressing" data-kind="face" data-mood="happy" data-color="cream" cx="460" cy="570" r="100" fill="none" />
 ```
 
 ### Planets (optional)
@@ -170,7 +202,7 @@ Reference content **by ID only**; IDs are lowercase-kebab. Unknown IDs fall back
   - `earth`: breakable, toughness 1 (a rocket clears ~34 units around the hit); default colour `clay` (`fill="#c4673f"`).
   - `cardboard`: breakable, toughness 0.7 (a rocket clears ~49 units around the hit); default colour `cardboard` (`fill="#c99a62"`).
   - `ice`: never breaks, slippery; default colour `frost` (`fill="#a8cfe6"`).
-- `data-color` (looks; any colour on any material, names only, no hex) — use the hex as that shape's `fill`: `plum` `#5a3f7a`, `slate` `#4f6178`, `cardboard` `#c99a62`, `clay` `#c4673f`, `moss` `#5f8f3e`, `mint` `#3aa889`, `frost` `#a8cfe6`, `rose` `#c95a86`, `bark` `#7a5233`.
+- `data-color` (looks; any colour on any material, names only, no hex) — use the hex as that shape's `fill`: `plum` `#5a3f7a`, `slate` `#4f6178`, `cardboard` `#c99a62`, `clay` `#c4673f`, `moss` `#5f8f3e`, `mint` `#3aa889`, `frost` `#a8cfe6`, `rose` `#c95a86`, `bark` `#7a5233`, `cream` `#f1d9b8`, `berry` `#b5304e`.
 - `data-effect`: `none`, `dust-burst`.
 - `data-sound`: `none`, `thud`, `crumble`, `thwap`, `clink`, `jump`, `land`, `tumble-bounce`, `dive-launch`, `dive-impact`, `hit`, `elimination`, `rocket-fire`, `explosion`, `pickup`, `respawn`, `round-start`, `round-end`, `torch-start`, `torch-loop`, `fire-crackle`, `burn-out`, `catch-fire`, `steam-hiss`, `freeze-start`, `freeze-loop`, `thaw`, `freeze-solid`, `ice-crack`, `ice-shatter`, `orb-collect`, `kart-idle`, `kart-drive`.
 - `data-item` (collectible): `point-orb`, `dive-reset`, `health`; default `point-orb`.
@@ -214,6 +246,7 @@ With another gravity multiplier `k`, heights and jump gaps scale by about `1 / k
 10. Each `object` rect (optional) has a `data-kind` from § 3 Objects, its bottom edge on a surface, and comes after that ground.
 11. Only a planet level has `gravity` circles, each on the same centre and radius as its planet's `terrain` circle, and a `drop` point above every planet (§ Planets).
 12. A `drain` (planet level only) lies in open space, with no spawn or drop point near it.
+13. Each `dressing` (optional) has a `data-kind` from § 3 Dressing and the same centre and radius (or top edge) as the ground it lies on, and comes after it.
 
 Smallest valid level (shape reference only; build the map from § 7):
 

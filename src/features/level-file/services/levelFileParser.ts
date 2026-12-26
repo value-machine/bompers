@@ -3,6 +3,7 @@ import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { DEFAULT_GAME_TUNABLES } from "@/shared/config/gameTunables";
 import { fallsInDrain, isInDrain } from "@/shared/utils/localDown";
 import type { GravitySource } from "@/shared/types/localDown.types";
+import type { DressingPiece, GroundFace } from "@/shared/types/dressing.types";
 import { shapeContains } from "@/shared/utils/shapeGeometry";
 import {
   LEVEL_FORMAT_VERSION,
@@ -20,6 +21,7 @@ import {
   checkPointBehavior,
   collectRoleElements,
   readCollectibleItem,
+  readDressingElement,
   readObjectRequest,
   readTerrainRefs,
 } from "@/features/level-file/services/levelFileElements";
@@ -69,6 +71,8 @@ interface TerrainRead {
   /** The element of each piece (an object's element once per piece, so movers find them). */
   els: Element[];
   objects: LevelObject[];
+  /** What lies on the ground, in document order. */
+  dressing: { pieces: DressingPiece[]; faces: GroundFace[] };
 }
 
 /**
@@ -89,6 +93,8 @@ function addObject(
     return;
   }
   for (const note of placed.notes) addWarning(ctx.log, "W23", `${item.name}: ${note}.`);
+  // What is drawn on an object inside a moving part would stay behind: only its solid parts move.
+  if (!item.el.closest("[data-motion]")) read.dressing.pieces.push(...placed.dressing);
   const first = read.pieces.length;
   for (const { shape, materialId, colorId } of placed.parts) {
     read.pieces.push({ shape, materialId, colorId });
@@ -112,9 +118,13 @@ function readTerrain(
   items: readonly RoleElement[],
   ctx: { levelId: string; log: LevelIssueLog }
 ): TerrainRead {
-  const read: TerrainRead = { pieces: [], els: [], objects: [] };
+  const read: TerrainRead = {
+    ...{ pieces: [], els: [], objects: [] },
+    dressing: { pieces: [], faces: [] },
+  };
   let ordinal = 0;
-  for (const item of ofRole(items, "terrain", "object")) {
+  let dressed = 0;
+  for (const item of ofRole(items, "terrain", "object", "dressing")) {
     if (item.role === "object") {
       ordinal += 1;
       addObject(item, { ...ctx, ordinal }, read);
@@ -122,6 +132,13 @@ function readTerrain(
     }
     const shape = readShape(item, ctx.log);
     if (!shape) continue;
+    if (item.role === "dressing") {
+      dressed += 1;
+      const laid = readDressingElement(item, { ...ctx, ordinal: dressed, shape }, ctx.log);
+      read.dressing.pieces.push(...(laid?.pieces ?? []));
+      read.dressing.faces.push(...(laid?.faces ?? []));
+      continue;
+    }
     read.pieces.push({ shape, ...readTerrainRefs(item, ctx.log) });
     read.els.push(item.el);
   }
@@ -321,6 +338,7 @@ type LevelContent = Pick<
   | "movers"
   | "objects"
   | "gravitySources"
+  | "dressing"
 >;
 
 interface ContentArgs {
@@ -360,7 +378,7 @@ function readContent(args: ContentArgs): LevelContent {
   const { root, world, log } = args;
   const items = collectRoleElements(root, log);
   const terrainRead = readTerrain(items, { levelId: args.levelId, log });
-  const terrain = terrainRead.pieces;
+  const { pieces: terrain, dressing } = terrainRead;
   if (terrain.length === 0) {
     addError(log, "E6", "No valid terrain: add at least one platform or destructible shape.");
   }
@@ -383,6 +401,7 @@ function readContent(args: ContentArgs): LevelContent {
     ...(movers.length > 0 && { movers }),
     ...(objects.length > 0 && { objects }),
     ...(hasPlanets && { gravitySources }),
+    ...((dressing.pieces.length > 0 || dressing.faces.length > 0) && { dressing }),
   };
 }
 

@@ -4,12 +4,19 @@
  * objects become ordinary terrain pieces and every terrain system applies to them.
  */
 import type { Rect, Shape2D, Vec2 } from "@/shared/types/gameGeometry.types";
+import type { DressingPiece, SwatchTone } from "@/shared/types/dressing.types";
 import type { PhysicsBodySpec } from "@/shared/types/physicsBody.types";
 
 export type { ObjectPanelColor, PhysicsBodySpec } from "@/shared/types/physicsBody.types";
 
 /** What a part is to its object (for tests, docs and the later physics lap). */
-export type ObjectPartRole = "trunk" | "branch" | "leaves" | "cap" | "nut";
+export type ObjectPartRole = "trunk" | "branch" | "leaves" | "cap" | "nut" | "stick" | "sweet";
+
+/** Looks only: a coloured shape on the object, there while its anchors have ground under them. */
+export interface PartLooks {
+  tone: SwatchTone;
+  anchors: readonly Vec2[];
+}
 
 export interface ObjectPart {
   shape: Shape2D;
@@ -18,6 +25,8 @@ export interface ObjectPart {
   /** Catalog colour ID: how it looks. */
   colorId: string;
   part: ObjectPartRole;
+  /** Set on a part nobody collides with; its `materialId` is then not used. */
+  looks?: PartLooks;
 }
 
 /** Width ÷ height range a variant keeps; an author's box is clamped into it. */
@@ -109,6 +118,8 @@ export type ObjectPlacement =
       rotation?: ObjectRotation;
       /** Terrain parts (empty for a physics object, which the match spawns as a body). */
       parts: ObjectPart[];
+      /** What is only drawn on them. */
+      dressing: DressingPiece[];
       /** Readable corrections (unknown variant, clamped size), for import warnings. */
       notes: string[];
     };

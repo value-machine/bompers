@@ -6,6 +6,7 @@ import {
   type ContentKind,
 } from "@/features/content-catalog/api/contentCatalogApi";
 import { exportObjectCatalog } from "@/features/level-objects/api/levelObjectsApi";
+import { exportDressingCatalog } from "@/features/ground-dressing/api/groundDressingApi";
 import { exportBackdropThemes } from "@/features/backdrop-themes/api/backdropThemesApi";
 import { buildLevelPrompt } from "@/features/level-kit/services/levelPrompt";
 import { terrainSwatch, toCssColor } from "@/shared/config/gamePalette";
@@ -35,6 +36,8 @@ export function buildKitCatalog(): Record<string, unknown> {
     }),
     // Placed objects (level-objects D5): kinds, variants and size ranges from the object registry.
     object: exportObjectCatalog(),
+    // Looks lying on the ground (planet-decor D1).
+    dressing: exportDressingCatalog(),
     // Backdrop themes (level-themes D1): IDs for `data-theme`, with the sky the preview paints.
     theme: exportBackdropThemes(),
   };
@@ -85,6 +88,9 @@ export function renderCatalogIdTable(): string {
         `| object | \`${recipe.kind}\` / \`${v.id}\` | ${v.label} | height ${recipe.height.min}–${recipe.height.max}, width ${v.aspect.min}–${v.aspect.max} × height${v.id === recipe.defaultVariant ? ", default variant" : ""} |`
     )
   );
+  const dressingRows = exportDressingCatalog().map(
+    ({ id, label, looksLike }) => `| dressing | \`${id}\` | ${label} | ${looksLike} |`
+  );
   const themeRows = exportBackdropThemes().map(
     (theme) => `| theme | \`${theme.id}\` | ${theme.label} | ${theme.description} |`
   );
@@ -93,6 +99,7 @@ export function renderCatalogIdTable(): string {
     "|---|---|---|---|",
     ...rows,
     ...objectRows,
+    ...dressingRows,
     ...themeRows,
   ].join("\n");
 }

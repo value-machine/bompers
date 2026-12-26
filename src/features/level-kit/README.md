@@ -49,3 +49,4 @@ Kit sync: `pnpm level-kit:sync` writes the generated files; `pnpm level-kit:chec
 - The Planets block teaches the drain; the preview page knows the role.
 - The prompt's Planets section allows trees and cardboard on every side of a planet and shows how to turn a tree to its place (planet-gravity D30).
 - The Planets section names the `open-space` background and the dark star, and no longer says computers cannot play planet levels (planet-gravity D32, D33).
+- The Dressing section and the catalog's `dressing` list are generated from the pattern list (planet-decor D1).

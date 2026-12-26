@@ -51,3 +51,4 @@ Seams for later work:
 - The round rule is a setting, `settings.roundRule` (`RoundRule`: `versus` | `survival`, `data-mode`); unset = versus (owner, v0.45.0, bomb-survival-level D2).
 - `gravitySources` (planet-gravity D2): points that pull bodies; with any, gravity no longer points straight down. Read only through `downAt`.
 - The thumbnail draws a level's drains, and no ground for a theme without it (planet-gravity D32).
+- The thumbnail draws what lies on the ground too: patterns, and faces as two eyes and a mouth (planet-decor D1).

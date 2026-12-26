@@ -96,6 +96,7 @@ Every game-relevant shape carries `data-role`. Elements without it are decoratio
 | `gravity` | circle | ≥ 0 | A gravity source (§ 12): pulls bodies toward its centre, full at its radius. With any, gravity no longer points down the page. | `data-pull` (number > 0, default `1`) |
 | `drain` | circle | ≥ 0 | A drain in space (§ 12): pulls like a planet and swallows whatever comes inside its radius. Only with a `gravity` circle. | `data-pull` (number > 0, default `1`) |
 | `object` | rect | ≥ 0 | A ready-made object (a tree, a ball, …) placed in the rect; it stands on the rect's bottom centre and fills its height; the width is clamped to the variant's width range (width ÷ height), the height to the kind's range. Two classes (owner, level-objects "object classes"). A **terrain object** (tree) is built from catalog materials (level-objects lap 1): its parts are ordinary terrain pieces at the element's place in document order (later shapes paint over earlier ones), so they collide, crater, burn and freeze like terrain; inside a `<g data-motion>` they move with the part. A **physics object** (ball, physics-objects lap) is one moving body, not terrain: the rect is a square whose side is the ball's diameter; it falls, bounces, rolls, rides moving parts and is pushed by blobs, blasts and headbutts; fire and frost take it whole (a burning ball lights blobs it touches, never the ground; a frozen one slides until a hit breaks the ice or it thaws after the blob freeze time); it is never cut, and it gives way to players, so it never traps one; leaving the kill zone, burning through or getting stuck pops it and it comes back at its rect after 3 s. It ignores `transform` and `<g data-motion>` (it only rides parts it lands on). A **kart** (kart lap) is a physics object players drive: its rect is twice as wide as tall (64 × 32 default; height 32–48), two wheels at the bottom and a springy open chassis above; a blob touching it presses down to get in and again to get out (put beside it, never inside a wall), left and right drive, jump hops and the driver keeps its weapon; blobs push it, stand on it and blast it; driven into a blob faster than `karts.hitSpeed` it knocks off one chunk (never its own driver); it burns and freezes whole (a burning kart puts its driver out) and pops like a ball, the driver put out first. Kinds, variants and ranges come from the object registry in the game code (`src/features/level-objects`), listed in the table below and in `catalog.json` `object`. Thin parts are at least 8 units (two samples at the default `data-cell-size` 4); a coarser cell size can lose twigs. | `data-kind` (required), `data-variant` (optional; `transform="rotate(a cx cy)"` optional, § 5; omitted = a seeded pick, unknown = the kind's default), `data-seed` (optional whole number; default: hash of the level id and the element's `id`, else its object ordinal (separate namespaces)) |
+| `dressing` | circle, rect | ≥ 0 | Looks lying on the ground (§ 13): a pattern along the rim of a round shape or the top of a box, or a face. Nobody collides with it. | `data-kind` (required), `data-color`, `data-arc`, `data-mood`, `data-seed` |
 | `spawn` | circle | ≥ 2 (≥ 4 recommended) | Player spawn point. Of the ones that still have ground below, the game picks the one farthest from active opponents (GDD § 6). | `data-behavior` |
 | `drop` | circle | ≥ 1 | Where weapon crates fall from (GDD § 3–4). A spawn point only: which weapon falls is the match's weapons setting (root `data-weapons`, § 3). | `data-behavior` |
 | `collectible` | circle | ≥ 0 | A pickup point. `point-orb` (default): point orbs fall from the sky onto it (GDD § 5). `dive-reset`: a headbutt reset floats there from the start; a player whose dive is spent in the air takes it and gets the dive back, then it is gone 2.5 s (FEEDBACK_ROUND_2 § 2.3). `health`: a health pickup (a candy heart) sits there from the start; a hurt player who touches it gets 1 health chunk back, never above full, then it is gone 12 s; a player at full health passes through and it stays (health-pickups D3, D4). Example: `<circle data-role="collectible" data-item="health" cx="640" cy="330" r="10"/>`. Only items with `use: collectible`. | `data-item` (one item ID; default `defaults.items.collectible`), `data-behavior` |
@@ -116,7 +117,7 @@ At least one `terrain` shape is required.
 | `data-behavior` | `behavior` | Extra behaviour (moving, bouncy, …). None exist in the catalog yet; reserved so files need no format change when they arrive. |
 | `data-item` | `item` | What a collectible spawn produces. |
 
-**Materials and colours in short:** `stone` (solid, default), `earth` and `cardboard` (breakable), `ice` (solid, slippery); colours `plum`, `slate`, `cardboard`, `clay`, `moss`, `mint`, `frost`, `rose` on any of them. The generated table below is the authority.
+**Materials and colours in short:** `stone` (solid, default), `earth` and `cardboard` (breakable), `ice` (solid, slippery); colours `plum`, `slate`, `cardboard`, `clay`, `moss`, `mint`, `frost`, `rose`, `bark`, `cream`, `berry` on any of them. The generated table below is the authority.
 
 **ID syntax:** lowercase kebab-case, `^[a-z][a-z0-9-]*$`, at most 64 characters. IDs are stable: once shipped, a catalog ID is never renamed or reused; retired IDs keep an alias entry in the catalog that maps to their replacement.
 
@@ -138,6 +139,8 @@ At least one `terrain` shape is required.
 | color | `frost` | Frost | default for ice |
 | color | `rose` | Rose |  |
 | color | `bark` | Bark |  |
+| color | `cream` | Cream |  |
+| color | `berry` | Berry |  |
 | effect | `none` | No effect |  |
 | effect | `dust-burst` | Dust burst |  |
 | sound | `none` | Silent |  |
@@ -188,6 +191,16 @@ At least one `terrain` shape is required.
 | object | `tree` / `dead` | Dead tree | height 96–480, width 0.5–1.1 × height |
 | object | `ball` / `beach` | Beach ball | height 32–96, width 1–1 × height, default variant |
 | object | `kart` / `go-kart` | Go-kart | height 32–48, width 2–2 × height, default variant |
+| object | `sweet` / `lollipop` | Lollipop | height 48–240, width 0.42–0.62 × height, default variant |
+| object | `sweet` / `candy-cane` | Candy cane | height 48–240, width 0.42–0.6 × height |
+| object | `sweet` / `candle` | Birthday candle | height 48–240, width 0.16–0.26 × height |
+| object | `sweet` / `wafer` | Rolled wafer | height 48–240, width 0.2–0.34 × height |
+| object | `sweet` / `cupcake` | Cupcake | height 48–240, width 0.85–1.15 × height |
+| dressing | `icing` | Icing | a glaze with round drips along the ground |
+| dressing | `sprinkles` | Sprinkles | coloured sugar rods just under the surface; lay them after icing |
+| dressing | `chips` | Chocolate chips | dark lumps spread half way into the ground |
+| dressing | `seeds` | Seeds | rows of small pale drops, like on a strawberry |
+| dressing | `leaves` | Leaves | a crown of pointed leaves standing 20 to 34 above the ground |
 | theme | `meadow` | Sunny meadow | Sunny sky, drifting clouds, soft green hills (the default). |
 | theme | `night-sky` | Night sky | Violet night sky, a cream moon, twinkling stars, dark hills. |
 | theme | `lava-cave` | Lava cave | Dark cave glowing orange from below, stalactites, rock spires, rising embers. |
@@ -244,6 +257,7 @@ The importer produces **errors** (level rejected, readable message naming the el
 | W27 | A `kart` object on a level with `gravity` circles. | Kart left out: karts can't drive on planets. |
 | W28 | A `drain` circle on a level without a `gravity` circle. | Drain left out. |
 | W29 | A `spawn` or `drop` whose fall ends in a drain, or a `collectible` inside one. | Point ignored. |
+| W30 | A `dressing` of an unknown kind, on the wrong shape or on a moving part; or its `data-color`, `data-arc` or `data-mood` is not usable. | Element ignored; for an attribute, its default. |
 
 The preview kit runs a subset of these checks in the browser and lists them under the legend.
 
@@ -339,3 +353,13 @@ A `<circle data-role="gravity" cx cy r data-pull>` pulls bodies toward its centr
 <circle data-role="terrain" data-material="earth" cx="460" cy="570" r="200" fill="#c4673f" />
 <circle data-role="terrain" data-material="stone" cx="460" cy="570" r="90" fill="#5a3f7a" />
 ```
+
+## 13. Dressing the ground
+
+`dressing` (planet-decor D1) gives ground a character: icing, sprinkles, chocolate chips, seeds, leaves, or a face. It is additive: older games warn W1 and draw the plain ground.
+
+- **On what:** a circle dresses the rim of the round shape with the same centre and radius, on every side; `data-arc="from to"` keeps it to a part, in degrees clockwise from the top. A rect dresses its top edge, down to its height. Later elements lie on top.
+- **Looks only:** nothing collides with it and the simulation never reads it. At import a pattern becomes many small coloured pieces (`LevelDefinition.dressing.pieces`), each with one or two anchor points; a piece goes when an anchor has lost its ground, so a crater takes only what it dug away.
+- **Faces** (`data-kind="face"`, circle only, `data-mood` `happy` / `sleepy` / `grumpy`): the eyes follow the nearest blob, and it winces for 0.55 s when a blast hits within 2.7 radii of its middle. `data-color` gives it a round plate. It is there while its middle has ground, so it belongs on an unbreakable core.
+- **Objects bring their own:** the `sweet` object's stripes, swirls and sprinkles are the same kind of pieces.
+- **Not on moving parts** (W30); a sweet inside a moving part shows only its solid parts.

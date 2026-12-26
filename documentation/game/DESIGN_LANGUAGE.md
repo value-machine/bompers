@@ -73,6 +73,8 @@ Named colours a level puts on any material (`data-color`; catalog kind `color`).
 | `frost`     | `#a8cfe6` | `#dff1fa` | `#6b97b8` | ice         |
 | `rose`      | `#c95a86` | `#e384a8` | `#8f3a5d` |             |
 | `bark`      | `#7a5233` | `#9a6e48` | `#553620` |             |
+| `cream`     | `#f1d9b8` | `#fff0d8` | `#c4a57e` |             |
+| `berry`     | `#b5304e` | `#d9577a` | `#7d1f38` |             |
 
 ### Effects
 
