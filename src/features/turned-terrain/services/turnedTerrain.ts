@@ -1,5 +1,6 @@
 import type { Rect, Vec2 } from "@/shared/types/gameGeometry.types";
-import { fromBody, isUpright, toBody } from "@/shared/utils/localDown";
+import type { GameTunables } from "@/shared/types/gameTunables.types";
+import { fromBody, isInDrain, isUpright, toBody } from "@/shared/utils/localDown";
 import {
   EDGE_EPSILON,
   circleHitsSolid,
@@ -155,14 +156,16 @@ export function gapBelow(
   return top === null ? null : top - at.y;
 }
 
-/** Something solid straight along `down` from a point, within `range` (spawns on planets). */
+/** Something solid straight along `down` from a point, within `range`, before any drain (spawns on planets). */
 export function hasGroundAlong(
   grid: TerrainGrid,
-  ray: { from: Vec2; down: Vec2; range: number }
+  ray: { from: Vec2; down: Vec2; range: number; world: GameTunables["world"] }
 ): boolean {
-  const { from, down, range } = ray;
+  const { from, down, range, world } = ray;
   for (let by = 0; by <= range; by += grid.cellSize) {
-    if (isSolidAt(grid, from.x + down.x * by, from.y + down.y * by)) return true;
+    const at = { x: from.x + down.x * by, y: from.y + down.y * by };
+    if (isInDrain(world, at)) return false;
+    if (isSolidAt(grid, at.x, at.y)) return true;
   }
   return false;
 }

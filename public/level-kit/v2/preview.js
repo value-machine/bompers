@@ -14,6 +14,7 @@
   var ROLES = [
     { role: 'terrain', label: 'Terrain', point: false },
     { role: 'gravity', label: 'Gravity (pulls toward its centre)', point: false },
+    { role: 'drain', label: 'Drain (pulls and swallows)', point: false },
     { role: 'object', label: 'Object (the game builds it in the box)', point: false },
     { role: 'spawn', label: 'Spawn', point: true },
     { role: 'drop', label: 'Drop point', point: true },

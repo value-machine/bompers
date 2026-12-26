@@ -7,7 +7,7 @@ import {
   type SolidAt,
 } from "@/shared/utils/fallingBody";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
-import { bodyTurn, downAt, fromBody, isUpright, toBody } from "@/shared/utils/localDown";
+import { bodyTurn, downAt, fromBody, isInDrain, isUpright, toBody } from "@/shared/utils/localDown";
 import { unposePoint } from "@/shared/utils/levelMotion";
 import { moverDistanceAt, type MoverBody } from "@/features/arena/api/arenaApi";
 import type { CombatEvent, CrushSqueeze } from "@/features/combat/api/combatApi";
@@ -477,13 +477,13 @@ function stepDroplet(world: KnockoutWorld, droplet: GooDroplet, step: SubStep): 
     });
     return false;
   }
-  return droplet.age < DROPLET_MAX_SECONDS;
+  return droplet.age < DROPLET_MAX_SECONDS && !isInDrain(step.world, droplet.body);
 }
 
 function stepPiece(piece: KnockoutPiece, step: SubStep): boolean {
   piece.age += step.h;
   fall(piece.body, step, step.tunables.bounce);
-  return piece.age < piece.lifeSeconds;
+  return piece.age < piece.lifeSeconds && !isInDrain(step.world, piece.body);
 }
 
 /** Advances every knockout, droplet, piece and splat by `dt` seconds of render time. */

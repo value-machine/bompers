@@ -75,3 +75,4 @@ Seams for later work:
 - `benchFighter` takes a player out of play without a knockout event, so nothing shows, scores or sounds (tie-duel D7).
 - The helmet and the low-health pulse sit on the player feature's `bodyCenter` (planet-gravity).
 - **On planets (planet-gravity):** rockets keep their speed and bend toward the pull (`bendToPull`, owner D4; a homing missile on a target does not); the helmet, the spray recoil's sideways cap and the heart row follow the blob's own down; the row is always level on the screen. A dying row scatters toward the down of the head it rode.
+- A rocket that reaches a drain is gone without a blast (planet-gravity D5).

@@ -827,11 +827,12 @@ describe("parseLevelFile — turned objects on a spinning planet (level-orbit)",
 });
 
 describe("parseLevelFile — gravity sources (planet-gravity)", () => {
-  it("should import the planet test level with its three sources and no warnings", () => {
+  it("should import the planet test level with its three planets, its drain and no warnings", () => {
     const text = readRepoFile("public/level-kit/v2/planet-test-level.html");
     const { level: def, warnings } = okLevel(parseLevelFile(text));
     expect(warnings).toEqual([]);
-    expect(def.gravitySources).toHaveLength(3);
+    expect(def.gravitySources).toHaveLength(4);
+    expect(def.gravitySources?.[3]).toEqual({ x: 815, y: 850, radius: 30, pull: 1, isDrain: true });
     expect(def.gravitySources?.[0]).toEqual({ x: 460, y: 570, radius: 200, pull: 1 });
   });
 
@@ -843,6 +844,33 @@ describe("parseLevelFile — gravity sources (planet-gravity)", () => {
     const { level: def, warnings } = okLevel(parseLevelFile(text));
     expect(warnings.map((w) => w.code)).toEqual(["W26"]);
     expect(def.gravitySources?.[0]?.pull).toBe(1);
+  });
+
+  it("should leave a drain out and say so when the level has no planets", () => {
+    const text = readRepoFile("public/level-kit/v2/planet-test-level.html").replace(
+      /data-role="gravity"/g,
+      'data-label="was gravity"'
+    );
+    const { level: def, warnings } = okLevel(parseLevelFile(text));
+    expect(warnings.map((w) => w.code)).toContain("W28");
+    expect(def.gravitySources).toBeUndefined();
+  });
+
+  it("should leave out a spawn, a drop point and an orb that a drain would take", () => {
+    const points = [
+      '<circle data-role="spawn" cx="815" cy="760" r="14" />',
+      '<circle data-role="drop" cx="815" cy="960" r="12" />',
+      '<circle data-role="collectible" data-item="point-orb" cx="820" cy="850" r="10" />',
+      '<circle data-role="collectible" data-item="dive-reset" cx="815" cy="780" r="10" /></svg>',
+    ].join("");
+    const text = readRepoFile("public/level-kit/v2/planet-test-level.html");
+    const plain = okLevel(parseLevelFile(text)).level;
+    const { level: def, warnings } = okLevel(parseLevelFile(text.replace("</svg>", points)));
+    expect(warnings.map((w) => w.code)).toEqual(["W29", "W29", "W29"]);
+    expect(warnings[0]?.message).toContain("spawn #5 falls into a drain");
+    expect(def.spawns).toEqual(plain.spawns);
+    expect(def.drops).toEqual(plain.drops);
+    expect(def.collectibles).toHaveLength(plain.collectibles.length + 1);
   });
 
   it("should leave karts out and say so when the level has planets", () => {
@@ -864,6 +892,6 @@ describe("parseLevelFile — gravity sources (planet-gravity)", () => {
     const { level: def, warnings } = okLevel(parseLevelFile(text));
     expect(warnings.map((w) => w.code)).toEqual(["W21"]);
     expect(warnings[0]?.message).toContain("gravity #1: r is missing");
-    expect(def.gravitySources).toHaveLength(2);
+    expect(def.gravitySources).toHaveLength(3);
   });
 });

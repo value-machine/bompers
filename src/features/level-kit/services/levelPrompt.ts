@@ -39,6 +39,7 @@ const PREVIEW_FILLS = {
   drop: "#c94f7c",
   collectible: "#e0b62c",
   gravity: "#8fd6ff",
+  drain: "#1b1030",
 } as const;
 
 /** Preview `r` per point role (the centre is what counts). */
@@ -148,6 +149,7 @@ function renderRoles(ctx: PromptContext): string {
     `| \`bounds\` | \`<rect>\` | exactly 1 | The play area, inside the viewBox. Falling below its **bottom** edge eliminates a player. The **side and top edges are open**: the kill lines there lie far beyond the bounds, so players can be launched out and fly back. Suggested \`fill="none" stroke="${PREVIEW_FILLS.bounds}"\`. |`,
     `| \`terrain\` | rect, polygon, circle | ≥ 1 | Ground. \`data-material\` = behaviour (default \`${CATALOG_DEFAULTS.material}\`), \`data-color\` = looks (optional, default = the material's colour). Optional \`data-effect\`, \`data-sound\`, \`data-label\`, \`id\`. Later shapes paint over earlier ones where they overlap. |`,
     `| \`gravity\` | \`<circle>\` | ≥ 0 | Pulls everyone toward its centre: makes the round \`terrain\` it lies on a planet (§ Planets). \`data-pull\` = strength (optional, default \`1\`). \`fill="none" stroke="${PREVIEW_FILLS.gravity}"\`. |`,
+    `| \`drain\` | \`<circle>\` | ≥ 0 | Only on a planet level: a hole in space that pulls and swallows whatever comes inside its circle (§ Planets). \`data-pull\` = strength (optional, default \`1\`). \`fill="${PREVIEW_FILLS.drain}"\`. |`,
     objectRoleRow(),
     `| \`spawn\` | \`<circle>\` | ≥ ${RECOMMENDED_SPAWNS} | Player start (the centre counts, \`r="${POINT_RADIUS.spawn}"\`). Inside bounds, never inside terrain, centre ~\`${lift}\` above a solid surface, not over a pit. \`fill="${PREVIEW_FILLS.spawn}"\`. |`,
     `| \`drop\` | \`<circle>\` | ≥ 1 | Weapon crates fall from here (\`r="${POINT_RADIUS.drop}"\`); place high up. The game picks each crate's weapon. \`fill="${PREVIEW_FILLS.drop}"\`. |`,
@@ -191,6 +193,8 @@ function renderPlanets({ catalog }: PromptContext): string {
     "- Gaps between planet surfaces `150`–`400`: a jump aimed at the next planet crosses in one to two seconds. Wider gaps still work but the flight gets long: the pull fades with height, so jumps go much higher than on flat ground (§ 5).",
     "- A breakable `earth` crust with a smaller `stone` circle on the same centre (about `0.45` × `r`), listed after it, gives a planet that craters but never disappears. The pull stays when the ground is blasted away.",
     "- Put spawns ~`24` outside a planet's edge on any side, not only on top. Keep planets at least `150` inside `bounds`; no edge eliminates a player close by on such a level, the bottom included.",
+    "- Nobody falls out of a planet level: whoever flies off comes back. For a danger, add one `drain` (at most two), `r` `24`–`36`, in the open space between three planets, at least `180` from every planet's surface: players who drift within about `150` of it go down unless they headbutt away in time.",
+    "- No spawn or drop point may lead into the drain: something let go there must fall onto a planet. The game leaves out points that don't.",
     "- Weapon crates, point orbs, balls and bombs fall toward the planets too and lie on any side; rockets bend a little on their way past.",
     "- Crates: one `drop` point `100`–`250` above **every** planet's surface, on any side. A crate falls onto the planet that pulls hardest where it appears, and the drop points take turns, so every planet gets its share.",
     "- `point-orb`s go ~`24` above a planet's surface on any side, or out in a gap as a reward for a jump: they come in from outside and stop exactly there. `health` and `dive-reset` pickups work anywhere too.",
@@ -203,6 +207,8 @@ function renderPlanets({ catalog }: PromptContext): string {
     `<circle data-role="terrain" data-material="earth" ${planet} fill="${earth}" />`,
     `<circle data-role="terrain" data-material="stone" cx="460" cy="570" r="90" fill="${stone}" />`,
     `<circle data-role="spawn" cx="460" cy="346" r="${POINT_RADIUS.spawn}" fill="${PREVIEW_FILLS.spawn}" />`,
+    `<circle data-role="drop" cx="460" cy="190" r="${POINT_RADIUS.drop}" fill="${PREVIEW_FILLS.drop}" />`,
+    `<circle data-role="drain" cx="815" cy="850" r="30" fill="${PREVIEW_FILLS.drain}" />`,
     "```",
   ].join("\n");
 }
@@ -395,7 +401,8 @@ function renderChecklist(ctx: PromptContext): string {
     "8. Every shape has a `fill`; every route in the map request is reachable with the metrics in § 5.",
     "9. Each `<g data-motion>` holds only terrain (and objects) and follows the moving-part rules in § 3.",
     "10. Each `object` rect (optional) has a `data-kind` from § 3 Objects, its bottom edge on a surface, and comes after that ground.",
-    "11. Only a planet level has `gravity` circles, each on the same centre and radius as its planet's `terrain` circle (§ Planets).",
+    "11. Only a planet level has `gravity` circles, each on the same centre and radius as its planet's `terrain` circle, and a `drop` point above every planet (§ Planets).",
+    "12. A `drain` (planet level only) lies in open space, with no spawn or drop point near it.",
   ].join("\n");
 }
 

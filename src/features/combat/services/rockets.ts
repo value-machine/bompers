@@ -1,5 +1,5 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
-import { downAt } from "@/shared/utils/localDown";
+import { downAt, isInDrain } from "@/shared/utils/localDown";
 import { isSolidAt } from "@/features/arena/api/arenaApi";
 import { hurtBox, hurtCenter, weaponAim, type PlayerState } from "@/features/player/api/playerApi";
 import { helmetPoint, rectContains } from "@/features/combat/services/combatGeometry";
@@ -92,6 +92,8 @@ export function stepRockets(ctx: CombatContext, dt: number): void {
     steerHoming(ctx, rocket, dt);
     bendToPull(ctx, rocket, dt);
     const contact = sweepRocket(ctx, rocket, dt);
+    // Down a drain it is gone without a blast.
+    if (isInDrain(ctx.tunables.world, rocket)) continue;
     rocket.age += dt;
     const flight = flightTunables(ctx.tunables, rocket.kind);
     const expired = rocket.age >= flight.maxLifetime;

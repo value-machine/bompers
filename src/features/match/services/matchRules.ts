@@ -1,7 +1,7 @@
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import type { PlayerInputs } from "@/shared/types/gameInput.types";
 import type { Rect, Vec2 } from "@/shared/types/gameGeometry.types";
-import { downAt } from "@/shared/utils/localDown";
+import { downAt, isInDrain } from "@/shared/utils/localDown";
 import { maxBlastPush } from "@/shared/utils/blastPower";
 import {
   benchFighter,
@@ -12,7 +12,7 @@ import {
   type CombatState,
 } from "@/features/combat/api/combatApi";
 import type { OrbCollected } from "@/features/collectibles/api/collectiblesApi";
-import { placePlayer, type PlayerState } from "@/features/player/api/playerApi";
+import { bodyCenter, placePlayer, type PlayerState } from "@/features/player/api/playerApi";
 import { resetDive, type DiveState } from "@/features/dive/api/diveApi";
 import { chooseSpawnIndex } from "@/features/match/services/spawnChoice";
 
@@ -138,8 +138,13 @@ export function killZoneOf(bounds: Rect, tunables: GameTunables): Rect {
   };
 }
 
-/** The player left `zone` (the kill zone). */
-export const isOutside = (player: PlayerState, zone: Rect): boolean =>
+/** The player is out of the arena: past the kill zone, or down a drain. */
+export const hasFallenOut = (
+  player: PlayerState,
+  { zone, world }: { zone: Rect; world: GameTunables["world"] }
+): boolean => isOutside(player, zone) || isInDrain(world, bodyCenter(player));
+
+const isOutside = (player: PlayerState, zone: Rect): boolean =>
   player.x < zone.x ||
   player.x > zone.x + zone.w ||
   player.y < zone.y ||
@@ -147,8 +152,9 @@ export const isOutside = (player: PlayerState, zone: Rect): boolean =>
 
 function eliminateOutOfBounds(args: StepMatchRulesArgs): void {
   const { combat, tunables, timeSeconds } = args;
+  const arena = { zone: args.killZone, world: tunables.world };
   for (const player of args.players) {
-    if (!isInPlay(args.rules, player) || !isOutside(player, args.killZone)) continue;
+    if (!isInPlay(args.rules, player) || !hasFallenOut(player, arena)) continue;
     eliminateFighter({ combat, player, cause: "out-of-bounds", tunables, timeSeconds });
   }
 }

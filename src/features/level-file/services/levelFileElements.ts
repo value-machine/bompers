@@ -26,6 +26,7 @@ const ROLE_RULES: Readonly<
     attrs: ["data-material", "data-color", "data-effect", "data-sound", "data-behavior"],
   },
   gravity: { tags: ["circle"], attrs: ["data-pull"] },
+  drain: { tags: ["circle"], attrs: ["data-pull"] },
   object: { tags: ["rect"], attrs: ["data-kind", "data-variant", "data-seed"] },
   spawn: { tags: ["circle"], attrs: ["data-behavior"] },
   drop: { tags: ["circle"], attrs: ["data-behavior"] },

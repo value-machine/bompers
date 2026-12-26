@@ -26,6 +26,7 @@
   --lk-ice-rim: #ffffff;
   --lk-spawn: #2ed0a0;
   --lk-gravity: #8fd6ff;
+  --lk-drain: #b58cff;
   --lk-drop: #ff8a1f;
   --lk-collectible: #ff8fc8;
   --lk-object: #5f8f3e;
@@ -126,6 +127,12 @@ svg[data-level-format] [data-role='gravity'] {
   fill: none;
   stroke: var(--lk-gravity);
   stroke-width: 10;
+}
+/* Drain: the hole that swallows, with a light rim. */
+svg[data-level-format] [data-role='drain'] {
+  fill: #1b1030;
+  stroke: var(--lk-drain);
+  stroke-width: 5;
 }
 svg[data-level-format] [data-role='bounds'] {
   fill: none;

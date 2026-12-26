@@ -36,6 +36,9 @@ Gravity with a direction, for levels with several planets. First lap: the ground
 | D22 | debris, goo and knockouts | closed | everything thrown off falls toward the down where it is; goo stains on planets do not run | loop-build | a run goes down the page and would cross a planet sideways |
 | D23 | cost of a step on planets | closed | one reading of the terrain field clears a whole box or a stretch of the ground scan | loop-build | 0.66 → 0.09 ms per step with four players and rockets (0.055 without planets); a test compares it with reading every point |
 | D24 | flames | closed | a burning blob's flames, steam and leaps turn with the down there; flames on burning ground stay as they are for now | loop-build | ground flames are grouped in columns of the page; planets need that grouping per side |
+| D25 | the drain | closed | role `drain`: one more source in the sum of pulls, full out to 2.5 × its radius, gone inside it; out like falling out | orchestrator, numbers loop-build | from the options page (reach 75, hole 30): jumps without steering end in it about 1 in 9 times; a headbutt away gets clear from 75, a blob doing nothing from about 200 |
+| D26 | far out in space | closed | more than 350 above every surface the least pull grows to full gravity over 300 | loop-build | a blast at 1200 kept a blob off the screen for up to 9.5 s; now 3.3 s at most at 2000. Jumps between planets are unchanged. Rejected: kill lines closer by (sides and top stay free, D5) |
+| D27 | points near a drain | closed | import leaves out spawns and drop points whose fall ends in a drain (W29) | loop-build | rejected: moving them, which hides the mistake from the author |
 
 ## duel-restart — claude/duel-restart
 

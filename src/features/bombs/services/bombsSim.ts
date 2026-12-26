@@ -1,6 +1,7 @@
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import type { Rect } from "@/shared/types/gameGeometry.types";
 import { fallStep, tickDropTimer } from "@/shared/utils/dropMotion";
+import { isInDrain } from "@/shared/utils/localDown";
 import { nextRandom } from "@/shared/utils/seededRandom";
 import { squareAround } from "@/shared/utils/shapeGeometry";
 import { rectHitsSolid, type TerrainGrid } from "@/features/arena/api/arenaApi";
@@ -111,7 +112,7 @@ function stepFalls(args: StepBombsArgs): Detonation[] {
     const next = { x: bomb.x + move.x, y: bomb.y + move.y };
     if (!touches(args, squareAround(next, tunables.bombs.size))) {
       Object.assign(bomb, { vy: speed, ...next });
-      if (!isBelow(bomb, args.killZone)) kept.push(bomb);
+      if (!isBelow(bomb, args.killZone) && !isInDrain(tunables.world, bomb)) kept.push(bomb);
     } else if (detonations.length < tunables.bombs.maxDetonationsPerStep) {
       detonations.push({ at: { x: bomb.x, y: bomb.y }, kind: "plain" });
     } else {

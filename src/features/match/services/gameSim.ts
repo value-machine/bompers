@@ -145,7 +145,7 @@ import {
   clearForDuel,
   createMatchRulesState,
   isInPlay,
-  isOutside,
+  hasFallenOut,
   killZoneOf,
   roundWinners,
   stepMatchRules,
@@ -415,10 +415,11 @@ function knockOut(
 
 /** Before "GO!": hits do no damage, and whoever falls out of the level stands on its spawn again. */
 function keepPlayersSafe(state: GameState): void {
+  const arena = { zone: state.killZone, world: state.tunables.world };
   for (const player of state.players) {
     const fighter = fighterFor(state.combat, player, state.tunables);
     fighter.invulnerableUntil = Math.max(fighter.invulnerableUntil, state.round.goAt);
-    if (isOutside(player, state.killZone)) returnToSpawn(state, player);
+    if (hasFallenOut(player, arena)) returnToSpawn(state, player);
   }
 }
 
@@ -426,7 +427,12 @@ function keepPlayersSafe(state: GameState): void {
 function hasGroundBelow({ arena, killZone, tunables }: GameState, player: PlayerState): boolean {
   const { x, y, width, down } = player;
   if (tunables.world.sources?.length) {
-    return hasGroundAlong(arena.terrain, { from: { x, y }, down, range: killZone.h });
+    return hasGroundAlong(arena.terrain, {
+      from: { x, y },
+      down,
+      range: killZone.h,
+      world: tunables.world,
+    });
   }
   const range = killZone.y + killZone.h - y;
   return surfaceBelow(arena.terrain, { x: x - width / 2, y, w: width, range }) !== null;

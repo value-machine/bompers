@@ -2306,7 +2306,12 @@ describe("gameSim — Ready, GO! (round-flow D1, D9, D10)", () => {
 describe("a level with planets (planet-gravity)", () => {
   const result = parseLevelFile(readFileSync("public/level-kit/v2/planet-test-level.html", "utf8"));
   if (!result.ok) throw new Error("planet-test-level does not import");
-  const { level: planets } = result;
+  const { level: withDrain } = result;
+  /** The same planets without their drain: every other test is about ground to come down on. */
+  const planets: LevelDefinition = {
+    ...withDrain,
+    gravitySources: withDrain.gravitySources!.filter(({ isDrain }) => !isDrain),
+  };
 
   it("should land every player on its planet, feet toward it, when the round starts", () => {
     const game = createGameState({ level: planets, tunables: DEFAULT_GAME_TUNABLES });
@@ -2327,6 +2332,7 @@ describe("a level with planets (planet-gravity)", () => {
 
   const nobody = { ...EMPTY_PLAYER_INPUT, connected: true };
   const sources = planets.gravitySources!;
+  const drain = withDrain.gravitySources!.find(({ isDrain }) => isDrain)!;
 
   /** One blob standing on planet `index` at `deg` (0 = its right, 90 = below), and its game. */
   const standOn = (index: number, deg: number, { level = planets } = {}) => {
@@ -2701,6 +2707,89 @@ describe("a level with planets (planet-gravity)", () => {
     }
     expect(gone).toBeGreaterThan(5);
     expect(bombs.nextId - 1 - gone).toBe(bombs.list.length);
+  });
+
+  /** A game with one blob let go at rest, `out` from the drain's middle at `deg`. */
+  const nearDrain = (out: number, deg: number) => {
+    const made = standOn(0, -90, { level: withDrain });
+    const angle = (deg * Math.PI) / 180;
+    const away = { x: Math.cos(angle), y: Math.sin(angle) };
+    const at = { x: drain.x + away.x * out, y: drain.y + away.y * out };
+    placePlayer(made.blob, at, downAt(made.game.tunables.world, at));
+    return { ...made, away };
+  };
+
+  it("should take a blob down the drain like one that fell out, and bring it back on a planet", () => {
+    const { game, blob, step } = nearDrain(100, 200);
+    step(90);
+    const outs = game.combat.events.filter((event) => event.type === "playerEliminated");
+    expect(outs).toMatchObject([{ victimSlot: 0, cause: "out-of-bounds" }]);
+    expect(game.rules.scores[0]).toBeLessThan(0);
+    step(120 * 4);
+    expect(playersInPlay(game)).toEqual([blob]);
+    expect(blob.grounded).toBe(true);
+  });
+
+  it("should let a blob headbutt clear of the drain from 100 units out", () => {
+    let clear = 0;
+    for (let deg = 0; deg < 360; deg += 45) {
+      const { game, blob, away, step } = nearDrain(100, deg);
+      step(20);
+      step(20, { aimX: away.x, aimY: away.y, fire: true });
+      for (let i = 0; i < 600 && !blob.grounded; i += 1) step(1);
+      const isOut = game.combat.fighters.get(blob.id)?.eliminated;
+      if (blob.grounded && !isOut) clear += 1;
+    }
+    expect(clear).toBeGreaterThanOrEqual(6);
+  });
+
+  it("should swallow crates, balls, rockets and bombs without a blast", () => {
+    const { game, step } = nearDrain(400, 200);
+    const { world } = game.tunables;
+    const at = { x: drain.x, y: drain.y - 60 };
+    const { crates } = game.collectibles;
+    crates.dropTimer = 1e6;
+    const falling = { id: 50, itemId: "torch" as const, ...at, down: downAt(world, at), vy: 0 };
+    crates.list = [{ ...falling, grounded: false, ageSeconds: 0, groundedSeconds: 0 }];
+    const ball = game.physicsObjects.objects[0]!;
+    Object.assign(ball, {
+      x: drain.x + 90,
+      y: drain.y,
+      vx: 0,
+      vy: 0,
+      sleepShape: null,
+      restSeconds: 0,
+    });
+    const [dirX, dirY] = [1, 0];
+    const rocket = { id: 51, kind: "rocket" as const, targetId: null, ownerSlot: 0, ownerId: "p0" };
+    game.combat.rockets = [{ ...rocket, x: drain.x - 200, y: drain.y, dirX, dirY, age: 0.1 }];
+    step(60);
+    expect(crates.list).toEqual([]);
+    expect(ball.goneUntil).not.toBeNull();
+    expect(game.combat.rockets).toEqual([]);
+    expect(game.combat.events.some((event) => event.type === "explosion")).toBe(false);
+  });
+
+  it("should bring a blob that is blasted far into space back within seconds", () => {
+    for (let deg = 0; deg < 360; deg += 30) {
+      const { game, blob, step } = standOn(0, deg);
+      const angle = (deg * Math.PI) / 180;
+      step(30);
+      Object.assign(blob, { vx: Math.cos(angle) * 1600, vy: Math.sin(angle) * 1600 });
+      blob.grounded = false;
+      const { bounds } = planets;
+      let [away, longest] = [0, 0];
+      const isOver = () => blob.grounded || game.combat.fighters.get(blob.id)?.eliminated === true;
+      for (let i = 0; i < 120 * 10 && (i < 10 || !isOver()); i += 1) {
+        step(1);
+        const { x, y } = bodyCenter(blob);
+        const inside = x > bounds.x && x < bounds.x + bounds.w && y > bounds.y && y < bounds.h;
+        away = inside ? 0 : away + 1;
+        longest = Math.max(longest, away);
+      }
+      expect(isOver()).toBe(true);
+      expect(longest / 120).toBeLessThan(3.5);
+    }
   });
 
   it("should hit a rival beside you on the round ground when headbutting on any side of a planet", () => {
