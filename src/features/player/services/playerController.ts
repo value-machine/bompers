@@ -319,11 +319,19 @@ function startCrouchRoll(player: PlayerState, direction: number, args: BodyStepA
 const approach = (value: number, target: number, maxDelta: number): number =>
   value < target ? Math.min(value + maxDelta, target) : Math.max(value - maxDelta, target);
 
-/** Air acceleration toward `target`: turn boost when reversing, else air accel or decel. */
-function airRate(player: PlayerState, target: number, p: PlayerTunables): number {
+/**
+ * Air acceleration toward `target`: turn boost when reversing, else air accel or decel. Steering is
+ * as strong as the pull (`pullShare`, 1 without planets): full power far from any ground would
+ * feed an endless flight round a planet (planet-gravity).
+ */
+function airRate(
+  player: PlayerState,
+  target: number,
+  { p, pullShare }: { p: PlayerTunables; pullShare: number }
+): number {
   const reversing = target !== 0 && player.vx !== 0 && Math.sign(target) !== Math.sign(player.vx);
-  if (reversing) return p.turnAccel;
-  return target === 0 ? p.airDecel : p.airAccel;
+  if (target === 0) return p.airDecel;
+  return (reversing ? p.turnAccel : p.airAccel) * pullShare;
 }
 
 /**
@@ -372,7 +380,9 @@ function steerAir(
   player.airCarrySpeed = 0;
   // A crouching blob turns but does not walk: it brakes to a stop.
   const target = player.crouching ? 0 : input.moveX * p.runSpeed;
-  player.vx = approach(player.vx, target, airRate(player, target, p) * ctx.scale * ctx.args.dt);
+  const pullShare = player.down.strength / ctx.args.tunables.world.gravity;
+  const rate = airRate(player, target, { p, pullShare });
+  player.vx = approach(player.vx, target, rate * ctx.scale * ctx.args.dt);
 }
 
 // ── Ground (slope walking) ───────────────────────────────────────────────────

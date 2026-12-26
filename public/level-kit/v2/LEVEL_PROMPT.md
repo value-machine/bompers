@@ -143,7 +143,7 @@ Only for a level with round planets to run around and jump between. Leave `gravi
 - Gaps between planet surfaces `150`–`400`: a jump aimed at the next planet crosses in one to two seconds. Wider gaps still work but the flight gets long: the pull fades with height, so jumps go much higher than on flat ground (§ 5).
 - A breakable `earth` crust with a smaller `stone` circle on the same centre (about `0.45` × `r`), listed after it, gives a planet that craters but never disappears. The pull stays when the ground is blasted away.
 - Put spawns ~`24` outside a planet's edge on any side, not only on top. Keep planets at least `150` inside `bounds`; no edge eliminates a player close by on such a level, the bottom included.
-- Weapon crates and point orbs still fall straight down the page: put each `drop` above a planet, and each `point-orb` just above a planet's top.
+- Weapon crates and point orbs do not fall toward planets yet: put `data-weapons="none"` on the root and leave `point-orb`s out. `health` and `dive-reset` pickups work anywhere, also between planets.
 - Computer players don't play levels with planets yet.
 
 ```svg

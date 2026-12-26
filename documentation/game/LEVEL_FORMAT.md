@@ -259,14 +259,14 @@ Served from the game's own site under `/level-kit/v2/`:
 | File | Purpose |
 |---|---|
 | `preview.css` | Role colours (overrides the file's own fills for a consistent look; terrain stroke dashed = breakable, white = ice), panel layout. |
-| `preview.js` | Legend with counts, metadata, point labels, terrain-grid overlay (toggle), soft validation; reads `catalog.json` next to itself to flag unknown IDs and paint terrain in its `data-color`. No dependencies. |
+| `preview.js` | A **Download this level** link when the page is opened from the web (then pick the file with **Load level** in the lobby), legend with counts, metadata, point labels, terrain-grid overlay (toggle), soft validation; reads `catalog.json` next to itself to flag unknown IDs and paint terrain in its `data-color`. No dependencies. |
 | `catalog.json` | Current catalog IDs per kind (colours with their `fill` / `lip` hex) and the defaults. |
 | `AUTHORING.md` | The agent one-pager. |
 | `LEVEL_PROMPT.md` | The copyable AI prompt (the lobby's "Copy AI prompt" copies the same text), generated whole from the format, catalog and game tunables by `pnpm level-kit:sync`. |
 | `example-level.html` | A complete level using relative kit links (works served or opened from the repo). |
 | `fire-test-level.html` | A level for testing fire: two big cardboard slabs, thin cardboard platforms and small blocks on a stone floor, with a torch in every drop (owner, fire-clusters, 2026-11-17). Import it in the lobby. |
 | `orbit-test-level.html` | A spinning planet with five trees that carry their own `rotate(a 900 680)` (a fixture of the rotate syntax, not authoring advice) and spawns above the trees' reach (level-orbit lap). Import it in the lobby; it loads with no warnings. |
-| `planet-test-level.html` | One big planet and two smaller ones with gravity sources (planet-gravity): run all the way round, jump between them. Import it in the lobby; it loads with no warnings. |
+| `planet-test-level.html` | One big planet and two smaller ones with gravity sources (planet-gravity): run all the way round, jump between them. No weapon crates (`data-weapons="none"`), since they do not fall toward planets yet. Import it in the lobby; it loads with no warnings. |
 | `crusher-test-level.html` | A level for testing moving parts: a block that slides into a wall and thuds at each end (stand in the gap to be crushed), a block that stops 20 short of a post (stand in the gap to be squeezed and survive), a spinning bar to ride, and a fast lift to jump off, each a short walk from a spawn (orchestrator, moving-parts lap B-2). Import it in the lobby. |
 | `forgiving-test-level.html` | A deliberately odd but playable level (forgiving-import): version `2.0`, no viewBox, no bounds, one spawn, no drops, a block in `px` and a two-point polygon. It loads with W16, W17, W21 ×2, W18, W6 and W20; the lobby's **Copy report** copies them. |
 
@@ -314,11 +314,13 @@ A `<circle data-role="gravity" cx cy r data-pull>` pulls bodies toward its centr
 
 - **Any source replaces straight-down gravity** for the whole level. Without one, nothing changes.
 - **All pull together** (owner, D2). At distance `h` from the centre a source pulls `data-pull × (s / max(h, s))^1.3` times the match's gravity, with `s = r + 14` (a blob's centre standing on the surface). The pulls add up as vectors; the sum is never stronger than the strongest source's `data-pull`.
+- **Close to its ground a planet pulls alone:** the others come in over the first 80 units above the surface. So everyone stands straight on their planet, and a neighbour never turns a crater's rim into an overhang.
+- **Nobody hangs in the air:** where the pulls cancel, 5 % of the match's gravity is left. These numbers are tunables (`world.planets`).
 - **The circle is the planet's own:** same centre and radius as its `terrain` circle. The source is a separate element, so it keeps pulling when the ground is blasted away.
 - **Down is each body's own:** a blob stands, runs, jumps, slides and crouches toward the sum of the pulls where it is. Right on the stick is clockwise along the ground (owner, D1). Aim stays a direction on the screen.
 - **Kill zone:** the bottom of `bounds` is free space too, like the sides and top; the kill lines lie far out on all four sides.
 - **Spawns** may lie on any side of a planet; a spawn counts as over ground when something solid lies along its own down.
-- **What follows the pull:** blobs (rolling, headbutting and knocked out too), balls. Weapon crates, point orbs, bombs, rockets and debris still move down the page or straight; they follow in a later lap. Karts are not made for planets.
+- **What follows the pull:** blobs (rolling, headbutting and knocked out too), balls. Weapon crates, point orbs, bombs, rockets and debris still move down the page or straight; they follow in a later lap. Until then leave crates (`data-weapons="none"`) and `point-orb`s out of a planet level. Karts are not made for planets.
 - **Computers** cannot be picked with such a level.
 - **Engine mapping:** `LevelDefinition.gravitySources[]` = `{ x, y, radius, pull }`; the match puts them into `tunables.world.sources`, and `downAt` (`src/shared/utils/localDown.ts`) is the one reader.
 

@@ -24,6 +24,9 @@ Gravity with a direction, for levels with several planets. First lap: the ground
 | D10 | level syntax | closed | a `gravity` circle on the planet's own circle, with `data-pull` | loop-plan | a separate element, so the pull outlives the ground. Any source replaces straight-down gravity |
 | D11 | the bottom of a planet level | closed | free space, like the sides and top, until the drain (D5) comes | loop-build | nobody can fall out yet |
 | D12 | computers on planet levels | closed | cannot be picked together, until they find their way around planets | loop-build | the existing people-only rule |
+| D13 | close to the ground | closed | a planet's own pull wins on its ground; the others come in over 80 units | loop-build | refines D2: summed all the way down, a neighbour tilted the pull by up to 25 degrees and half of the crater rims could not be walked out of |
+| D14 | where pulls cancel | closed | 5 % of gravity is left, toward a planet | loop-build | a still blob at the weakest spot lands within 2 s |
+| D15 | steering in the air | closed | as strong as the pull there | loop-build | at full strength, holding right could circle for 19 s; now 10 s at most, 4.4 s without steering |
 
 ## duel-restart — claude/duel-restart
 

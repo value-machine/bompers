@@ -17,6 +17,15 @@ export interface GameTunables {
     gravity: number;
     /** Terminal fall speed, world units / s. */
     maxFallSpeed: number;
+    /** How the level's gravity sources pull (planet-gravity). */
+    planets: {
+      /** A pull is 1 at the surface and fades with (surface ÷ distance) to this power. */
+      pullFalloff: number;
+      /** Least pull, × gravity: where pulls cancel a body still drifts to a planet. */
+      minPull: number;
+      /** Height over which the other planets' pull comes in, world units: none on the ground. */
+      holdHeight: number;
+    };
     /** The level's gravity sources; with any, they pull instead of straight down (planet-gravity). */
     sources?: readonly GravitySource[];
   };

@@ -838,10 +838,21 @@ describe("parseLevelFile — gravity sources (planet-gravity)", () => {
   it("should use a pull of 1 with a warning when data-pull is not above 0", () => {
     const text = readRepoFile("public/level-kit/v2/planet-test-level.html").replace(
       'data-role="gravity"',
-      'data-role="gravity" data-pull="0"'
+      'data-role="gravity" data-pull="-2"'
     );
     const { level: def, warnings } = okLevel(parseLevelFile(text));
     expect(warnings.map((w) => w.code)).toEqual(["W26"]);
     expect(def.gravitySources?.[0]?.pull).toBe(1);
+  });
+
+  it("should leave out a source without a radius and say so when r is missing", () => {
+    const text = readRepoFile("public/level-kit/v2/planet-test-level.html").replace(
+      '<circle data-role="gravity" cx="460" cy="570" r="200"',
+      '<circle data-role="gravity" cx="460" cy="570"'
+    );
+    const { level: def, warnings } = okLevel(parseLevelFile(text));
+    expect(warnings.map((w) => w.code)).toEqual(["W21"]);
+    expect(warnings[0]?.message).toContain("gravity #1: r is missing");
+    expect(def.gravitySources).toHaveLength(2);
   });
 });

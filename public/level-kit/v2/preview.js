@@ -416,6 +416,11 @@
       mlabel.appendChild(document.createTextNode('Motion'));
       controls.appendChild(mlabel);
     }
+    // Served from the web: one tap saves the file, to pick in the lobby's "Load level".
+    if (/^https?:$/.test(location.protocol)) {
+      var page = location.pathname.split('/').pop().replace(/\.html$/, '') || 'level';
+      controls.appendChild(el('a', { class: 'lk-download', href: location.pathname, download: page + '.html' }, 'Download this level'));
+    }
     panel.appendChild(controls);
 
     var issues = el('ul', { class: 'lk-issues', role: 'status' });
