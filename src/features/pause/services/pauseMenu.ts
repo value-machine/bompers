@@ -13,6 +13,7 @@ export type PauseEffect =
   | { type: "mainMenu" }
   | { type: "toggle"; channel: SoundChannel }
   | { type: "volume"; channel: SoundChannel; step: 1 | -1; wrap: boolean }
+  | { type: "planetControls" }
   | null;
 
 export interface PauseResult {
@@ -30,6 +31,7 @@ export const PAUSE_ROWS: readonly PauseRow[] = [
   "sfx",
   "musicVolume",
   "sfxVolume",
+  "planetControls",
   "mainMenu",
 ];
 
@@ -50,6 +52,7 @@ const close = (state: PauseMenuState): PauseResult => ({
 
 /** Left / right on a row; `confirm` steps up and wraps a volume. */
 function stepRow(row: PauseRow, step: 1 | -1, wrap: boolean): PauseEffect {
+  if (row === "planetControls") return { type: "planetControls" };
   const toggled = SWITCH_CHANNEL[row];
   if (toggled) return { type: "toggle", channel: toggled };
   const volume = VOLUME_CHANNEL[row];

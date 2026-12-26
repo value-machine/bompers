@@ -86,6 +86,14 @@ describe("reducePauseMenu", () => {
     });
   });
 
+  it("should switch the planet controls when their row is confirmed or stepped", () => {
+    const row = rowIndex("planetControls");
+    for (const button of ["confirm", "left", "right"] as const) {
+      const result = reducePauseMenu(open(row), { type: "press", button });
+      expect(result).toEqual({ state: open(row), effect: { type: "planetControls" } });
+    }
+  });
+
   it("should leave for the main menu when the main menu row is confirmed", () => {
     const result = reducePauseMenu(open(rowIndex("mainMenu")), {
       type: "press",

@@ -6,12 +6,18 @@ import { keyLabel, labelsOnAllDevices } from "@/shared/utils/gameInputLabels";
 import { useMenuFocus } from "@/shared/hooks/useMenuFocus";
 import { Button } from "@/components/common/Button";
 import { MUTE_KEY_CODE, VOLUME_STEPS, type SoundSettings } from "@/features/sound/api/soundApi";
+import {
+  PLANET_STEERING_LABEL,
+  PLANET_STEERING_ROW,
+  type PlanetSteering,
+} from "@/features/planet-steering/api/planetSteeringApi";
 import type { PauseAction, PauseMenuState, PauseRow } from "@/features/pause/types/pause.types";
 
 export interface PauseMenuProps {
   menu: PauseMenuState;
   focusedRow: PauseRow;
   sound: SoundSettings;
+  planetSteering: PlanetSteering;
   onAction: (action: PauseAction) => void;
 }
 
@@ -91,7 +97,13 @@ const volumeLabel = (volume: number): string => String(Math.round(volume * VOLUM
  * the highlighted row with their own controls; every row also works with the pointer. Only
  * player preferences — match settings stay in the lobby.
  */
-export const PauseMenu = ({ menu, focusedRow: focused, sound, onAction }: PauseMenuProps) => {
+export const PauseMenu = ({
+  menu,
+  focusedRow: focused,
+  sound,
+  planetSteering,
+  onAction,
+}: PauseMenuProps) => {
   // Shows the focus mark after key / pad input and keeps the cursor row in view.
   const { menuRef, menuFocus } = useMenuFocus<HTMLDivElement>(menu.open ? focused : "");
   if (!menu.open) return null;
@@ -105,14 +117,14 @@ export const PauseMenu = ({ menu, focusedRow: focused, sound, onAction }: PauseM
   return (
     <div
       ref={menuRef}
-      className="group/menu absolute inset-0 flex items-center justify-center bg-background/70"
+      className="group/menu absolute inset-0 flex overflow-y-auto bg-background/70"
       data-menu-focus={menuFocus}
       data-testid="pause-menu"
       role="dialog"
       aria-modal="true"
       aria-label="Paused"
     >
-      <div className="flex w-full max-w-md flex-col gap-1 rounded-2xl border bg-card p-4 text-card-foreground shadow-lg">
+      <div className="m-auto flex w-full max-w-md flex-col gap-1 rounded-2xl border bg-card p-4 text-card-foreground shadow-lg">
         <h2 className="mb-2 text-center text-2xl font-bold">Paused</h2>
         <Row row="resume" label="" focused={focused === "resume"}>
           {action("resume", "Resume", "default")}
@@ -138,6 +150,13 @@ export const PauseMenu = ({ menu, focusedRow: focused, sound, onAction }: PauseM
             value={volumeLabel(sound.sfxVolume)}
             onAction={onAction}
           />
+        </Row>
+        <Row
+          row="planetControls"
+          label={PLANET_STEERING_ROW}
+          focused={focused === "planetControls"}
+        >
+          {action("planetControls", PLANET_STEERING_LABEL[planetSteering])}
         </Row>
         <Row row="mainMenu" label="" focused={focused === "mainMenu"}>
           {action("mainMenu", "Main menu")}

@@ -36,6 +36,11 @@ import {
 import { isPastRestartLock, isRestartPress } from "@/features/match/services/matchRules";
 import { useAudioEngine, type AudioEngine } from "@/features/sound/api/soundApi";
 import { createMatchSound } from "@/features/match/services/matchSound";
+import {
+  createScreenSteering,
+  getSteeringSetting,
+  type ScreenSteering,
+} from "@/features/planet-steering/api/planetSteeringApi";
 import { createPausableInput, type PauseLink } from "@/features/pause/api/pauseApi";
 
 // Pixi nulls these on destroy although the types say they are always set.
@@ -137,17 +142,23 @@ interface Round {
   state: GameState;
   renderer: GameRenderer;
   computers: ComputerPlayers;
+  steering: ScreenSteering;
   /** Shows and steers the round's result once it is over. */
   driveResult: (steer: number) => void;
 }
 
-/** Runs a frame's sim steps; the computers decide anew on every one. */
+/**
+ * Runs a frame's sim steps; the computers decide anew on every one. Returns the people's inputs as
+ * the sim got them: left / right along the ground, whatever the planet controls setting is.
+ */
 function stepRound(
-  { state, computers }: Round,
-  people: PlayerInputs,
+  { state, computers, steering }: Round,
+  sampled: PlayerInputs,
   { steps, stepSeconds }: { steps: number; stepSeconds: number }
-): void {
+): PlayerInputs {
+  const people = steering.steer(getSteeringSetting().current(), sampled, playersInPlay(state));
   for (let i = 0; i < steps; i += 1) stepGame(state, computers.join(state, people), stepSeconds);
+  return people;
 }
 
 /** Paused before the round's first frame (tab hidden at the start): places its scene once. */
@@ -212,6 +223,7 @@ function startSession(
       state,
       renderer,
       computers: createComputerPlayers(computers, roundSeed),
+      steering: createScreenSteering(),
       driveResult: createResultDriver(result, state, { inputSources, computers }),
     };
   };
@@ -268,12 +280,15 @@ function startSession(
     const restarted = restartIfPressed(inputs, frame.steer);
     previousInputs = inputs;
     if (restarted) return;
-    stepRound(round, inputs, { steps: advance.steps, stepSeconds });
+    const steered = stepRound(round, inputs, { steps: advance.steps, stepSeconds });
     renderGame(round.renderer, {
       state: round.state,
       app,
       dt: frameSeconds,
-      moveHints: coach.observe(round.state, { players: playersInPlay(round.state), inputs }),
+      moveHints: coach.observe(round.state, {
+        players: playersInPlay(round.state),
+        inputs: steered,
+      }),
     });
     // After the render: the knockouts step there, so a splat is heard on the frame it shows.
     sound.hear(round.state, round.renderer.knockout.bursts);

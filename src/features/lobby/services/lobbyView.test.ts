@@ -12,6 +12,8 @@ const DEFAULT_SOUND_SETTINGS: SoundSettings = {
   musicEnabled: true,
 };
 
+const PREFERENCES = { sound: DEFAULT_SOUND_SETTINGS, planetSteering: "ground" } as const;
+
 const context = {
   playableLevelIds: ["a"],
   worlds: [{ id: "meadow", label: "Sunny meadow", color: "#fff", levelIds: ["a"] }],
@@ -30,7 +32,7 @@ describe("lobbyView", () => {
       tunables: DEFAULT_GAME_TUNABLES,
       context,
       level: null,
-      sound: DEFAULT_SOUND_SETTINGS,
+      ...PREFERENCES,
     });
     expect(view.players).toBe(1);
     expect(view.slots[0]).toEqual({
@@ -55,7 +57,7 @@ describe("lobbyView", () => {
       tunables: DEFAULT_GAME_TUNABLES,
       context: closed,
       level: null,
-      sound: DEFAULT_SOUND_SETTINGS,
+      ...PREFERENCES,
     });
     expect(view).toMatchObject({ players: 1, people: 0, computers: 1, startable: false });
     expect(view.slots[0]).toMatchObject({
@@ -71,7 +73,7 @@ describe("lobbyView", () => {
       tunables: DEFAULT_GAME_TUNABLES,
       context,
       level: levelWith({ cellSize: 8, gravity: 1 }),
-      sound: DEFAULT_SOUND_SETTINGS,
+      ...PREFERENCES,
     });
     expect(view.weapons.map((w) => [w.weaponId, w.on])).toEqual([
       ["rocket-launcher", true],
@@ -89,7 +91,7 @@ describe("lobbyView", () => {
       tunables: DEFAULT_GAME_TUNABLES,
       context,
       level: levelWith({ cellSize: 8, gravity: 1, weaponIds: ["torch"] }),
-      sound: DEFAULT_SOUND_SETTINGS,
+      ...PREFERENCES,
     });
     expect(view.weapons.filter((w) => w.on).map((w) => w.weaponId)).toEqual(["torch"]);
     expect(view.weaponsNote).toBe("Set by the level");
@@ -103,7 +105,7 @@ describe("lobbyView", () => {
       tunables: DEFAULT_GAME_TUNABLES,
       context,
       level,
-      sound: DEFAULT_SOUND_SETTINGS,
+      ...PREFERENCES,
     });
     expect(view.duration).toBe("3:00");
     expect(view.levelDuration).toBe("1:30");
@@ -115,9 +117,10 @@ describe("lobbyView", () => {
       tunables: DEFAULT_GAME_TUNABLES,
       context,
       level: null,
-      sound: DEFAULT_SOUND_SETTINGS,
+      ...PREFERENCES,
     });
     expect(view.musicVolume).toBe("6");
     expect(view.sfxVolume).toBe("10");
+    expect(view.planetControls).toBe("Along the ground");
   });
 });

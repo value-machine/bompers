@@ -1,5 +1,12 @@
 /** A pause-menu row (order: `PAUSE_ROWS`). Player preferences only; "mainMenu" = the lobby. */
-export type PauseRow = "resume" | "music" | "sfx" | "musicVolume" | "sfxVolume" | "mainMenu";
+export type PauseRow =
+  | "resume"
+  | "music"
+  | "sfx"
+  | "musicVolume"
+  | "sfxVolume"
+  | "planetControls"
+  | "mainMenu";
 
 export interface PauseMenuState {
   open: boolean;

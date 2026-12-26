@@ -8,6 +8,11 @@ import {
   type AudioEngine,
   type SoundSettings,
 } from "@/features/sound/api/soundApi";
+import {
+  getSteeringSetting,
+  usePlanetSteering,
+  type PlanetSteering,
+} from "@/features/planet-steering/api/planetSteeringApi";
 import { getMenuFocusModality } from "@/shared/services/menuFocusModality";
 import { watchPageHidden } from "@/shared/utils/pageVisibility";
 import {
@@ -28,6 +33,7 @@ export interface PauseMenuControl {
   /** The row under the shared cursor. */
   focusedRow: PauseRow;
   sound: SoundSettings;
+  planetSteering: PlanetSteering;
   /** Stable for the component's lifetime (the session holds it). */
   link: PauseLink;
   dispatch: (action: PauseAction) => void;
@@ -51,6 +57,7 @@ function applySoundEffect(engine: AudioEngine, effect: PauseEffect): void {
 export function usePauseMenu(onMainMenu: () => void): PauseMenuControl {
   const engine = useAudioEngine();
   const sound = useSoundSettings(engine);
+  const planetSteering = usePlanetSteering();
   const stateRef = useRef<PauseMenuState>(CLOSED_PAUSE_MENU);
   const [menu, setMenu] = useState<PauseMenuState>(CLOSED_PAUSE_MENU);
   const mainMenuRef = useRef(onMainMenu);
@@ -64,6 +71,7 @@ export function usePauseMenu(onMainMenu: () => void): PauseMenuControl {
       stateRef.current = state;
       setMenu(state);
       if (effect?.type === "mainMenu") mainMenuRef.current();
+      else if (effect?.type === "planetControls") getSteeringSetting().toggle();
       else applySoundEffect(engine, effect);
     },
     [engine]
@@ -87,5 +95,5 @@ export function usePauseMenu(onMainMenu: () => void): PauseMenuControl {
   );
 
   const focusedRow = PAUSE_ROWS[menu.cursor] ?? "resume";
-  return { menu, focusedRow, sound, link, dispatch };
+  return { menu, focusedRow, sound, planetSteering, link, dispatch };
 }

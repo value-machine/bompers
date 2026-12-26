@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The join screen before a round (GDD § 1, § 7): 1–4 players claim a slot from any input device (left keyboard half, right keyboard half, gamepads 0–3), see their blob in its colour and helmet emblem, leave again, and drive one shared menu — computers and their skill, world, level (built-in or imported), "Your level" (load a file), match length, weapons, gravity, start, then Music and Sounds volumes. The lobby plays the lobby music. One player can play alone. The lobby state outlives the screen, so after a round "back" returns with the same players, level and settings.
+The join screen before a round (GDD § 1, § 7): 1–4 players claim a slot from any input device (left keyboard half, right keyboard half, gamepads 0–3), see their blob in its colour and helmet emblem, leave again, and drive one shared menu — computers and their skill, world, level (built-in or imported), "Your level" (load a file), match length, weapons, gravity, start, then Music and Sounds volumes and the planet controls. The lobby plays the lobby music. One player can play alone. The lobby state outlives the screen, so after a round "back" returns with the same players, level and settings.
 
 ## Structure
 
@@ -32,6 +32,7 @@ Controls: join / confirm Space or F (left keys), Enter or / (right keys), A or S
 ## Dependencies
 
 - `worlds` (`groupByWorld`) through its api: the World row's worlds.
+- `planet-steering` (`getSteeringSetting`, `usePlanetSteering`): the Planet controls row switches it in `useLobby`.
 - `sound` (`useAudioEngine`, `useSoundSettings`, `useMusicTrack`, `withVolumeStep`) through its api; volume effects are applied in `useLobby`.
 - `level-file` (`useLevelLibrary` entries, `forget` / `relink`, `LevelImportControl` + picker handle), `level-memory` (`droppedFileHandle`, so dropped files link too), `level` (`LevelThumbnail`), `level-kit` (`CopyLevelPromptButton`, in the "Your level" row; mouse/touch only, the row's controller action stays "open the file picker"), `level` (types), `match` (`MatchSetup`, `applyLevelSettings`) through their `api/` files.
 - `blob-look` (`BlobBadge`) through its api.

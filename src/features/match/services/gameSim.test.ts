@@ -1,3 +1,4 @@
+import { createScreenSteering } from "@/features/planet-steering/api/planetSteeringApi";
 import type { PlayerInput } from "@/shared/types/gameInput.types";
 import { clearCrater } from "@/features/arena/api/arenaApi";
 import { EMPTY_PLAYER_INPUT } from "@/shared/utils/gameInputMapping";
@@ -2356,6 +2357,29 @@ describe("a level with planets (planet-gravity)", () => {
         expect(blob.grounded).toBe(true);
         expect(angleNow()).toBeCloseTo(before, 6);
         expect(Math.abs(blob.groundAngle)).toBeLessThan(0.1);
+      }
+    }
+  });
+
+  it("should start toward the screen's side and keep going round when players steer by the screen", () => {
+    for (const index of PLANETS) {
+      for (const side of [1, -1]) {
+        const { game, blob, planet, step } = standOn(index, 90);
+        step(30);
+        const { steer } = createScreenSteering();
+        const held = [{ ...nobody, moveX: side }];
+        const run = (steps: number): void => {
+          for (let i = 0; i < steps; i += 1) {
+            stepGame(game, steer("screen", held, playersInPlay(game)), dt);
+          }
+        };
+        run(20);
+        expect(Math.sign(blob.vx)).toBe(side);
+        // Past the planet's side to its top, where the run crosses the screen the other way.
+        const half = (Math.PI * (planet.radius + 14)) / DEFAULT_GAME_TUNABLES.player.runSpeed;
+        run(Math.round(half * 120));
+        expect(blob.down.y).toBeGreaterThan(0.5);
+        expect(Math.sign(blob.vx)).toBe(-side);
       }
     }
   });
