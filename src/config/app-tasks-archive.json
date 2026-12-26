@@ -621,7 +621,12 @@
   },
   {
     "title": "A tense last 30 seconds: options",
-    "description": "Owner picks, 2026-12-24: scores stay as they are, a crown on the leader all round, the clock jumps at 0:30, a tie goes to a one-heart duel. Landed in #187 (crown and clock) and #188 (duel).",
+    "description": "Owner picks, 2026-12-24: scores stay as they are, a crown on the leader all round, the clock jumps at 0:30, a tie goes to a one-heart duel. Landed in #187 (crown and clock) and #188 (duel); #190 starts the duel again after a double knockout.",
+    "status": "done"
+  },
+  {
+    "title": "Positional gravity and multi-planet levels",
+    "description": "Owner picks, 2026-12-26: steering along the ground by default (setting for screen-relative), all planets pull together, rockets bend a little, a drain in space, one big planet and two smaller. Drain look: Dark star; layout: Steps; background: Open space. Landed in #191 to #200: one answer to which way is down, movement, crates, balls, goo and flames on every side, the drain, computers that find their way, and the lobby level Planet Hop.",
     "status": "done"
   }
 ]
