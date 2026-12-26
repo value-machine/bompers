@@ -575,6 +575,7 @@ function syncWorldLayers(renderer: GameRenderer, state: GameState, frame: LayerF
   syncBlobFireView(renderer.blobFire, {
     blobFire: state.blobFire,
     players: inPlay,
+    world: state.tunables.world,
     nowMs,
     timeSeconds: state.timeSeconds,
     momentSeconds: state.tunables.fire.blob.momentSeconds,

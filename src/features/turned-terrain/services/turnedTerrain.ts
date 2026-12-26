@@ -73,6 +73,14 @@ export function settle(
 }
 
 /**
+ * How far around a point there is surely no ground: the field's own distance, less a sample for
+ * what lies between its samples. One reading that clears a whole box or a stretch of a scan, so a
+ * body in the open air costs next to nothing (planet-gravity D23).
+ */
+const clearAround = (ground: TurnedTerrain, p: Vec2): number =>
+  -fieldDistanceAt(ground.grid, worldPoint(ground, p)) - ground.cellSize;
+
+/**
  * Any solid in the rect; a turned one is read at points half a sample apart, like a moving part.
  * Second copy (code-style F2) of the loop in `rectHitsMovers`, `arena/services/terrainGrid.ts`.
  */
@@ -82,6 +90,8 @@ export function rectHits(ground: Ground, rect: Rect): boolean {
   const nx = Math.max(1, Math.ceil(rect.w / step));
   const ny = Math.max(1, Math.ceil(rect.h / step));
   const inset = EDGE_EPSILON;
+  const middle = { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+  if (clearAround(ground, middle) >= Math.hypot(rect.w, rect.h) / 2) return false;
   for (let j = 0; j <= ny; j += 1) {
     const y = rect.y + inset + ((rect.h - inset * 2) * j) / ny;
     for (let i = 0; i <= nx; i += 1) {
@@ -117,8 +127,16 @@ export function gripBelow(ground: Ground, span: Span): number {
 /** Top of the first ground under a span within `range`, or null. */
 export function topBelow(ground: Ground, span: Span & { range: number }): number | null {
   if (!isTurned(ground)) return surfaceBelow(ground, span);
-  for (let top = span.y; top <= span.y + span.range; top += ground.cellSize) {
-    if (rectHits(ground, { x: span.x, y: top, w: span.w, h: 1 })) return top;
+  const { cellSize } = ground;
+  const half = span.w / 2;
+  for (let row = 0; row * cellSize <= span.range; ) {
+    const top = span.y + row * cellSize;
+    // The strips that lie wholly inside the clear circle around this one's middle are free.
+    const clear = clearAround(ground, { x: span.x + half, y: top });
+    const free = clear > half ? Math.sqrt(clear * clear - half * half) - 1 : 0;
+    const skip = Math.floor(free / cellSize);
+    if (skip === 0 && rectHits(ground, { x: span.x, y: top, w: span.w, h: 1 })) return top;
+    row += Math.max(1, skip);
   }
   return null;
 }

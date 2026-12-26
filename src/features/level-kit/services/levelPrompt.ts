@@ -194,6 +194,7 @@ function renderPlanets({ catalog }: PromptContext): string {
     "- Weapon crates, point orbs, balls and bombs fall toward the planets too and lie on any side; rockets bend a little on their way past.",
     "- Crates: one `drop` point `100`–`250` above **every** planet's surface, on any side. A crate falls onto the planet that pulls hardest where it appears, and the drop points take turns, so every planet gets its share.",
     "- `point-orb`s go ~`24` above a planet's surface on any side, or out in a gap as a reward for a jump: they come in from outside and stop exactly there. `health` and `dive-reset` pickups work anywhere too.",
+    "- No `cardboard` and no trees on planets: they burn, and flames only look right on top of level ground.",
     "- No karts: the game leaves them out of a level with planets.",
     "- Computer players don't play levels with planets yet.",
     "",
