@@ -216,6 +216,28 @@ describe("knockout — on a planet (planet-gravity)", () => {
   });
 });
 
+describe("knockout — by a drain (planet-gravity)", () => {
+  it("should lose the goo and the helmet that come down in it, without a stain", () => {
+    const drain = { x: 400, y: 380, radius: 30, pull: 1, isDrain: true };
+    const planet = { x: 400, y: 3000, radius: 200, pull: 1 };
+    const tunables = {
+      ...DEFAULT_GAME_TUNABLES,
+      world: { ...DEFAULT_GAME_TUNABLES.world, sources: [planet, drain] },
+    };
+    const world = knockedOut(eliminated({ overkill: true }));
+    for (let i = 0; i < 60 * 2; i += 1) {
+      stepKnockouts(world, {
+        ...{ dt: 1 / 60, world: tunables.world, solidAt: sky, roll: () => undefined, tunables: T },
+        respawnDelaySeconds: 10,
+      });
+    }
+    expect(world.knockouts).toEqual([]);
+    expect(world.pieces).toEqual([]);
+    expect(world.droplets).toEqual([]);
+    expect(world.splats).toEqual([]);
+  });
+});
+
 describe("knockout — burst", () => {
   it("should log the burst on the same step the droplets appear when the blob bursts", () => {
     const world = knockedOut(eliminated({ overkill: true }));

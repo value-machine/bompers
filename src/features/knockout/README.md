@@ -46,3 +46,4 @@ The flying and squashing blob is drawn by the player layer: each `KnockoutBody` 
 - A computer's loose helmet keeps its antenna (`antennaSlots`, lobby-computers D3).
 - **On planets (planet-gravity D22):** goo and pieces fall toward `downAt` where they are (`stepFallingToward`); pieces pop off as the blob stood; a stain there never runs, because every surface of a planet is its floor. Head points carry their `down`, so the dying hearts sit above the head and fall that way.
 - Goo and pieces that reach a drain are gone (planet-gravity D5).
+- `knockoutSim.test.ts` checks that goo and a helmet lost in a drain leave no stain.

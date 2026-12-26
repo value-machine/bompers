@@ -105,3 +105,4 @@ Adding a concept: add its slice to `GameState`, its system call at its number in
 - The renderer hands `tunables.world` to the knockout, effects and combat layers, so whatever they throw off falls toward the down where it is (planet-gravity D22).
 - The burning-blob layer gets `tunables.world` too, so its flames rise away from the ground on every side of a planet.
 - Down a drain is out (`hasFallenOut`): the same rule as leaving the kill zone; the renderer draws drains right above the terrain.
+- Tests: `gameSim.test.ts` sends a blob, a crate, a ball, a rocket and a bomb down the drain of the planet test level (planet-gravity D25).
