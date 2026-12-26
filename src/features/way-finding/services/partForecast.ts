@@ -1,9 +1,13 @@
 import type { Rect, Vec2 } from "@/shared/types/gameGeometry.types";
 import type { MotionPose } from "@/shared/types/levelMotion.types";
 import { motionPose, posePoint, unposePoint } from "@/shared/utils/levelMotion";
+import { toBody } from "@/shared/utils/localDown";
 import { gridDistanceAt, moverDistanceAt, type MoverBody } from "@/features/arena/api/arenaApi";
 import {
   DT,
+  downOf,
+  middleOf,
+  worldPoint,
   type ForecastWorld,
   type MovingPart,
   type Run,
@@ -46,8 +50,9 @@ export function findClose({ body, world, poses, close }: Run): void {
 
 /** The part under the feet, or −1. One that covers the body itself is beside it, not under it. */
 export function partUnder({ body, world, close }: Run, poses: readonly MotionPose[]): number {
-  const under = { x: body.x, y: body.y + 2 };
-  const inside = { x: body.x, y: body.y - 8 };
+  const { down } = body;
+  const under = { x: body.x + down.x * 2, y: body.y + down.y * 2 };
+  const inside = { x: body.x - down.x * 8, y: body.y - down.y * 8 };
   const holds = (i: number): boolean => {
     const part = world.parts[i]!.body;
     return (
@@ -61,7 +66,7 @@ export function partUnder({ body, world, close }: Run, poses: readonly MotionPos
 export function leavePart(run: Run): void {
   const { body } = run;
   if (body.riding < 0) return;
-  const by = carriedBy(run, body.riding, body);
+  const by = toBody(downOf(run), carriedBy(run, body.riding, worldPoint(run, body)));
   const speed = Math.hypot(by.x, by.y) / DT;
   const keep = Math.min(1, run.world.tunables.player.runSpeed / Math.max(1, speed)) / DT;
   body.vx += by.x * keep;
@@ -72,8 +77,8 @@ export function leavePart(run: Run): void {
 /** A part that runs into the body takes it along; against something solid it crushes it. */
 function pushedBy(run: Run, i: number): void {
   const { body, world } = run;
-  const { width, height, crushGapFraction } = world.tunables.player;
-  const centre = { x: body.x, y: body.y - height / 2 };
+  const { width, crushGapFraction } = world.tunables.player;
+  const centre = middleOf(run);
   const depth = moverDistanceAt(world.parts[i]!.body, centre, run.poses[i]) + width / 2;
   // Deeper than a touch: walking against its side only touches it.
   if (depth <= 2) return;

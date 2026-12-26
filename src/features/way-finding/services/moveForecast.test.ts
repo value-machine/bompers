@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_GAME_TUNABLES } from "@/shared/config/gameTunables";
+import { downAt } from "@/shared/utils/localDown";
 import type { Rect } from "@/shared/types/gameGeometry.types";
 import {
   buildTerrainFromLevel,
@@ -8,10 +9,13 @@ import {
 } from "@/features/arena/api/arenaApi";
 import type { LevelDefinition, LevelMover } from "@/features/level/api/levelApi";
 import {
+  FULL_JUMP_HOLD,
   STILL,
   forecastMove,
   footingAt,
+  landingBelow,
   partsNear,
+  pullAt,
   routeMapOf,
   routeTo,
   staticTerrain,
@@ -162,5 +166,84 @@ describe("route map", () => {
   it("should know the part under the feet when a blob stands on one", () => {
     const terrain = terrainOf([floor]);
     expect(footingAt(terrain, { x: 100, y: 600 })).toEqual({ x: 100, y: 600, part: -1 });
+  });
+});
+
+describe("around planets", () => {
+  const big = { x: 400, y: 400, radius: 150, pull: 1 };
+  const small = { x: 800, y: 400, radius: 100, pull: 1 };
+  const drain = { x: 620, y: 700, radius: 30, pull: 1, isDrain: true };
+  const world = { ...tunables.world, sources: [big, small, drain] };
+  const round = { ...tunables, world };
+  const grid = buildTerrainFromLevel({
+    formatVersion: 1,
+    meta: { levelId: "planets", title: "Planets" },
+    settings: { cellSize: 4, gravity: 1 },
+    worldSize: { w: 1200, h: 800 },
+    terrain: [big, small].map(({ x, y, radius }) => ({
+      shape: { type: "circle", cx: x, cy: y, r: radius },
+      materialId: "earth",
+    })),
+    spawns: [{ x: 400, y: 240 }],
+    drops: [],
+    collectibles: [],
+    bounds: { x: 0, y: 0, w: 1200, h: 800 },
+  });
+  // Space is open on every side of a planet level.
+  const space = { x: -4000, y: -4000, w: 9000, h: 9000 };
+  const around = worldOf(grid, { tunables: round, killZone: space });
+  const under = { x: big.x, y: big.y + big.radius, down: { x: 0, y: -1 } };
+  const jump = { ...STILL, jumpSpeed: tunables.player.jumpSpeed, jumpHold: FULL_JUMP_HOLD };
+
+  it("should come down where it stood when it jumps on the underside of a lone planet", () => {
+    const start = { ...under, vx: 0, vy: 0, grounded: true };
+    const lone = { ...tunables, world: { ...world, sources: [big] } };
+    const end = forecastMove(start, jump, { world: { ...around, tunables: lone }, watch });
+    expect(end.lethal).toBe(false);
+    expect(end.span.maxY).toBeGreaterThan(under.y + 100);
+    expect(Math.hypot(end.x - under.x, end.y - under.y)).toBeLessThan(80);
+    expect(end.down.y).toBeLessThan(-0.8);
+  });
+
+  it("should call a fall into a drain lethal and one just past it a near miss", () => {
+    /** From the edge of the hole, let go or thrown away from it. */
+    const fromEdge = (vy: number) =>
+      forecastMove(
+        { x: drain.x - 30, y: drain.y, down: { x: 1, y: 0 }, vx: 0, vy, grounded: false },
+        STILL,
+        { world: around, watch }
+      );
+    expect(fromEdge(0).lethal).toBe(true);
+    expect(fromEdge(-1200)).toMatchObject({ lethal: false, nearMiss: true });
+  });
+
+  it("should find a way from one planet's underside to the top of the other", () => {
+    const source = { terrain: grid, killZone: space, tunables: round, resets: [] };
+    let map = routeMapOf({ ...source, timeSeconds: 0 });
+    for (let step = 1; step < 900; step += 1) map = routeMapOf({ ...source, timeSeconds: step });
+    const goal = { at: { x: small.x, y: small.y - small.radius - 14 }, touch: true };
+    const seconds = routeTo(map, goal).from({ x: under.x, y: under.y, part: -1 });
+    expect(seconds).not.toBeNull();
+    expect(seconds!).toBeLessThan(6);
+  });
+
+  it("should read nearly the round's own pull off its table", () => {
+    for (let i = 0; i < 200; i += 1) {
+      const at = { x: (i * 197) % 1200, y: (i * 89) % 800 };
+      const [exact, read] = [downAt(world, at), pullAt(world, at)];
+      const isOnGround = [big, small].some(
+        ({ x, y, radius }) => Math.hypot(at.x - x, at.y - y) < radius
+      );
+      // Where pulls cancel the way down turns within a few units.
+      if (isOnGround || exact.strength < 0.2 * tunables.world.gravity) continue;
+      expect(exact.x * read.x + exact.y * read.y).toBeGreaterThan(0.98);
+    }
+  });
+
+  it("should tell where a drop lands around a planet, and that one goes down the drain", () => {
+    const landed = landingBelow(grid, { x: 150, y: 400 }, world);
+    expect(landed!.x).toBeGreaterThan(big.x - big.radius - 8);
+    expect(landed!.y).toBeCloseTo(400, -2);
+    expect(landingBelow(grid, { x: drain.x, y: drain.y + 50 }, world)).toBeNull();
   });
 });

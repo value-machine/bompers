@@ -42,9 +42,11 @@ A computer player. `botInput(view, slot, memory)` returns the `PlayerInput` a pe
 - Rivals are seen late; its own blob, the ground, crates, orbs and rockets' positions are read fresh, and a rocket counts only once it has flown for a reaction time (bot-brain D6).
 - It never holds respawn, so the soak sees stuck states instead of having them cleaned up (bot-brain D8).
 - It jumps whenever a person could: on the ground and while jump grace runs, so also off a ball or kart it rests on (ball-standing).
+- Around planets it is the same brain (planet-gravity D28): distances to a rival are measured round the ground, as far as the two can still see each other, and where a crate or bomb lands follows the pull. It weighs its moves over six steps instead of four, from the step after it chose where to go.
 
 ## Known limits
 
+- On planets it still aims rockets straight, while they bend: a later lap (planet-gravity 5b). Until then planet levels stay people-only in the lobby.
 - It learns of a ball or kart only by running into it: a run that moved it less than 4 units since the last decision is blocked, and it jumps over, also off a ball it rests on. It never drives, and never rolls on purpose.
 - A pickup it gets no closer to for 1.6 s (longer where moving parts go round) it gives up on, and wanders for a moment.
 - It never crouches, though a crouch takes no damage from a one-chunk hit, and never rocket-jumps.

@@ -9,7 +9,6 @@ import { chooseGoal } from "@/features/bots/services/botGoals";
 import {
   DETOUR_KEY,
   NO_WAY_COST,
-  THINKING_STEPS,
   canJump,
   chosenMove,
   climbOn,
@@ -17,11 +16,13 @@ import {
   jumpOver,
   startThinking,
   think,
+  thinkingSteps,
 } from "@/features/bots/services/botMoves";
 import { noticedSighting, rememberSighting } from "@/features/bots/services/botPerception";
 import { selfIn, type BotSelf, type BotView } from "@/features/bots/services/botView";
 import {
   footingAt,
+  hasPlanets,
   landingBelow,
   noteThinking,
   routeMapOf,
@@ -100,8 +101,13 @@ function changeMood(memory: BotMemory, { view, dice }: Turn): BotMemory {
 
 /** A random place in the level to walk toward for a while. */
 function startDetour(memory: BotMemory, { view, dice, self }: Turn): BotMemory {
-  const { x, w } = view.arena.level.bounds;
-  const at = { x: dice.between(x, x + w), y: self.player.y - dice.between(0, 200) };
+  const { x, y, w, h } = view.arena.level.bounds;
+  const isRound = hasPlanets(view.tunables.world);
+  const at = {
+    x: dice.between(x, x + w),
+    // Around planets the way there may be down as well as up.
+    y: isRound ? dice.between(y, y + h) : self.player.y - dice.between(0, 200),
+  };
   const until = view.timeSeconds + dice.between(DETOUR_SECONDS.min, DETOUR_SECONDS.max);
   return { ...memory, detour: { at, until }, bestCost: Infinity, bestCostAt: until };
 }
@@ -137,7 +143,9 @@ function trackProgress(
 /** The detour it is on, until its time is over or it is there. */
 function currentDetour({ detour }: BotMemory, { view, self }: Turn): BotMemory["detour"] {
   if (!detour || view.timeSeconds >= detour.until) return null;
-  return Math.abs(detour.at.x - self.player.x) < DETOUR_ARRIVED ? null : detour;
+  const [dx, dy] = [detour.at.x - self.player.x, detour.at.y - self.player.y];
+  const left = hasPlanets(view.tunables.world) ? Math.hypot(dx, dy) : Math.abs(dx);
+  return left < DETOUR_ARRIVED ? null : detour;
 }
 
 /**
@@ -161,10 +169,12 @@ function getPast(memory: BotMemory, { view, self, dice }: Turn): BotMove | null 
 function secondsTo(goal: BotGoal, { view, self, map }: Turn): number {
   const { player } = self;
   const { terrain } = view.arena;
-  const below = player.grounded ? player : (landingBelow(terrain, player) ?? player);
+  const below = player.grounded
+    ? player
+    : (landingBelow(terrain, player, view.tunables.world) ?? player);
   const way = routeTo(map, goal).from(footingAt(terrain, below));
   if (way !== null) return way;
-  return travelSeconds(hurtCenter(player), goal.at, view.tunables.player.runSpeed) + NO_WAY_COST;
+  return travelSeconds(hurtCenter(player), goal.at, view.tunables) + NO_WAY_COST;
 }
 
 /** A headbutt it can follow with another (it touched a reset) is flown out first. */
@@ -183,8 +193,9 @@ const THINKING_TURNS = 3;
 function mayThink(memory: BotMemory, { view, self }: Turn): boolean {
   if (!self.player.grounded) return view.timeSeconds >= memory.nextDecisionAt;
   const { stepHz } = view.tunables.sim;
-  const round = THINKING_STEPS * THINKING_TURNS;
-  const turn = (self.player.slot % THINKING_TURNS) * THINKING_STEPS;
+  const steps = thinkingSteps(view);
+  const round = steps * THINKING_TURNS;
+  const turn = (self.player.slot % THINKING_TURNS) * steps;
   const isDue = view.timeSeconds >= memory.nextDecisionAt - round / stepHz / 2;
   return isDue && Math.round(view.timeSeconds * stepHz) % round === turn;
 }
@@ -231,7 +242,9 @@ function decide(memory: BotMemory, turn: Turn, engaged: boolean): BotMemory {
   if (climb) return { ...memory, thought: null, move: climb };
   const canStart = !memory.thought && mayThink(memory, turn) && !isFlyingOn(turn);
   const next = canStart ? startDecision(memory, turn, engaged) : memory;
-  return next.thought ? goOnThinking(next, next.thought, turn) : next;
+  // Around planets choosing where to go is a step's work of its own.
+  const isStarting = canStart && hasPlanets(turn.view.tunables.world);
+  return next.thought && !isStarting ? goOnThinking(next, next.thought, turn) : next;
 }
 
 /** Jumps for a rocket it has noticed coming at it, if its skill lets it; decided once per rocket. */

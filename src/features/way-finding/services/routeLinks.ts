@@ -6,15 +6,18 @@ import { forecastMove } from "@/features/way-finding/services/moveForecast";
 import {
   NEAR_MISS_COST,
   STILL,
+  aimedOn,
   airDivePlans,
   airPlans,
   jumpPlans,
 } from "@/features/way-finding/services/movePlans";
 import { partsNear, sweepOf } from "@/features/way-finding/services/partForecast";
+import { hasPlanets } from "@/features/way-finding/services/planetGround";
 import {
   COLUMN,
+  SAME_LEVEL,
   arrivalOf,
-  placesAt,
+  placeBeside,
   type Place,
   type RouteMap,
 } from "@/features/way-finding/services/routePlaces";
@@ -56,7 +59,9 @@ class LinkBook {
   box: SampleBox | null = null;
   constructor(
     private readonly from: number,
-    private readonly cellSize: number
+    private readonly cellSize: number,
+    /** Samples looked at below the feet: around planets a body's head may be there. */
+    private readonly below: number
   ) {}
 
   add(to: number | null, cost: number): void {
@@ -72,7 +77,7 @@ class LinkBook {
       minX: Math.min(box?.minX ?? Infinity, at(span.minX) - 6),
       minY: Math.min(box?.minY ?? Infinity, at(span.minY) - 10),
       maxX: Math.max(box?.maxX ?? -Infinity, at(span.maxX) + 6),
-      maxY: Math.max(box?.maxY ?? -Infinity, at(span.maxY) + 4),
+      maxY: Math.max(box?.maxY ?? -Infinity, at(span.maxY) + this.below),
     };
   }
 }
@@ -102,9 +107,8 @@ const AIR_DIVE_WAITS = [0, 0.18] as const;
 
 /** A run-up to the move: there is ground behind the place to run on. */
 function runUp(map: RouteMap, place: Place, moveX: number): number {
-  const behind = { x: place.x - Math.sign(moveX) * COLUMN, y: place.y, part: place.part };
-  const hasGround = placesAt(map, behind).some((index) => map.places[index]!.x === behind.x);
-  return hasGround ? moveX * map.tunables.player.runSpeed : 0;
+  const behind = placeBeside(map, place, { side: -Math.sign(moveX), step: SAME_LEVEL });
+  return moveX !== 0 && behind !== null ? moveX * map.tunables.player.runSpeed : 0;
 }
 
 const walkOff = (moveX: number): PlanChoice => ({
@@ -115,15 +119,8 @@ const walkOff = (moveX: number): PlanChoice => ({
 /** Walks to the neighbours, and the sides that have none. */
 function linkNeighbours(map: RouteMap, place: Place, book: LinkBook): number[] {
   return [-1, 1].filter((side) => {
-    const next = map.places.findIndex(
-      (other) =>
-        other.alive &&
-        !other.reset &&
-        other.part === place.part &&
-        other.x === place.x + side * COLUMN &&
-        Math.abs(other.y - place.y) <= WALK_STEP
-    );
-    if (next < 0) return true;
+    const next = placeBeside(map, place, { side, step: WALK_STEP });
+    if (next === null) return true;
     book.add(next, COLUMN / map.tunables.player.runSpeed);
     return false;
   });
@@ -135,7 +132,8 @@ interface Flight extends PlanChoice {
 
 /** Moves off static ground, moving parts left out. */
 function flightsFrom(map: RouteMap, place: Place, openSides: readonly number[]): Flight[] {
-  const feet = { x: place.x, y: place.y, vx: 0, vy: 0, grounded: true };
+  const { x, y, down } = place;
+  const feet = { x, y, down, vx: 0, vy: 0, grounded: true };
   const plans = [
     ...openSides.map(walkOff),
     ...jumpPlans(feet, { tunables: map.tunables, resets: map.resets, dive: true }),
@@ -269,7 +267,7 @@ function* searchFrom(map: RouteMap, place: Place, book: LinkBook): Generator<voi
     const choices = [...AIR_DIVE_WAITS.flatMap(airDivePlans), ...airPlans];
     yield* linkFlights(
       map,
-      choices.map((choice) => ({ ...choice, start: state })),
+      aimedOn(place.down, choices).map((choice) => ({ ...choice, start: state })),
       book
     );
     return;
@@ -289,7 +287,7 @@ export function* linkPlace(map: RouteMap, index: number): Generator<void> {
   if (!place.alive) return;
   const { terrain } = map;
   const shape = terrain.shapeVersion;
-  const book = new LinkBook(index, terrain.cellSize);
+  const book = new LinkBook(index, terrain.cellSize, hasPlanets(map.tunables.world) ? 10 : 4);
   yield* searchFrom(map, place, book);
   // The terrain changed meanwhile: these links are stale already, the look-over picks them up.
   const isFresh = shape === terrain.shapeVersion && book.box !== null;

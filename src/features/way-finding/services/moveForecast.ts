@@ -1,7 +1,13 @@
 import type { Rect, Vec2 } from "@/shared/types/gameGeometry.types";
 import { fallSpeed } from "@/shared/utils/dropMotion";
+import { fromBody, isUpright, toBody } from "@/shared/utils/localDown";
+import { UPRIGHT, distanceToDrain, hasPlanets } from "@/features/way-finding/services/planetGround";
 import {
   DT,
+  downOf,
+  enterFrame,
+  leaveFrame,
+  middleOf,
   blockedSide,
   feetOn,
   solidAt,
@@ -30,7 +36,8 @@ import type {
  * like a player's feel for a jump, not a second controller: it knows running, jumping, falling,
  * wall jumps, a headbutt's straight flight, headbutt resets, walls, slopes and where moving parts
  * will be, and nothing about blobs, balls or rolls. It reads the terrain as it is now, so a
- * blown-out hole is an edge like any other.
+ * blown-out hole is an edge like any other. Around planets each step is made as the body itself
+ * sees it (`enterFrame`), so everything here is told for a body that stands upright.
  * Second copy (code-style F2) of the controller's running and falling in
  * `features/player/services/playerController.ts`, on purpose coarse: never move a real blob with it.
  */
@@ -53,6 +60,12 @@ export const CLIMB_BELOW_RISE = 260;
 
 const MAX_CLIMBS = 8;
 
+/** Getting past a drain's hole by less than this is luck, world units. */
+const DRAIN_MARGIN = 40;
+
+/** A headbutt off the ground that points into round ground by less (sine) goes along it, as in the game. */
+const SKIM_SIN = 0.5;
+
 /** Share of its steering a blob has: little while it recovers from a headbutt. */
 function steering({ body, plan, world }: Run): number {
   if (!plan.dive) return 1;
@@ -61,14 +74,20 @@ function steering({ body, plan, world }: Run): number {
   return since >= 0 && since < recoverySeconds ? recoverySteerScale : 1;
 }
 
+/** How hard it is pulled where it is. */
+const gravityOf = ({ frame, world }: Run): number =>
+  frame?.down.strength ?? world.tunables.world.gravity;
+
 function accelerate(run: Run, moveX: number): void {
   const { body, world } = run;
   const p = world.tunables.player;
   const target = moveX * p.runSpeed * (1 - world.chill);
   const reversing = target !== 0 && body.vx * target < 0;
+  // In the air it steers as strongly as it is pulled there.
+  const pullShare = body.grounded ? 1 : gravityOf(run) / world.tunables.world.gravity;
   const push = body.grounded ? p.groundAccel : p.airAccel;
   const brake = body.grounded ? p.groundDecel : p.airDecel;
-  const rate = reversing ? p.turnAccel : target === 0 ? brake : push;
+  const rate = target === 0 ? brake : (reversing ? p.turnAccel : push) * pullShare;
   const change = rate * (body.grounded ? world.grip : steering(run)) * DT;
   body.vx += Math.max(-change, Math.min(change, target - body.vx));
 }
@@ -142,7 +161,13 @@ function rise(run: Run, dy: number): boolean {
 
 /** One step through the air: walls stop it sideways, ceilings upward, ground lands it. */
 function fly(run: Run): void {
-  const by = { x: run.body.vx * DT, y: run.body.vy * DT };
+  const { body, frame } = run;
+  if (frame?.isClear) {
+    body.x += body.vx * DT;
+    body.y += body.vy * DT;
+    return;
+  }
+  const by = { x: body.vx * DT, y: body.vy * DT };
   const parts = Math.max(1, Math.ceil(Math.max(Math.abs(by.x), Math.abs(by.y)) / 6));
   let isFree = true;
   for (let i = 0; i < parts; i += 1) {
@@ -157,9 +182,18 @@ function fall(run: Run): void {
   if (body.vy < 0 && plan.jumpSpeed > 0 && body.climbs === 0 && cutsNow) {
     body.vy *= world.tunables.player.jumpCutMultiplier;
   }
-  const { gravity, maxFallSpeed } = world.tunables.world;
-  body.vy = fallSpeed(body.vy, { gravity: gravity * (1 + world.chill), maxFallSpeed }, DT);
+  const { maxFallSpeed } = world.tunables.world;
+  const gravity = gravityOf(run) * (1 + world.chill);
+  body.vy = fallSpeed(body.vy, { gravity, maxFallSpeed }, DT);
   fly(run);
+}
+
+/** The world direction a headbutt that starts now flies in. */
+function diveWayOf(run: Run, aim: Vec2): Vec2 {
+  const down = downOf(run);
+  if (!run.body.grounded || isUpright(down)) return aim;
+  const { x, y } = toBody(down, aim);
+  return y > 0 && y < SKIM_SIN ? fromBody(down, { x: Math.sign(x), y: 0 }) : aim;
 }
 
 /** The headbutt's straight flight: true while it owns the body. */
@@ -170,8 +204,9 @@ function dive(run: Run): boolean {
   const since = body.time - plan.dive.after;
   if (since < 0 || since >= d.windupSeconds + d.travelSeconds) return false;
   run.diveSpent = true;
+  run.diveWay ??= diveWayOf(run, plan.dive.direction);
   if (since < d.windupSeconds) return true;
-  const { x, y } = plan.dive.direction;
+  const { x, y } = toBody(downOf(run), run.diveWay);
   const speed = { vx: x * d.launchSpeed, vy: y * d.launchSpeed };
   Object.assign(body, speed, { grounded: false, riding: -1 });
   fly(run);
@@ -192,14 +227,34 @@ function touchReset(run: Run): void {
   const { body, plan, world } = run;
   if (body.grounded) run.diveSpent = false;
   if (!run.diveSpent || run.reset) return;
-  const middle = body.y - world.tunables.player.height / 2;
-  const hit = world.resets.find(({ x, y }) => Math.hypot(body.x - x, middle - y) < TOUCH_DISTANCE);
+  const middle = middleOf(run);
+  const hit = world.resets.find(
+    ({ x, y }) => Math.hypot(middle.x - x, middle.y - y) < TOUCH_DISTANCE
+  );
   if (!hit) return;
   const { windupSeconds, travelSeconds, recoverySeconds } = world.tunables.dive;
   const diveEnds = plan.dive
     ? plan.dive.after + windupSeconds + travelSeconds + recoverySeconds
     : 0;
   run.reset = { id: hit.id, readyAt: Math.max(body.time, diveEnds) };
+}
+
+/** Runs, falls or flies on for one step. */
+function moveBody(run: Run, steers: boolean): void {
+  if (dive(run)) return;
+  accelerate(run, steers ? run.body.moveX : 0);
+  if (run.body.grounded) walk(run);
+  else fall(run);
+}
+
+/** The step around planets, and how near a drain it came. */
+function moveAroundPlanets(run: Run, steers: boolean): void {
+  enterFrame(run);
+  moveBody(run, steers);
+  leaveFrame(run);
+  const gap = distanceToDrain(run.world.tunables.world, middleOf(run));
+  run.drained ||= gap < 0;
+  run.nearDrain ||= gap < DRAIN_MARGIN;
 }
 
 /** One step of the move. */
@@ -210,11 +265,8 @@ function advance(run: Run, steers: boolean): void {
     body.moveX = -body.moveX;
     body.turnsAt = Infinity;
   }
-  if (!dive(run)) {
-    accelerate(run, steers ? body.moveX : 0);
-    if (body.grounded) walk(run);
-    else fall(run);
-  }
+  if (hasPlanets(run.world.tunables.world)) moveAroundPlanets(run, steers);
+  else moveBody(run, steers);
   body.time += DT;
   if (body.grounded && body.time > run.landsAfter && !run.landed) {
     run.landed = true;
@@ -223,10 +275,21 @@ function advance(run: Run, steers: boolean): void {
   if (run.world.resets.length > 0) touchReset(run);
 }
 
+const startDown = ({ down = UPRIGHT }: ForecastStart): Vec2 => down;
+
 function startRun(start: ForecastStart, plan: MovePlan, world: ForecastWorld): Run {
   const poses = posesAt(world, 1);
   const run: Run = {
-    body: { ...start, time: 0, moveX: plan.moveX, climbs: 0, turnsAt: Infinity, riding: -1 },
+    body: {
+      ...start,
+      down: startDown(start),
+      time: 0,
+      moveX: plan.moveX,
+      climbs: 0,
+      turnsAt: Infinity,
+      riding: -1,
+    },
+    frame: null,
     plan,
     world,
     poses,
@@ -238,6 +301,9 @@ function startRun(start: ForecastStart, plan: MovePlan, world: ForecastWorld): R
     landed: false,
     landing: null,
     crushed: false,
+    drained: false,
+    nearDrain: false,
+    diveWay: null,
     diveSpent: start.diveSpent ?? false,
     reset: null,
   };
@@ -266,15 +332,24 @@ function widen(span: Forecast["span"], { x, y }: Vec2): void {
   if (y > span.maxY) span.maxY = y;
 }
 
-const startOf = ({ x, y, vx, vy, grounded }: Body): ForecastStart => ({ x, y, vx, vy, grounded });
+const startOf = ({ x, y, down, vx, vy, grounded }: Body): ForecastStart => ({
+  x,
+  y,
+  down,
+  vx,
+  vy,
+  grounded,
+});
 
 /** Ground must reach this far back toward where a flight came from, world units. */
 const LANDING_MARGIN = 26;
 /** How far below its landing the ground may lie there (a slope, a step). */
 const LANDING_DROP = 40;
 
-/** It landed, and right behind it there is nothing: the forecast is not that exact. */
+/** It got past a drain, or landed with nothing right behind it: the forecast is not that exact. */
 function isNearMiss(run: Run, from: ForecastStart): boolean {
+  // Round ground has no edge to miss.
+  if (hasPlanets(run.world.tunables.world)) return run.nearDrain;
   const { body, flight, landing } = run;
   if (!flight || !landing || body.riding >= 0) return false;
   const way = Math.sign(landing.x - from.x);
@@ -305,16 +380,20 @@ const goesOn = ({ body, reset }: Run): boolean =>
   reset !== null && !body.grounded && body.time >= reset.readyAt;
 
 const isOver = (run: Run): boolean =>
-  run.body.time >= MAX_SECONDS || run.crushed || isOut(run.body, run.world.killZone) || goesOn(run);
+  run.body.time >= MAX_SECONDS ||
+  run.crushed ||
+  run.drained ||
+  isOut(run.body, run.world.killZone) ||
+  goesOn(run);
 
 function outcomeOf(run: Run, rest: Rest | null): Pick<Forecast, "lethal" | "reset" | "footing"> {
   const { body } = run;
   if (rest) return { lethal: false, reset: null, footing: rest.footing };
   const reset =
-    !run.crushed && goesOn(run)
+    !run.crushed && !run.drained && goesOn(run)
       ? { id: run.reset!.id, state: { ...startOf(body), diveSpent: false } }
       : null;
-  const lethal = run.crushed || (!body.grounded && !reset);
+  const lethal = run.crushed || run.drained || (!body.grounded && !reset);
   return { lethal, reset, footing: footingOf(run) };
 }
 
@@ -350,7 +429,6 @@ export function forecastMove(
   plan: MovePlan,
   { world, watch }: { world: ForecastWorld; watch: Vec2 }
 ): Forecast {
-  const half = world.tunables.player.height / 2;
   const run = startRun(start, plan, world);
   const span = { minX: start.x, minY: start.y, maxX: start.x, maxY: start.y };
   let seconds = 0;
@@ -358,12 +436,14 @@ export function forecastMove(
   const rest = runOut(run, (body, steers) => {
     widen(span, body);
     if (steers) seconds = body.time;
-    const distance = Math.hypot(body.x - watch.x, body.y - half - watch.y);
+    const middle = middleOf(run);
+    const distance = Math.hypot(middle.x - watch.x, middle.y - watch.y);
     if (distance < nearest.distance) Object.assign(nearest, { distance, atSeconds: body.time });
   });
   widen(span, run.body);
   const { x, y } = rest ?? run.body;
+  const { down } = run.body;
   const crushedLater = rest !== null && run.crushed;
   const nearMiss = isNearMiss(run, start);
-  return { x, y, ...outcomeOf(run, rest), crushedLater, nearMiss, seconds, nearest, span };
+  return { x, y, down, ...outcomeOf(run, rest), crushedLater, nearMiss, seconds, nearest, span };
 }
