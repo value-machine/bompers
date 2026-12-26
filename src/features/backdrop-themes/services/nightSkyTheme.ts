@@ -9,13 +9,15 @@ export const NIGHT_SKY_THEME: BackdropTheme = {
   label: "Night sky",
   description: "Violet night sky, a cream moon, twinkling stars, dark hills.",
   sky: NIGHT.sky,
-  disc: {
-    kind: "moon",
-    color: NIGHT.moon,
-    craterColor: NIGHT.moonCrater,
-    at: { x: 0.8, y: 0.18 },
-    radius: 44,
-  },
+  discs: [
+    {
+      kind: "moon",
+      color: NIGHT.moon,
+      craterColor: NIGHT.moonCrater,
+      at: { x: 0.8, y: 0.18 },
+      radius: 44,
+    },
+  ],
   ceiling: null,
   far: {
     shape: "hills",

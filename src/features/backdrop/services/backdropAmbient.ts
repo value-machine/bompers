@@ -36,8 +36,9 @@ export interface AmbientView {
 export interface AmbientScreen {
   width: number;
   height: number;
-  /** Camera x in screen px (centre × zoom); particles drift with it at their own parallax. */
+  /** Camera place in screen px (centre × zoom); particles drift with it at their own parallax. */
   cameraX: number;
+  cameraY: number;
   nowMs: number;
 }
 
@@ -45,6 +46,8 @@ const DOT_RADIUS = 4;
 /** Stars stay in the upper part of the sky. */
 const STAR_BAND = 0.6;
 const LOOK = {
+  // Three depths, the nearest moving most.
+  starfield: { parallax: 0.025, speed: 0, radius: 0.32 },
   stars: { parallax: 0.05, speed: 0, radius: 0.35 },
   snow: { parallax: 0.3, speed: 22, radius: 0.55 },
   embers: { parallax: 0.25, speed: 0.1, radius: 0.45 },
@@ -63,6 +66,18 @@ export function ambientSeeds(count: number, seed: number): AmbientSeed[] {
   }));
 }
 
+/**
+ * Stars spread evenly over all of the sky instead of at random, as on the owner's options page
+ * (planet-gravity D32): `size` is one of three depths, `phase` how bright it is.
+ */
+export const starfieldSeeds = (count: number): AmbientSeed[] =>
+  Array.from({ length: count }, (_, i) => ({
+    x: ((i * 397) % 1000) / 1000,
+    y: ((i * 271) % 760) / 760,
+    size: 1 + (i % 3) * 0.7,
+    phase: 0.35 + (i % 5) * 0.13,
+  }));
+
 /** Where one particle is at this moment (screen px). */
 export function ambientPose(
   kind: BackdropAmbientKind,
@@ -79,6 +94,15 @@ export function ambientPose(
       x: wrap(seed.x * width - cameraX * look.parallax, width),
       y: seed.y * height * STAR_BAND,
       alpha: 0.45 + 0.55 * twinkle,
+      scale,
+    };
+  }
+  if (kind === "starfield") {
+    const shift = look.parallax * seed.size;
+    return {
+      x: wrap(seed.x * width - cameraX * shift, width),
+      y: wrap(seed.y * height - screen.cameraY * shift, height),
+      alpha: seed.phase,
       scale,
     };
   }
@@ -121,7 +145,10 @@ export function createAmbientView(renderer: Renderer, ambient: BackdropAmbient):
   const texture = renderer.generateTexture({ target: dot, antialias: true });
   dot.destroy();
   const layer = new Container({ label: "ambient" });
-  const seeds = ambientSeeds(ambient.count, ambient.count * 97 + ambient.kind.length);
+  const seeds =
+    ambient.kind === "starfield"
+      ? starfieldSeeds(ambient.count)
+      : ambientSeeds(ambient.count, ambient.count * 97 + ambient.kind.length);
   const sprites = seeds.map((_, i) => {
     const sprite = new Sprite({
       texture,

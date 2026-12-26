@@ -465,6 +465,15 @@
         "top": "#5a4a9a",
         "bottom": "#ffc9a0"
       }
+    },
+    {
+      "id": "open-space",
+      "label": "Open space",
+      "description": "Deep violet space with stars all around, a far ringed planet and no ground.",
+      "sky": {
+        "top": "#120f33",
+        "bottom": "#33246b"
+      }
     }
   ]
 }

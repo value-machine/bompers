@@ -34,7 +34,7 @@ describe("backdrop textures", () => {
   });
 
   it("should leave no texture behind when a round's backdrop is destroyed", () => {
-    for (const id of ["meadow", "snowy-peaks", "lava-cave", "night-sky"]) {
+    for (const id of ["meadow", "snowy-peaks", "lava-cave", "night-sky", "open-space"]) {
       const { renderer, live } = bakingRenderer();
       const view = createBackdropView(renderer, resolveBackdropTheme(id));
       const sky = view.sky.texture.source;
@@ -54,13 +54,23 @@ describe("backdrop textures", () => {
     stage.addChild(view.root, new Container());
     syncBackdropView(view, FRAME);
     const before = live();
-    const placed = { x: view.far.top.x, y: view.far.top.y, width: view.far.top.width };
+    const placed = { x: view.far!.top.x, y: view.far!.top.y, width: view.far!.top.width };
 
     const fresh = rebakeBackdropView(renderer, view);
 
     expect(stage.children[0]).toBe(fresh.root);
     expect(stage.children).toHaveLength(2);
     expect(live()).toBe(before);
-    expect({ x: fresh.far.top.x, y: fresh.far.top.y, width: fresh.far.top.width }).toEqual(placed);
+    expect({ x: fresh.far!.top.x, y: fresh.far!.top.y, width: fresh.far!.top.width }).toEqual(
+      placed
+    );
+  });
+
+  it("should fill the whole screen with sky when a theme has no ground", () => {
+    const { renderer } = bakingRenderer();
+    const view = createBackdropView(renderer, resolveBackdropTheme("open-space"));
+    syncBackdropView(view, FRAME);
+    expect(view.near).toBeNull();
+    expect(view.sky.height).toBe(FRAME.viewport.height);
   });
 });

@@ -9,7 +9,7 @@ export const LAVA_CAVE_THEME: BackdropTheme = {
   label: "Lava cave",
   description: "Dark cave glowing orange from below, stalactites, rock spires, rising embers.",
   sky: LAVA.sky,
-  disc: null,
+  discs: [],
   ceiling: { color: LAVA.ceiling, period: 600, depth: 120, parallax: 0.15 },
   far: {
     shape: "spires",

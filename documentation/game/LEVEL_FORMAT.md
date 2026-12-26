@@ -194,6 +194,7 @@ At least one `terrain` shape is required.
 | theme | `snowy-peaks` | Snowy peaks | Pale winter sky, snow-capped mountains, slow falling snow. |
 | theme | `underwater` | Underwater | Sunlit water fading to deep blue, rocks and kelp, bubbles rising. |
 | theme | `city-rooftops` | City rooftops | Dusk over a skyline with lit windows, pink clouds, chimneys up close. |
+| theme | `open-space` | Open space | Deep violet space with stars all around, a far ringed planet and no ground. |
 <!-- level-kit:catalog-ids:end -->
 
 ## 7. Validation
@@ -330,7 +331,7 @@ A `<circle data-role="gravity" cx cy r data-pull>` pulls bodies toward its centr
 - **Balls** fly freely and are slowed a little (`physicsObjects.planetAirDrag`), so even the hardest hit ends on the ground.
 - **Rockets** keep their speed and bend toward the pull (owner, D4; `combat.rocket.planetBend`); a homing missile on a target steers for itself. Every rocket still ends after its lifetime.
 - **Karts** are left out with W27: they only drive where down is down the page.
-- **Computers** cannot be picked with such a level.
+- **Computers** play planet levels like any other: they find their way round and between planets and keep clear of the drain (planet-gravity D28).
 - **Engine mapping:** `LevelDefinition.gravitySources[]` = `{ x, y, radius, pull }`; the match puts them into `tunables.world.sources`, and `downAt` (`src/shared/utils/localDown.ts`) is the one reader.
 
 ```html

@@ -9,7 +9,7 @@ export const CITY_ROOFTOPS_THEME: BackdropTheme = {
   label: "City rooftops",
   description: "Dusk over a skyline with lit windows, pink clouds, chimneys up close.",
   sky: CITY.sky,
-  disc: { kind: "sun", color: CITY.sun, at: { x: 0.28, y: 0.4 }, radius: 64 },
+  discs: [{ kind: "sun", color: CITY.sun, at: { x: 0.28, y: 0.4 }, radius: 64 }],
   ceiling: null,
   far: {
     shape: "skyline",

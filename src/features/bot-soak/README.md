@@ -131,3 +131,5 @@ Before (bots that thought down is down the page) → after, per round:
 Let go 100 units from the drain, 24 times per skill, they got away 22 / 23 / 21 times (before 21 / 18 / 12).
 
 Every bot spent at least 5 % of every round on each planet (before, some never saw one of the three). Normal (0.5) beat Easy (0.2) in 14 of 24 duels and lost 8.
+
+**Planet Hop**, the lobby's first planet level, against the bar (planet-gravity D33), 12 rounds per skill, seeds 2101–2112: damage 25.0 / 32.3 / 38.6, weapon pickups 22.6 / 22.5 / 22.8, falls alone 0.5 / 0.5 / 0.3, nobody stuck or lost. Skill 0.2 missed the 26 damage, so 48 more rounds were fixed beforehand (seeds 2201–2248): 28.1; all 60 together 27.5, standard error 0.65. Time on the three planets, big to small: about 48 / 31 / 21 %.

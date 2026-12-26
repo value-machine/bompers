@@ -7,7 +7,7 @@ export const MEADOW_THEME: BackdropTheme = {
   label: "Sunny meadow",
   description: "Sunny sky, drifting clouds, soft green hills (the default).",
   sky: GAME_PALETTE.sky,
-  disc: { kind: "sun", color: GAME_PALETTE.backdrop.sun, at: { x: 0.82, y: 0.16 }, radius: 56 },
+  discs: [{ kind: "sun", color: GAME_PALETTE.backdrop.sun, at: { x: 0.82, y: 0.16 }, radius: 56 }],
   ceiling: null,
   far: {
     shape: "hills",

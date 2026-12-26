@@ -106,6 +106,7 @@ Link the preview kit in `<head>` (works offline without it):
 | theme | `snowy-peaks` | Snowy peaks | Pale winter sky, snow-capped mountains, slow falling snow. |
 | theme | `underwater` | Underwater | Sunlit water fading to deep blue, rocks and kelp, bubbles rising. |
 | theme | `city-rooftops` | City rooftops | Dusk over a skyline with lit windows, pink clouds, chimneys up close. |
+| theme | `open-space` | Open space | Deep violet space with stars all around, a far ringed planet and no ground. |
 <!-- level-kit:catalog-ids:end -->
 
 ## Minimal valid level
