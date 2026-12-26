@@ -42,16 +42,23 @@ export interface BackdropCeiling {
 }
 
 export interface BackdropDisc {
-  kind: "sun" | "moon";
+  /** `far-planet`: a ball with a shaded side; `ringed-planet`: the same with a ring round it. */
+  kind: "sun" | "moon" | "far-planet" | "ringed-planet";
   color: number;
   /** Moon craters. */
   craterColor?: number;
+  /** The far side of a planet, and its ring. */
+  shadeColor?: number;
+  ringColor?: number;
   /** Centre as fractions of the screen. */
   at: { x: number; y: number };
   radius: number;
+  /** How much it moves with the camera; left out = it stands still. */
+  parallax?: number;
 }
 
-export type BackdropAmbientKind = "stars" | "snow" | "embers" | "bubbles";
+/** `stars` twinkle in the upper sky; a `starfield` fills all of it, near stars moving more. */
+export type BackdropAmbientKind = "stars" | "starfield" | "snow" | "embers" | "bubbles";
 
 /** Screen-space particles, drawn behind the world (never over players). */
 export interface BackdropAmbient {
@@ -67,10 +74,12 @@ export interface BackdropTheme {
   /** One line for the level prompt and the kit catalog. */
   description: string;
   sky: { top: number; bottom: number };
-  disc: BackdropDisc | null;
+  /** Sun, moon or far planets, back to front. */
+  discs: readonly BackdropDisc[];
   ceiling: BackdropCeiling | null;
-  far: BackdropBand;
-  near: BackdropBand;
+  /** Distant ground; null = there is none (open space). */
+  far: BackdropBand | null;
+  near: BackdropBand | null;
   clouds: { color: number; edge: number } | null;
   ambient: BackdropAmbient | null;
   /**

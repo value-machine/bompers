@@ -94,8 +94,12 @@ export const GAME_PALETTE = {
    * is the lighter cherry where light shows through the candy; never a player hue.
    */
   healthPickup: { body: 0xe8285a, glow: 0xff7f9e, plus: 0xfff4e2 },
-  /** Drain in space (placeholder look, planet-gravity D5). */
-  drain: { hole: 0x1b1030, rim: 0xb58cff },
+  /** Drain in space, the owner's "Dark star" (planet-gravity D32): the ball, its glow, its dust. */
+  drain: {
+    hole: 0x160d28,
+    rim: 0xb58cff,
+    dust: [0xffd43b, 0xfff4e2, 0xfff4e2, 0xff5fa2, 0xfff4e2, 0xfff4e2],
+  },
   /**
    * Falling bomb (owner, bomb-survival-level D9 pick 1A): a candy-dark body with a gloss, a
    * cream fuse with an orange / amber spark, and the bubblegum landing ring (never a player hue).
@@ -157,6 +161,16 @@ export const GAME_PALETTE = {
       roofsNear: 0x5e4683,
       cloud: 0xffd0d6,
       cloudEdge: 0xf3a6b8,
+    },
+    openSpace: {
+      sky: { top: 0x120f33, bottom: 0x33246b },
+      planet: 0x6a57b3,
+      planetShade: 0x54429a,
+      ring: 0x8f7bd0,
+      /** Mostly cream, now and then a pink one. */
+      stars: [
+        0xffb8d6, 0xfff4e2, 0xfff4e2, 0xfff4e2, 0xfff4e2, 0xfff4e2, 0xfff4e2, 0xfff4e2, 0xfff4e2,
+      ],
     },
   },
   /** Ice surface cue: gloss streaks and the inner rim (DESIGN_LANGUAGE § 2). */

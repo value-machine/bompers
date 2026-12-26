@@ -50,3 +50,4 @@ Seams for later work:
 - The level's backdrop theme is a setting, `settings.themeId` (`data-theme`, IDs from `backdrop-themes`); the normaliser drops an unknown ID so the default applies, and the thumbnail draws the theme's sky, disc and far band colour (level-themes D1).
 - The round rule is a setting, `settings.roundRule` (`RoundRule`: `versus` | `survival`, `data-mode`); unset = versus (owner, v0.45.0, bomb-survival-level D2).
 - `gravitySources` (planet-gravity D2): points that pull bodies; with any, gravity no longer points straight down. Read only through `downAt`.
+- The thumbnail draws a level's drains, and no ground for a theme without it (planet-gravity D32).

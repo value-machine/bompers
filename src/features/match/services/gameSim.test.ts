@@ -1247,8 +1247,11 @@ function carryOfOneDirectRocket(game: KnockGame): number | null {
   });
 }
 
+/** Flat levels only: the sweep lines the attacker up and measures the push along the page. */
 const everySpawn = (): { level: LevelDefinition; index: number }[] =>
-  SHIPPED_LEVELS.flatMap((level) => level.spawns.map((_, index) => ({ level, index })));
+  SHIPPED_LEVELS.filter(({ gravitySources }) => !gravitySources?.length).flatMap((level) =>
+    level.spawns.map((_, index) => ({ level, index }))
+  );
 
 describe("gameSim — headbutt vs direct rocket on the shipped levels (bash-matches-rocket lap)", () => {
   it("should push a standing blob as far as a direct rocket hit does when a headbutt hits it", () => {
@@ -2198,9 +2201,14 @@ describe("built-in levels — spawns (fair-credit-respawns D4)", () => {
   it.each(files)("should have ground below every spawn of %s when the round starts", (file) => {
     const parsed = parseLevelFile(readFileSync(path.join("public/levels", file), "utf8"));
     if (!parsed.ok) throw new Error(`${file} does not parse`);
-    const { arena } = createGameState({ level: parsed.level, tunables: DEFAULT_GAME_TUNABLES });
+    const { arena, tunables } = createGameState({
+      level: parsed.level,
+      tunables: DEFAULT_GAME_TUNABLES,
+    });
     const { terrain, level: built } = arena;
-    expect(spawnsOverGround(built.spawns, { terrain, bounds: built.bounds })).toEqual(built.spawns);
+    // Around planets "below" is toward the ground of each spawn, as in the game.
+    const ground = { terrain, bounds: built.bounds, world: tunables.world };
+    expect(spawnsOverGround(built.spawns, ground)).toEqual(built.spawns);
   });
 });
 

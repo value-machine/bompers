@@ -2,6 +2,7 @@ import { toCssColor } from "@/shared/config/gamePalette";
 import { LAVA_CAVE_THEME } from "@/features/backdrop-themes/services/lavaCaveTheme";
 import { MEADOW_THEME } from "@/features/backdrop-themes/services/meadowTheme";
 import { NIGHT_SKY_THEME } from "@/features/backdrop-themes/services/nightSkyTheme";
+import { OPEN_SPACE_THEME } from "@/features/backdrop-themes/services/openSpaceTheme";
 import { SNOWY_PEAKS_THEME } from "@/features/backdrop-themes/services/snowyPeaksTheme";
 import { UNDERWATER_THEME } from "@/features/backdrop-themes/services/underwaterTheme";
 import { CITY_ROOFTOPS_THEME } from "@/features/backdrop-themes/services/cityRooftopsTheme";
@@ -22,6 +23,7 @@ export const BACKDROP_THEMES: Readonly<Record<string, BackdropTheme>> = {
   [SNOWY_PEAKS_THEME.id]: SNOWY_PEAKS_THEME,
   [UNDERWATER_THEME.id]: UNDERWATER_THEME,
   [CITY_ROOFTOPS_THEME.id]: CITY_ROOFTOPS_THEME,
+  [OPEN_SPACE_THEME.id]: OPEN_SPACE_THEME,
 };
 
 /** The theme of a level that names none (or an unknown one). */

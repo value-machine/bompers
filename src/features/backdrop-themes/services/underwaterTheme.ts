@@ -9,7 +9,7 @@ export const UNDERWATER_THEME: BackdropTheme = {
   label: "Underwater",
   description: "Sunlit water fading to deep blue, rocks and kelp, bubbles rising.",
   sky: SEA.sky,
-  disc: null,
+  discs: [],
   ceiling: null,
   far: {
     shape: "rocks",

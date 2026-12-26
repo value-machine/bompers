@@ -9,7 +9,7 @@ export const SNOWY_PEAKS_THEME: BackdropTheme = {
   label: "Snowy peaks",
   description: "Pale winter sky, snow-capped mountains, slow falling snow.",
   sky: SNOW.sky,
-  disc: { kind: "sun", color: SNOW.sun, at: { x: 0.18, y: 0.16 }, radius: 40 },
+  discs: [{ kind: "sun", color: SNOW.sun, at: { x: 0.18, y: 0.16 }, radius: 40 }],
   ceiling: null,
   far: {
     shape: "peaks",

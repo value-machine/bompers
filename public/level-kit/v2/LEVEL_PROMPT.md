@@ -46,7 +46,7 @@ Root attributes:
 - `data-gravity` — optional number > 0, multiplier on the game's gravity; default `1`, `0.6` = floaty.
 - `data-match-duration` — optional whole seconds, default `180`.
 - `data-weapons` — optional; leave it out so crates hold every weapon (the player's lobby choice). Only to limit a level: space-separated weapons (`rocket-launcher`, `homing-launcher`, `torch`, `freeze-ray`) or `none`.
-- `data-theme` — optional background look (sky, distant scenery, particles); default `meadow`. Pick the one that fits the map: `meadow` (Sunny sky, drifting clouds, soft green hills (the default).), `night-sky` (Violet night sky, a cream moon, twinkling stars, dark hills.), `lava-cave` (Dark cave glowing orange from below, stalactites, rock spires, rising embers.), `snowy-peaks` (Pale winter sky, snow-capped mountains, slow falling snow.), `underwater` (Sunlit water fading to deep blue, rocks and kelp, bubbles rising.), `city-rooftops` (Dusk over a skyline with lit windows, pink clouds, chimneys up close.). The theme is also the level's world: the lobby groups levels by theme in its World tabs.
+- `data-theme` — optional background look (sky, distant scenery, particles); default `meadow`. Pick the one that fits the map: `meadow` (Sunny sky, drifting clouds, soft green hills (the default).), `night-sky` (Violet night sky, a cream moon, twinkling stars, dark hills.), `lava-cave` (Dark cave glowing orange from below, stalactites, rock spires, rising embers.), `snowy-peaks` (Pale winter sky, snow-capped mountains, slow falling snow.), `underwater` (Sunlit water fading to deep blue, rocks and kelp, bubbles rising.), `city-rooftops` (Dusk over a skyline with lit windows, pink clouds, chimneys up close.), `open-space` (Deep violet space with stars all around, a far ringed planet and no ground.). The theme is also the level's world: the lobby groups levels by theme in its World tabs.
 - `data-author`, `data-agent` (your name, e.g. `gemini`), `data-description` — optional metadata.
 - The default terrain colour fills are in § 4; e.g. stone `#5a3f7a`.
 
@@ -136,7 +136,7 @@ Place ready-made objects with one `<rect data-role="object">` each. There are tw
 
 ### Planets (optional)
 
-Only for a level with round planets to run around and jump between. Leave `gravity` out of every other level.
+Only for a level with round planets to run around and jump between. Leave `gravity` out of every other level. The background `data-theme="open-space"` (stars all round, no ground) suits it best.
 
 - With at least one `gravity` circle, nothing falls down the page any more: every player is pulled toward the `gravity` circles, all of them together, the near ones most. Players stand, run and jump on every side of a planet, upside down underneath.
 - Give each planet a `gravity` circle with the same `cx`, `cy` and `r` as its `terrain` circle. The pull is full at `r` and fades with distance. `data-pull` multiplies it (`0.5` = weak, high jumps).
@@ -144,14 +144,13 @@ Only for a level with round planets to run around and jump between. Leave `gravi
 - Gaps between planet surfaces `150`–`400`: a jump aimed at the next planet crosses in one to two seconds. Wider gaps still work but the flight gets long: the pull fades with height, so jumps go much higher than on flat ground (§ 5).
 - A breakable `earth` crust with a smaller `stone` circle on the same centre (about `0.45` × `r`), listed after it, gives a planet that craters but never disappears. The pull stays when the ground is blasted away.
 - Put spawns ~`24` outside a planet's edge on any side, not only on top. Keep planets at least `150` inside `bounds`; no edge eliminates a player close by on such a level, the bottom included.
-- Nobody falls out of a planet level: whoever flies off comes back. For a danger, add one `drain` (at most two), `r` `24`–`36`, in the open space between three planets, at least `180` from every planet's surface: players who drift within about `150` of it go down unless they headbutt away in time.
+- Nobody falls out of a planet level: whoever flies off comes back. For a danger, add one `drain` (at most two), `r` `24`–`36`, in the open space between three planets, at least `180` from every planet's surface: the game draws it as a dark star that stardust streams into; players who drift within about `150` of it go down unless they headbutt away in time.
 - No spawn or drop point may lead into the drain: something let go there must fall onto a planet. The game leaves out points that don't.
 - Weapon crates, point orbs, balls and bombs fall toward the planets too and lie on any side; rockets bend a little on their way past.
 - Crates: one `drop` point `100`–`250` above **every** planet's surface, on any side. A crate falls onto the planet that pulls hardest where it appears, and the drop points take turns, so every planet gets its share.
 - `point-orb`s go ~`24` above a planet's surface on any side, or out in a gap as a reward for a jump: they come in from outside and stop exactly there. `health` and `dive-reset` pickups work anywhere too.
 - Trees and `cardboard` may stand on any side of a planet, and burn there. Draw a tree upright on top of its planet (the bottom edge of its rect at the planet's `cy - r`, centred on `cx`) and turn it to its place with `transform="rotate(a cx cy)"` about the planet's centre (`180` = underneath). Keep spawns, drop points and pickups out of it.
 - No karts: the game leaves them out of a level with planets.
-- Computer players don't play levels with planets yet.
 
 ```svg
 <circle data-role="gravity" cx="460" cy="570" r="200" fill="none" stroke="#8fd6ff" />

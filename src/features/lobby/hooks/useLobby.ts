@@ -49,10 +49,7 @@ export interface Lobby {
 }
 
 const isPeopleOnly = (level: LevelLibraryEntry["level"]): boolean =>
-  level !== null &&
-  level !== undefined &&
-  // Computers cannot find their way around planets yet (planet-gravity).
-  (PEOPLE_ONLY_LEVELS.has(level.meta.levelId) || (level.gravitySources?.length ?? 0) > 0);
+  level !== null && level !== undefined && PEOPLE_ONLY_LEVELS.has(level.meta.levelId);
 
 /** What the lobby's rules need from the library: playable ids and the worlds they fall into. */
 function lobbyContextOf(levels: readonly LevelLibraryEntry[]): LobbyContext {

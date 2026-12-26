@@ -20,8 +20,8 @@ describe("backdrop theme registry", () => {
     expect(DEFAULT_BACKDROP_THEME_ID).toBe("meadow");
     const meadow = resolveBackdropTheme(undefined);
     expect(meadow.sky).toEqual(GAME_PALETTE.sky);
-    expect(meadow.far.color).toBe(GAME_PALETTE.backdrop.hillsFar);
-    expect(meadow.near.color).toBe(GAME_PALETTE.backdrop.hillsNear);
+    expect(meadow.far?.color).toBe(GAME_PALETTE.backdrop.hillsFar);
+    expect(meadow.near?.color).toBe(GAME_PALETTE.backdrop.hillsNear);
   });
 
   it("should resolve the default theme when the id is unknown or inherited", () => {
@@ -40,14 +40,16 @@ describe("backdrop theme registry", () => {
       "snowy-peaks",
       "underwater",
       "city-rooftops",
+      "open-space",
     ]);
     for (const theme of Object.values(BACKDROP_THEMES)) expect(theme.light.strength).toBe(0);
     expect(exportBackdropThemes()[1]?.sky).toEqual({ top: "#14123a", bottom: "#4a3a7e" });
   });
 
-  it("should keep particles at most 48 per theme when a theme has ambient particles", () => {
-    for (const theme of Object.values(BACKDROP_THEMES)) {
-      expect(theme.ambient?.count ?? 0).toBeLessThanOrEqual(48);
+  it("should keep moving particles at most 48 per theme when a theme has ambient particles", () => {
+    for (const { ambient } of Object.values(BACKDROP_THEMES)) {
+      // A starfield does not move on its own: the owner's look has 90 (planet-gravity D32).
+      expect(ambient?.count ?? 0).toBeLessThanOrEqual(ambient?.kind === "starfield" ? 90 : 48);
     }
   });
 });

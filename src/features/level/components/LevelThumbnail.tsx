@@ -49,7 +49,7 @@ export interface LevelThumbnailProps {
 
 /**
  * A small picture of a level's layout, drawn from its `LevelDefinition`: the sky gradient, sun or
- * moon and far band colour of the level's backdrop theme, then every terrain piece in its swatch
+ * moon and far band colour of the level's backdrop theme, its drains, then every terrain piece in its swatch
  * colour with the ink outline (DESIGN_LANGUAGE § 1), framed to the level bounds. Moving parts
  * show at rest. Pure: a new `level` (a re-read file) redraws it.
  */
@@ -58,6 +58,7 @@ export const LevelThumbnail = memo(({ level, className }: LevelThumbnailProps) =
   const theme = resolveBackdropTheme(level.settings.themeId);
   const frame = useThumbnailFrame(level.bounds);
   const outline = frame.w * OUTLINE_SHARE;
+  const drains = (level.gravitySources ?? []).filter(({ isDrain }) => isDrain);
   return (
     <svg
       viewBox={`${frame.x} ${frame.y} ${frame.w} ${frame.h}`}
@@ -73,21 +74,38 @@ export const LevelThumbnail = memo(({ level, className }: LevelThumbnailProps) =
         </linearGradient>
       </defs>
       <rect x={frame.x} y={frame.y} width={frame.w} height={frame.h} fill={`url(#${skyId})`} />
-      {theme.disc && (
+      {theme.discs.slice(0, 1).map((disc) => (
         <circle
-          cx={frame.x + frame.w * theme.disc.at.x}
-          cy={frame.y + frame.h * theme.disc.at.y}
+          key={disc.kind}
+          cx={frame.x + frame.w * disc.at.x}
+          cy={frame.y + frame.h * disc.at.y}
           r={frame.w * 0.05}
-          style={{ fill: css(theme.disc.color) }}
+          style={{ fill: css(disc.color) }}
+        />
+      ))}
+      {theme.far && (
+        <ellipse
+          cx={frame.x + frame.w * 0.3}
+          cy={frame.y + frame.h * 1.02}
+          rx={frame.w * 0.45}
+          ry={frame.h * 0.22}
+          style={{ fill: css(theme.far.color) }}
         />
       )}
-      <ellipse
-        cx={frame.x + frame.w * 0.3}
-        cy={frame.y + frame.h * 1.02}
-        rx={frame.w * 0.45}
-        ry={frame.h * 0.22}
-        style={{ fill: css(theme.far.color) }}
-      />
+      {drains.map(({ x, y, radius }) => (
+        <circle
+          key={`${x}:${y}`}
+          data-drain=""
+          cx={x}
+          cy={y}
+          r={radius * 1.2}
+          style={{
+            fill: css(GAME_PALETTE.drain.hole),
+            stroke: css(GAME_PALETTE.drain.rim),
+            strokeWidth: radius * 0.4,
+          }}
+        />
+      ))}
       {level.terrain.map((piece, i) => (
         <TerrainShapeView key={i} piece={piece} outline={outline} />
       ))}

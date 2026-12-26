@@ -26,3 +26,4 @@ The catalogue of level backdrop themes: what each theme looks like (sky, sun or 
 - level-themes D3: each theme carries a `light` value (tint, strength 0) reserved for scene lighting; nothing reads it yet.
 - level-themes D4 (owner): the ink outline stays the same on dark themes; judge it in play.
 - Themes shipped (owner, Q1 B): `meadow` (default), `night-sky`, `lava-cave`, `snowy-peaks`, `underwater`, `city-rooftops`. Levels: `slush-bowl`, `bobsled-run`, `crystal-gap` snowy-peaks; `bonfire-bridge` lava-cave; `piston-works` city-rooftops; kit sample `orbit-test` night-sky. No level uses `underwater` yet.
+- `open-space` (owner, planet-gravity D32): no ground (`far` and `near` are null), two far planets (`discs` is a list since then), a `starfield` of 90 standing stars. Used by `planet-hop`.

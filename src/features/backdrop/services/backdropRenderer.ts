@@ -18,6 +18,8 @@ import type {
  * the level's theme (level-themes D1): vertical sky gradient, sun or moon, an optional hanging
  * ceiling, far band + clouds at parallax 0.2, near band at 0.4, ambient particles.
  *
+ * A theme may leave out the bands (open space): then the sky fills the whole screen.
+ *
  * Everything is baked once into textures and shown as sprites, so a frame only moves quads:
  * the sky is a 2 × 256 gradient stretched to the screen; each band is one period baked and
  * repeated by a `TilingSprite` (only the bumpy top strip has transparent pixels), with an opaque
@@ -28,11 +30,11 @@ export interface BackdropView {
   root: Container;
   theme: BackdropTheme;
   sky: Sprite;
-  disc: { sprite: Sprite; look: BackdropDisc } | null;
+  discs: { sprite: Sprite; look: BackdropDisc }[];
   ceiling: { sprite: TilingSprite; look: BackdropCeiling } | null;
-  far: BandView;
+  far: BandView | null;
   clouds: Container | null;
-  near: BandView;
+  near: BandView | null;
   ambient: AmbientView | null;
   /** The last frame it was placed for; a re-bake puts the new layers there. */
   frame: BackdropFrame | null;
@@ -98,7 +100,8 @@ function bake(renderer: Renderer, graphics: Graphics): Texture {
   return texture;
 }
 
-function bandView(renderer: Renderer, look: BackdropBand): BandView {
+function bandView(renderer: Renderer, look: BackdropBand | null): BandView | null {
+  if (!look) return null;
   const texture = bake(renderer, bandTile(look));
   const top = new TilingSprite({ texture, width: 1, height: texture.height });
   const base = new Sprite({ texture: Texture.WHITE, tint: look.color });
@@ -128,8 +131,52 @@ function cloudLayer(renderer: Renderer, look: NonNullable<BackdropTheme["clouds"
   return layer;
 }
 
+/** Corners of the lit side's outline (it is baked once). */
+const LIT_CORNERS = 72;
+
+/**
+ * The lit side of a far planet: its own circle, cut by a slightly smaller one toward the light
+ * (up and left), so a sliver of shade is left on the other side.
+ */
+function litSide(radius: number): number[] {
+  const [dx, dy, r] = [-0.12 * radius, -0.16 * radius, 0.92 * radius];
+  return Array.from({ length: LIT_CORNERS }, (_, i) => {
+    const angle = (i * 2 * Math.PI) / LIT_CORNERS;
+    const [x, y] = [Math.cos(angle), Math.sin(angle)];
+    const along = x * dx + y * dy;
+    const reach = along + Math.sqrt(along * along - dx * dx - dy * dy + r * r);
+    return [x * Math.min(radius, reach), y * Math.min(radius, reach)];
+  }).flat();
+}
+
+/** Half of a planet's ring: the far half goes behind it, the near half in front. */
+function halfRing(g: Graphics, look: BackdropDisc, side: "far" | "near"): void {
+  const [w, h] = [look.radius * 1.76, look.radius * 0.44];
+  const from = side === "far" ? Math.PI : 0;
+  for (let i = 0; i <= 24; i += 1) {
+    const angle = from + (i * Math.PI) / 24;
+    const [x, y] = [Math.cos(angle) * w, Math.sin(angle) * h];
+    if (i === 0) g.moveTo(x, y);
+    else g.lineTo(x, y);
+  }
+  g.stroke({ width: look.radius * 0.18, color: look.ringColor ?? look.color });
+}
+
+function planetGraphic(look: BackdropDisc): Graphics {
+  const g = new Graphics();
+  if (look.kind === "ringed-planet") halfRing(g, look, "far");
+  g.circle(0, 0, look.radius).fill(look.shadeColor ?? look.color);
+  g.poly(litSide(look.radius)).fill(look.color);
+  if (look.kind === "ringed-planet") halfRing(g, look, "near");
+  return g;
+}
+
+/** How a far planet leans, radians. */
+const RING_TILT = -0.35;
+
 /** A flat disc, no outline; the moon gets a few flat craters. */
 function discGraphic(look: BackdropDisc): Graphics {
+  if (look.kind === "far-planet" || look.kind === "ringed-planet") return planetGraphic(look);
   const g = new Graphics().circle(0, 0, look.radius).fill(look.color);
   if (look.kind !== "moon" || look.craterColor === undefined) return g;
   for (const [dx, dy, r] of MOON_CRATERS)
@@ -137,10 +184,10 @@ function discGraphic(look: BackdropDisc): Graphics {
   return g.fill(look.craterColor);
 }
 
-function discView(renderer: Renderer, look: BackdropDisc | null): BackdropView["disc"] {
-  if (!look) return null;
+function discView(renderer: Renderer, look: BackdropDisc): BackdropView["discs"][number] {
   const sprite = new Sprite(bake(renderer, discGraphic(look)));
   sprite.anchor.set(0.5);
+  if (look.kind === "ringed-planet") sprite.rotation = RING_TILT;
   return { sprite, look };
 }
 
@@ -150,32 +197,44 @@ function ceilingView(renderer: Renderer, look: BackdropCeiling | null): Backdrop
   return { sprite: new TilingSprite({ texture, width: 1, height: texture.height }), look };
 }
 
+/** Where the particles go: a starfield behind all, stars over the moon, the rest in front. */
+function ambientPlaces(ambient: AmbientView | null) {
+  const layer = ambient?.layer ?? null;
+  const place = { starfield: "starfield", stars: "stars" }[ambient?.kind as string] ?? "floating";
+  return {
+    starfield: place === "starfield" ? layer : null,
+    stars: place === "stars" ? layer : null,
+    floating: place === "floating" ? layer : null,
+  };
+}
+
 export function createBackdropView(renderer: Renderer, theme: BackdropTheme): BackdropView {
   const root = new Container({ label: `backdrop:${theme.id}` });
   const sky = new Sprite(skyTexture(theme.sky));
-  const disc = discView(renderer, theme.disc);
+  const discs = theme.discs.map((look) => discView(renderer, look));
   const ceiling = ceilingView(renderer, theme.ceiling);
   const far = bandView(renderer, theme.far);
   const clouds = theme.clouds ? cloudLayer(renderer, theme.clouds) : null;
   const near = bandView(renderer, theme.near);
   const ambient = theme.ambient ? createAmbientView(renderer, theme.ambient) : null;
   // Stars hang behind the hills; snow and embers float in front of them (still behind the world).
-  const stars = ambient?.kind === "stars" ? ambient.layer : null;
-  const floating = ambient && ambient.kind !== "stars" ? ambient.layer : null;
+  const { starfield, stars, floating } = ambientPlaces(ambient);
   const layers = [
     sky,
-    disc?.sprite,
+    // A starfield is farther than the planets; twinkling stars hang over the moon's sky.
+    starfield,
+    ...discs.map(({ sprite }) => sprite),
     stars,
     ceiling?.sprite,
-    far.top,
-    far.base,
+    far?.top,
+    far?.base,
     clouds,
-    near.top,
-    near.base,
+    near?.top,
+    near?.base,
     floating,
   ].filter((layer): layer is Container => layer !== null && layer !== undefined);
   root.addChild(...layers);
-  return { root, theme, sky, disc, ceiling, far, clouds, near, ambient, frame: null };
+  return { root, theme, sky, discs, ceiling, far, clouds, near, ambient, frame: null };
 }
 
 /**
@@ -233,9 +292,13 @@ function placeCeiling(
 function placeSkyDetails(view: BackdropView, frame: BackdropFrame, lift: number): void {
   const { viewport, camera, nowMs } = frame;
   const scrollX = camera.centerX * camera.zoom;
-  if (view.disc) {
-    const { sprite, look } = view.disc;
-    sprite.position.set(viewport.width * look.at.x, viewport.height * look.at.y);
+  const cameraY = camera.centerY * camera.zoom;
+  for (const { sprite, look } of view.discs) {
+    const { parallax = 0 } = look;
+    sprite.position.set(
+      viewport.width * look.at.x - scrollX * parallax,
+      viewport.height * look.at.y - cameraY * parallax
+    );
     sprite.scale.set(Math.min(1, viewport.width / DISC_FULL_WIDTH));
   }
   if (view.ceiling) placeCeiling(view.ceiling, { width: viewport.width, scrollX, lift });
@@ -247,7 +310,7 @@ function placeSkyDetails(view: BackdropView, frame: BackdropFrame, lift: number)
     );
   }
   if (view.ambient) {
-    syncAmbientView(view.ambient, { ...viewport, cameraX: scrollX, nowMs });
+    syncAmbientView(view.ambient, { ...viewport, cameraX: scrollX, cameraY, nowMs });
   }
 }
 
@@ -258,9 +321,10 @@ export function syncBackdropView(view: BackdropView, frame: BackdropFrame): void
   // Vertical parallax: hills sink as the camera looks higher than the arena middle.
   const lift = (camera.centerY - worldHeight / 2) * camera.zoom;
   // Front to back, each layer stops where the opaque part of the one in front begins.
-  const near = placeBand(view.near, frame, { lift, bottom: viewport.height });
-  const far = placeBand(view.far, frame, { lift, bottom: Math.max(near.bottom, 0) });
+  const near = view.near && placeBand(view.near, frame, { lift, bottom: viewport.height });
+  const ground = near ? Math.max(near.bottom, 0) : viewport.height;
+  const far = view.far && placeBand(view.far, frame, { lift, bottom: ground });
   view.sky.width = viewport.width;
-  view.sky.height = Math.min(viewport.height, Math.max(0, far.bottom));
+  view.sky.height = Math.min(viewport.height, Math.max(0, far?.bottom ?? ground));
   placeSkyDetails(view, frame, lift);
 }

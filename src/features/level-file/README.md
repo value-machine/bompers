@@ -61,3 +61,4 @@ Messages name the element: `terrain "main-core"` (id or `data-label`), else `spa
 - Ball Playground places 4 health pickups (`data-item="health"`: shelf, ramp top, pit, wall top; health-pickups D4); the importer needed nothing new.
 - The `gravity` role is a circle on its planet's own circle, a separate element so it outlives the ground (planet-gravity); `data-pull` out of range uses 1 (W26), a source without `r` is left out (W21). Karts on such a level are left out with W27.
 - `drain` circles become gravity sources with `isDrain` (planet-gravity D5): left out without planets (W28); a spawn or drop point whose fall ends in one, or a pickup inside one, is ignored (W29, `fallsInDrain`).
+- **Planet Hop (planet-gravity D32):** built-in `planet-hop.html`, the owner's "Steps" layout: one big planet, two smaller ones, a drain between them, the `open-space` background. No trees or cardboard for now.
