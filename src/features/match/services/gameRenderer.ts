@@ -64,6 +64,7 @@ import {
 } from "@/features/effects/api/effectsApi";
 import { prefersReducedMotion } from "@/shared/utils/reducedMotion";
 import { createBombsView, syncBombsView, type BombsView } from "@/features/bombs/api/bombsApi";
+import { createDrainView, syncDrainView, type DrainView } from "@/features/drain/api/drainApi";
 import { blastReach } from "@/shared/utils/blastPower";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import {
@@ -129,6 +130,7 @@ const createElementViews = () => ({
  *   ├─ backdrop (screen units: the level's theme — sky, sun or moon, parallax bands, particles)
  *   ├─ world   (camera transform; world units)
  *   │  ├─ terrain   (arena: solid slabs, breakable tiles)
+ *   │  ├─ drains in space (drain)
  *   │  ├─ contact shadows: weapon crates (collectibles), rockets (combat), players (player)
  *   │  ├─ weapon crates (collectibles), headbutt resets and health pickups (fixed-pickups),
  *   │  │  point orbs and pickup bursts (collectibles), falling bombs and their landing rings
@@ -171,6 +173,7 @@ export interface GameRenderer {
   collectibles: CollectiblesView;
   fixedPickups: FixedPickupsView;
   bombs: BombsView;
+  drain: DrainView;
   dive: DiveView;
   fire: FireView;
   blobFire: BlobFireView;
@@ -204,7 +207,7 @@ export function createGameRenderer(
     createFixedPickupsView(),
     createBombsView(),
   ];
-  const dive = createDiveView();
+  const [dive, drain] = [createDiveView(), createDrainView()];
   const { fire, blobFire, ice } = createElementViews();
   const [physicsObjects, karts, readyRings] = [
     createPhysicsObjectsView(),
@@ -218,6 +221,7 @@ export function createGameRenderer(
     // Frozen ground under the flames: a fire next to ice stays readable.
     ice.terrainLayer,
     fire.terrainLayer,
+    drain.layer,
     collectibles.shadows.container,
     combat.shadows.container,
     players.shadows,
@@ -261,6 +265,7 @@ export function createGameRenderer(
     collectibles,
     fixedPickups,
     bombs,
+    drain,
     dive,
     fire,
     blobFire,
@@ -533,6 +538,13 @@ function syncRoundLayers(renderer: GameRenderer, state: GameState, frame: LayerF
     tunables: state.tunables,
     nowMs,
     zoom,
+  });
+  syncDrainView(renderer.drain, {
+    sources: state.tunables.world.sources ?? [],
+    events: state.combat.events,
+    timeSeconds: state.timeSeconds,
+    zoom,
+    reducedMotion: prefersReducedMotion(),
   });
   syncBombsView(renderer.bombs, {
     bombs: state.bombs?.list ?? [],

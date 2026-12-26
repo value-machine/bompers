@@ -19,6 +19,13 @@ export interface GameTunables {
     maxFallSpeed: number;
     /** How the level's gravity sources pull (planet-gravity). */
     planets: {
+      /**
+       * Farther than `height` above every surface the least pull grows, to full gravity `ramp` on,
+       * so whoever is launched into space is back within seconds.
+       */
+      far: { height: number; ramp: number };
+      /** A drain pulls in full out to this many times its hole's radius. */
+      drainReach: number;
       /** A pull is 1 at the surface and fades with (surface ÷ distance) to this power. */
       pullFalloff: number;
       /** Least pull, × gravity: where pulls cancel a body still drifts to a planet. */

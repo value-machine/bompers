@@ -80,7 +80,7 @@ export function spawnsOverGround(spawns: readonly Vec2[], ground: SpawnGround): 
   if (world?.sources?.length) {
     const range = Math.hypot(bounds.w, bounds.h);
     const held = spawns.filter((from) =>
-      hasGroundAlong(terrain, { from, down: downAt(world, from), range })
+      hasGroundAlong(terrain, { from, down: downAt(world, from), range, world })
     );
     return held.length > 0 ? held : spawns;
   }

@@ -1,6 +1,6 @@
 import type { Rect, Vec2 } from "@/shared/types/gameGeometry.types";
 import type { RoundBodySpec } from "@/shared/types/physicsBody.types";
-import { downAt } from "@/shared/utils/localDown";
+import { downAt, isInDrain } from "@/shared/utils/localDown";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { boxShapeVersion, type TerrainGrid } from "@/features/arena/api/arenaApi";
 import type { FireState } from "@/features/fire/api/fireApi";
@@ -308,7 +308,7 @@ export function stepPhysicsObjects(state: PhysicsObjectsState, args: StepPhysics
   for (const object of burnt) popObject(state, object, { now, tunables, soundId: "burn-out" });
   for (const object of objects) {
     if (object.goneUntil !== null) continue;
-    if (outside(args.killZone, object)) {
+    if (outside(args.killZone, object) || isInDrain(tunables.world, object)) {
       popObject(state, object, { now, tunables, soundId: "none" });
     } else if (stuck.has(object) && !freeStuckObject(object, terrain)) {
       popObject(state, object, { now, tunables, soundId: "thwap" });

@@ -22,7 +22,13 @@ export const DEFAULT_GAME_TUNABLES: GameTunables = {
   world: {
     gravity: 1400,
     maxFallSpeed: 1120,
-    planets: { pullFalloff: 1.3, minPull: 0.05, holdHeight: 80 },
+    planets: {
+      pullFalloff: 1.3,
+      minPull: 0.05,
+      holdHeight: 80,
+      drainReach: 2.5,
+      far: { height: 350, ramp: 300 },
+    },
   },
   match: {
     durationSeconds: 180,

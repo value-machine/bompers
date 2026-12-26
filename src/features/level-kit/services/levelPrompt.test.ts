@@ -89,6 +89,7 @@ describe("buildLevelPrompt", () => {
     const result = parseLevelFile(`${root}${snippet}${around}</svg>`);
     if (!result.ok) throw new Error("the planet snippet does not import");
     expect(result.warnings).toEqual([]);
-    expect(result.level.gravitySources).toHaveLength(1);
+    // The planet and the drain.
+    expect(result.level.gravitySources).toHaveLength(2);
   });
 });

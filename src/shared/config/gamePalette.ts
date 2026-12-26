@@ -98,6 +98,8 @@ export const GAME_PALETTE = {
    * Falling bomb (owner, bomb-survival-level D9 pick 1A): a candy-dark body with a gloss, a
    * cream fuse with an orange / amber spark, and the bubblegum landing ring (never a player hue).
    */
+  /** Drain in space (placeholder look, planet-gravity D5). */
+  drain: { hole: 0x1b1030, rim: 0xb58cff },
   bomb: { body: 0x3a2d4f, fuse: 0xe9c38f, spark: 0xffb21a, sparkHot: 0xff6a2a, ring: 0xff5fa2 },
   /** HUD cards (DESIGN_LANGUAGE § 7): card fill, caption text, timer numerals. */
   hud: { card: 0xfffaf0, caption: 0x8a7a99, timer: 0xffd43b },

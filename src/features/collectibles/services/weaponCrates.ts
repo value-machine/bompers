@@ -4,7 +4,7 @@ import { rectHitsSolid, type TerrainGrid } from "@/features/arena/api/arenaApi";
 import type { LevelDrop } from "@/features/level/api/levelApi";
 import type { PlayerState } from "@/features/player/api/playerApi";
 import { rectHits, turnTerrain } from "@/features/turned-terrain/api/turnedTerrainApi";
-import { downAt, isUpright } from "@/shared/utils/localDown";
+import { downAt, isInDrain, isUpright } from "@/shared/utils/localDown";
 import { squareAround } from "@/shared/utils/shapeGeometry";
 import { fallStep, tickDropTimer } from "@/shared/utils/dropMotion";
 import { firstToucher } from "@/features/collectibles/services/skyDrops";
@@ -176,6 +176,7 @@ export function stepWeaponCrates(args: StepWeaponCratesArgs): CrateStepResult {
     // Drop points may sit above the bounds top; only the bottom and sides remove a crate.
     const { x, w, y, h } = args.bounds;
     if (crate.y > y + h || crate.x < x || crate.x > x + w) return false;
+    if (isInDrain(args.tunables.world, crateCenter(crate, size))) return false;
     const player = firstToucher(touchBox(crate, size), args.players);
     if (!player) return true;
     result.collected.push({ itemId: crate.itemId, slot: player.slot });

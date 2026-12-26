@@ -1,4 +1,7 @@
 import type { Rect, Vec2 } from "@/shared/types/gameGeometry.types";
+import type { GameTunables } from "@/shared/types/gameTunables.types";
+import { DEFAULT_GAME_TUNABLES } from "@/shared/config/gameTunables";
+import { fallsInDrain, isInDrain } from "@/shared/utils/localDown";
 import type { GravitySource } from "@/shared/types/localDown.types";
 import { shapeContains } from "@/shared/utils/shapeGeometry";
 import {
@@ -175,6 +178,8 @@ function readBounds(
 interface PointContext {
   bounds: Rect;
   terrain: readonly TerrainPiece[];
+  /** What pulls where (`gravity` and `drain` circles). */
+  pulls: GameTunables["world"];
   log: LevelIssueLog;
 }
 
@@ -189,6 +194,12 @@ function placedPoint(item: RoleElement, ctx: PointContext): Vec2 | null {
   }
   if (item.role === "spawn" && ctx.terrain.some((piece) => shapeContains(piece.shape, at))) {
     addWarning(ctx.log, "W5", `${item.name} is inside solid terrain; ignored.`);
+    return null;
+  }
+  // Nobody may start where the drain takes them, and a crate from there would never land.
+  const isLost = item.role === "collectible" ? isInDrain : fallsInDrain;
+  if (isLost(ctx.pulls, at)) {
+    addWarning(ctx.log, "W29", `${item.name} falls into a drain; ignored. Move it to a planet.`);
     return null;
   }
   return at;
@@ -255,13 +266,33 @@ function readPull(item: RoleElement, log: LevelIssueLog): number {
   return 1;
 }
 
-/** Gravity sources (planet-gravity): the circle is the planet's own, its centre is what pulls. */
-const readGravitySources = (items: readonly RoleElement[], log: LevelIssueLog): GravitySource[] =>
-  ofRole(items, "gravity").flatMap((item) => {
+/** The circles of one pulling role: the centre is what pulls. */
+const readSources = (
+  items: readonly RoleElement[],
+  role: "gravity" | "drain",
+  log: LevelIssueLog
+): GravitySource[] =>
+  ofRole(items, role).flatMap((item) => {
     const shape = readShape(item, log);
     if (shape?.type !== "circle") return [];
     return [{ x: shape.cx, y: shape.cy, radius: shape.r, pull: readPull(item, log) }];
   });
+
+/**
+ * Everything that pulls (planet-gravity): planets, each on its planet's own circle, and drains
+ * between them. W28: a drain without planets would only take ordinary gravity away, so it is left out.
+ */
+function readGravitySources(items: readonly RoleElement[], log: LevelIssueLog): GravitySource[] {
+  const planets = readSources(items, "gravity", log);
+  const drains = readSources(items, "drain", log);
+  if (planets.length === 0) {
+    if (drains.length > 0) {
+      addWarning(log, "W28", "drain left out: a drain needs at least one planet (gravity circle).");
+    }
+    return [];
+  }
+  return [...planets, ...drains.map((drain) => ({ ...drain, isDrain: true }))];
+}
 
 /** W27: karts only drive where down is down the page, so a level with planets leaves them out. */
 function withoutKarts(objects: LevelObject[], log: LevelIssueLog): LevelObject[] {
@@ -334,13 +365,14 @@ function readContent(args: ContentArgs): LevelContent {
     addError(log, "E6", "No valid terrain: add at least one platform or destructible shape.");
   }
   const bounds = readBounds(items, world, log);
-  const ctx: PointContext = { bounds, terrain, log };
+  const gravitySources = readGravitySources(items, log);
+  const hasPlanets = gravitySources.length > 0;
+  const pulls = { ...DEFAULT_GAME_TUNABLES.world, sources: gravitySources };
+  const ctx: PointContext = { bounds, terrain, pulls, log };
   const spawns = readSpawns(items, ctx);
   const drops = readDrops(items, ctx);
   const collectibles = readCollectibles(items, ctx);
   const movers = readMovers(args, { items, terrain: terrainRead, spawns, bounds });
-  const gravitySources = readGravitySources(items, log);
-  const hasPlanets = gravitySources.length > 0;
   const objects = hasPlanets ? withoutKarts(terrainRead.objects, log) : terrainRead.objects;
   return {
     terrain,
