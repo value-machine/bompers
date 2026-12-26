@@ -1,3 +1,4 @@
+import type { DressingPiece } from "@/shared/types/dressing.types";
 import type { Rect } from "@/shared/types/gameGeometry.types";
 import { seededRandom } from "@/shared/utils/seededRandom";
 import { rotateParts } from "@/features/level-objects/services/objectParts";
@@ -6,6 +7,7 @@ import {
   findObjectVariant,
 } from "@/features/level-objects/services/objectRegistry";
 import type {
+  ObjectPart,
   ObjectPlacement,
   ObjectPlacementRequest,
   ObjectRecipe,
@@ -60,6 +62,10 @@ function clampBox(
   return { x: round(box.x + (box.w - w) / 2), y: round(box.y + box.h - h), w, h };
 }
 
+/** A part that is only drawn, as a piece of the level's dressing. */
+const dressingOf = ({ shape, colorId, looks }: ObjectPart): DressingPiece[] =>
+  looks && shape.type !== "rect" ? [{ shape, colorId, ...looks }] : [];
+
 export function placeObject(request: ObjectPlacementRequest): ObjectPlacement {
   const recipe = findObjectRecipe(request.kind);
   if (!recipe) return { ok: false, reason: "unknown-kind" };
@@ -69,19 +75,21 @@ export function placeObject(request: ObjectPlacementRequest): ObjectPlacement {
     // A physics object is a body, not terrain: no parts, and it turns as it moves (no rotation).
     const variant = chooseVariant(recipe, request, notes);
     const box = clampBox(request.box, { recipe, variant }, notes);
-    return { ...base, objectClass: "physics", variant: variant.id, box, parts: [] };
+    return { ...base, objectClass: "physics", variant: variant.id, box, parts: [], dressing: [] };
   }
   const variant = chooseVariant(recipe, request, notes);
   const box = clampBox(request.box, { recipe, variant }, notes);
   const upright = variant.build(box, seededRandom(request.seed));
   const { rotation } = request;
   const turned = rotation !== undefined && rotation.degrees % 360 !== 0;
+  const placed = turned ? rotateParts(upright, rotation) : upright;
   return {
     ...base,
     objectClass: "terrain",
     variant: variant.id,
     box,
     ...(turned && { rotation }),
-    parts: turned ? rotateParts(upright, rotation) : upright,
+    parts: placed.filter(({ looks }) => !looks),
+    dressing: placed.flatMap(dressingOf),
   };
 }

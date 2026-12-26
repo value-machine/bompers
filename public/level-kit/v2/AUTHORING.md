@@ -50,6 +50,8 @@ Link the preview kit in `<head>` (works offline without it):
 | color | `frost` | Frost | default for ice |
 | color | `rose` | Rose |  |
 | color | `bark` | Bark |  |
+| color | `cream` | Cream |  |
+| color | `berry` | Berry |  |
 | effect | `none` | No effect |  |
 | effect | `dust-burst` | Dust burst |  |
 | sound | `none` | Silent |  |
@@ -100,6 +102,16 @@ Link the preview kit in `<head>` (works offline without it):
 | object | `tree` / `dead` | Dead tree | height 96–480, width 0.5–1.1 × height |
 | object | `ball` / `beach` | Beach ball | height 32–96, width 1–1 × height, default variant |
 | object | `kart` / `go-kart` | Go-kart | height 32–48, width 2–2 × height, default variant |
+| object | `sweet` / `lollipop` | Lollipop | height 48–240, width 0.42–0.62 × height, default variant |
+| object | `sweet` / `candy-cane` | Candy cane | height 48–240, width 0.42–0.6 × height |
+| object | `sweet` / `candle` | Birthday candle | height 48–240, width 0.16–0.26 × height |
+| object | `sweet` / `wafer` | Rolled wafer | height 48–240, width 0.2–0.34 × height |
+| object | `sweet` / `cupcake` | Cupcake | height 48–240, width 0.85–1.15 × height |
+| dressing | `icing` | Icing | a glaze with round drips along the ground |
+| dressing | `sprinkles` | Sprinkles | coloured sugar rods just under the surface; lay them after icing |
+| dressing | `chips` | Chocolate chips | dark lumps spread half way into the ground |
+| dressing | `seeds` | Seeds | rows of small pale drops, like on a strawberry |
+| dressing | `leaves` | Leaves | a crown of pointed leaves standing 20 to 34 above the ground |
 | theme | `meadow` | Sunny meadow | Sunny sky, drifting clouds, soft green hills (the default). |
 | theme | `night-sky` | Night sky | Violet night sky, a cream moon, twinkling stars, dark hills. |
 | theme | `lava-cave` | Lava cave | Dark cave glowing orange from below, stalactites, rock spires, rising embers. |

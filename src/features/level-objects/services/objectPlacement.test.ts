@@ -1,3 +1,7 @@
+import { SWEET_RECIPE } from "@/features/level-objects/services/sweetRecipe";
+import { hasCatalogEntry } from "@/features/content-catalog/api/contentCatalogApi";
+import { shapeContains } from "@/shared/utils/shapeGeometry";
+import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import { describe, expect, it } from "vitest";
 import { placeObject } from "@/features/level-objects/services/objectPlacement";
 import { TREE_RECIPE } from "@/features/level-objects/services/treeRecipe";
@@ -104,5 +108,73 @@ describe("placeObject", () => {
       box: { x: 116, y: 100, w: 48, h: 48 },
       parts: [],
     });
+  });
+});
+
+/** Every corner or extreme of a shape. */
+const reach = (shape: Parameters<typeof shapeContains>[0]): Vec2[] => {
+  if (shape.type === "circle") {
+    const { cx, cy, r } = shape;
+    return [
+      { x: cx - r, y: cy },
+      { x: cx + r, y: cy },
+      { x: cx, y: cy - r },
+      { x: cx, y: cy + r },
+    ];
+  }
+  if (shape.type === "polygon") return [...shape.points];
+  return [
+    { x: shape.x, y: shape.y },
+    { x: shape.x + shape.w, y: shape.y + shape.h },
+  ];
+};
+
+const placeSweet = (variant: string, h: number, degrees = 0) => {
+  const { aspect } = SWEET_RECIPE.variants.find(({ id }) => id === variant)!;
+  const w = h * ((aspect.min + aspect.max) / 2);
+  const placed = placeObject({
+    kind: "sweet",
+    variant,
+    box: { x: 400 - w / 2, y: 400 - h, w, h },
+    seed: 3,
+    rotation: { degrees, about: { x: 400, y: 600 } },
+  });
+  if (!placed.ok) throw new Error("not placed");
+  return placed;
+};
+
+describe("SWEET_RECIPE", () => {
+  for (const { id } of SWEET_RECIPE.variants) {
+    it(`should fill its box with solid parts and lay every look of a ${id} on them`, () => {
+      for (const h of [SWEET_RECIPE.height.min, 120, SWEET_RECIPE.height.max]) {
+        const { parts, dressing, box, notes } = placeSweet(id, h);
+        expect(notes).toEqual([]);
+        expect(parts.length).toBeGreaterThan(0);
+        for (const part of parts) {
+          expect(hasCatalogEntry("material", part.materialId)).toBe(true);
+          expect(hasCatalogEntry("color", part.colorId)).toBe(true);
+          for (const { x, y } of reach(part.shape)) {
+            expect(x).toBeGreaterThan(box.x - 5);
+            expect(x).toBeLessThan(box.x + box.w + 5);
+            expect(y).toBeGreaterThan(box.y - 5);
+            expect(y).toBeLessThan(box.y + box.h + 5);
+          }
+        }
+        for (const { anchors, colorId } of dressing) {
+          expect(hasCatalogEntry("color", colorId)).toBe(true);
+          for (const at of anchors)
+            expect(parts.some(({ shape }) => shapeContains(shape, at))).toBe(true);
+        }
+      }
+    });
+  }
+
+  it("should turn its looks along with it when it stands on a planet's side", () => {
+    const upright = placeSweet("lollipop", 120);
+    const under = placeSweet("lollipop", 120, 180);
+    const { x, y } = upright.dressing[0]!.anchors[0]!;
+    const turned = under.dressing[0]!.anchors[0]!;
+    expect(turned.x).toBeCloseTo(800 - x, 1);
+    expect(turned.y).toBeCloseTo(1200 - y, 1);
   });
 });

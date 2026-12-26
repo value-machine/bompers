@@ -64,6 +64,11 @@ import {
 } from "@/features/effects/api/effectsApi";
 import { prefersReducedMotion } from "@/shared/utils/reducedMotion";
 import { createBombsView, syncBombsView, type BombsView } from "@/features/bombs/api/bombsApi";
+import {
+  createDressingView,
+  syncDressingView,
+  type DressingView,
+} from "@/features/ground-dressing/api/groundDressingViewApi";
 import { createDrainView, syncDrainView, type DrainView } from "@/features/drain/api/drainApi";
 import { blastReach } from "@/shared/utils/blastPower";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
@@ -130,6 +135,7 @@ const createElementViews = () => ({
  *   ├─ backdrop (screen units: the level's theme — sky, sun or moon, parallax bands, particles)
  *   ├─ world   (camera transform; world units)
  *   │  ├─ terrain   (arena: solid slabs, breakable tiles)
+ *   │  ├─ what lies on the ground: patterns and faces (ground-dressing)
  *   │  ├─ drains in space (drain)
  *   │  ├─ contact shadows: weapon crates (collectibles), rockets (combat), players (player)
  *   │  ├─ weapon crates (collectibles), headbutt resets and health pickups (fixed-pickups),
@@ -162,6 +168,7 @@ export interface GameRenderer {
   backdrop: BackdropView;
   world: Container;
   terrain: TerrainView;
+  dressing: DressingView;
   players: PlayersView;
   /** Under the blobs before "GO!": a ring in each player's colour. */
   readyRings: Graphics;
@@ -198,6 +205,7 @@ export function createGameRenderer(
     resolveBackdropTheme(state.arena.level.settings.themeId)
   );
   const terrain = createTerrainView(state.arena);
+  const dressing = createDressingView(state.arena.level.dressing);
   const players = createPlayersView(computerSlots);
   const combat = createCombatView();
   const effects = createEffectsView();
@@ -216,6 +224,7 @@ export function createGameRenderer(
   ];
   world.addChild(
     terrain.container,
+    dressing.layer,
     // Goo stains colour the terrain itself; frozen ground and fire are drawn over them.
     knockouts.stainLayer,
     // Frozen ground under the flames: a fire next to ice stays readable.
@@ -256,6 +265,7 @@ export function createGameRenderer(
     backdrop,
     world,
     terrain,
+    dressing,
     players,
     readyRings,
     combat,
@@ -563,6 +573,14 @@ function syncWorldLayers(renderer: GameRenderer, state: GameState, frame: LayerF
   stepKnockoutLayer(renderer, state, frame.dt);
   const blobs = blobFrame(renderer, state, frame);
   syncTerrainView(renderer.terrain, state.arena.terrain, zoom);
+  syncDressingView(renderer.dressing, {
+    dressing: state.arena.level.dressing,
+    terrain: state.arena.terrain,
+    blobs: inPlay.map(bodyCenter),
+    events: state.combat.events,
+    timeSeconds: state.timeSeconds,
+    reducedMotion: prefersReducedMotion(),
+  });
   syncIceView(renderer.ice, {
     ice: state.ice,
     terrain: state.arena.terrain,

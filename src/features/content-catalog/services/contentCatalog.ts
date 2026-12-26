@@ -88,6 +88,9 @@ export const CONTENT_CATALOG: ContentCatalog = {
     rose: { id: "rose", label: "Rose" },
     // Tree trunks and the dead tree (owner, level-objects D4).
     bark: { id: "bark", label: "Bark" },
+    // Planets of food (planet-decor D1).
+    cream: { id: "cream", label: "Cream" },
+    berry: { id: "berry", label: "Berry" },
   },
   effect: {
     none: { id: "none", label: "No effect" },

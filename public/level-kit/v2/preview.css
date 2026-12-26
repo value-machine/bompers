@@ -30,6 +30,7 @@
   --lk-drop: #ff8a1f;
   --lk-collectible: #ff8fc8;
   --lk-object: #5f8f3e;
+  --lk-dressing: #e384a8;
   --lk-dive-reset: #5fe0ff;
   --lk-bounds: #ff4f3a;
   --lk-warn: #a8580a;
@@ -133,6 +134,12 @@ svg[data-level-format] [data-role='drain'] {
   fill: #1b1030;
   stroke: var(--lk-drain);
   stroke-width: 5;
+}
+svg[data-level-format] [data-role='dressing'] {
+  fill: none;
+  stroke: var(--lk-dressing);
+  stroke-width: 4;
+  stroke-dasharray: 3 9;
 }
 svg[data-level-format] [data-role='bounds'] {
   fill: none;

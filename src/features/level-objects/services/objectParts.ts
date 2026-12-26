@@ -3,6 +3,7 @@ import type {
   ObjectPart,
   ObjectPartRole,
   ObjectRotation,
+  PartLooks,
 } from "@/features/level-objects/types/levelObject.types";
 
 /**
@@ -29,6 +30,19 @@ export const polygonPart = (points: readonly Vec2[], look: PartLook): ObjectPart
   shape: { type: "polygon", points },
   ...look,
 });
+
+/** A shape that is only drawn, on top of the object's solid parts. */
+export const looksPart = (
+  points: readonly Vec2[],
+  { colorId, ...looks }: PartLooks & { colorId: string }
+): ObjectPart => ({
+  shape: { type: "polygon", points },
+  ...{ materialId: "", colorId, part: "sweet", looks },
+});
+
+/** A part's looks with its anchors moved along. */
+const movedLooks = ({ looks }: ObjectPart, move: (p: Vec2) => Vec2): Pick<ObjectPart, "looks"> =>
+  looks ? { looks: { ...looks, anchors: looks.anchors.map(move) } } : {};
 
 /** A tapered bar from `from` (width `w0`) to `to` (width `w1`), widths at least the minimum. */
 export function limbPart(
@@ -64,7 +78,11 @@ export function toBox(parts: readonly ObjectPart[], base: Vec2): ObjectPart[] {
       return { ...part, shape: { type: "circle", cx: c.x, cy: c.y, r: roundTo(shape.r) } };
     }
     if (shape.type === "polygon")
-      return { ...part, shape: { type: "polygon", points: shape.points.map(move) } };
+      return {
+        ...part,
+        ...movedLooks(part, move),
+        shape: { type: "polygon", points: shape.points.map(move) },
+      };
     const c = move({ x: shape.x, y: shape.y });
     return { ...part, shape: { ...shape, x: c.x, y: c.y } };
   });
@@ -100,7 +118,11 @@ export function rotateParts(parts: readonly ObjectPart[], rotation: ObjectRotati
       return { ...part, shape: { type: "circle", cx: c.x, cy: c.y, r: shape.r } };
     }
     if (shape.type === "polygon")
-      return { ...part, shape: { type: "polygon", points: shape.points.map(turn) } };
+      return {
+        ...part,
+        ...movedLooks(part, turn),
+        shape: { type: "polygon", points: shape.points.map(turn) },
+      };
     const { x, y, w, h } = shape;
     const corners = [
       { x, y },

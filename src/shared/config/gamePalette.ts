@@ -30,6 +30,8 @@ export const GAME_PALETTE = {
   mouthPale: 0xe2d6c8,
   /** Eye whites (pupils are ink). */
   eyeWhite: 0xffffff,
+  /** Cheeks of a face in the ground (planet-decor D2). */
+  faceBlush: 0xff8fa8,
   /** Gloss oval on bodies and the helmet gloss stroke. */
   gloss: 0xffffff,
   /** Body colors P1–P4: tomato, cobalt, lemon, mint. */
@@ -194,6 +196,8 @@ export const GAME_PALETTE = {
     frost: { fill: 0xa8cfe6, lip: 0xdff1fa, seam: 0x6b97b8 },
     rose: { fill: 0xc95a86, lip: 0xe384a8, seam: 0x8f3a5d },
     bark: { fill: 0x7a5233, lip: 0x9a6e48, seam: 0x553620 },
+    cream: { fill: 0xf1d9b8, lip: 0xfff0d8, seam: 0xc4a57e },
+    berry: { fill: 0xb5304e, lip: 0xd9577a, seam: 0x7d1f38 },
   } as Readonly<Record<string, TerrainSwatch>>,
   /** Swatch for a colour ID with no entry (should not happen after normalisation). */
   fallbackSwatch: { fill: 0x5a3f7a, lip: 0x7d5fa6, seam: 0x3e2a56 } as TerrainSwatch,

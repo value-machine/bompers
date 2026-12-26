@@ -5,7 +5,10 @@ import {
   type ContentKind,
   type ItemUse,
 } from "@/features/content-catalog/api/contentCatalogApi";
+import { placeDressing } from "@/features/ground-dressing/api/groundDressingApi";
 import type { TerrainPiece } from "@/features/level/api/levelApi";
+import type { LevelDressing } from "@/shared/types/dressing.types";
+import type { Shape2D } from "@/shared/types/gameGeometry.types";
 import { hashSeed } from "@/shared/utils/seededRandom";
 import { addWarning, type LevelIssueLog } from "@/features/level-file/services/levelFileIssues";
 import { CATALOG_ID_RE } from "@/features/level-file/services/levelFileRoot";
@@ -28,6 +31,10 @@ const ROLE_RULES: Readonly<
   gravity: { tags: ["circle"], attrs: ["data-pull"] },
   drain: { tags: ["circle"], attrs: ["data-pull"] },
   object: { tags: ["rect"], attrs: ["data-kind", "data-variant", "data-seed"] },
+  dressing: {
+    tags: ["circle", "rect"],
+    attrs: ["data-kind", "data-color", "data-arc", "data-mood", "data-seed"],
+  },
   spawn: { tags: ["circle"], attrs: ["data-behavior"] },
   drop: { tags: ["circle"], attrs: ["data-behavior"] },
   collectible: { tags: ["circle"], attrs: ["data-item", "data-behavior"] },
@@ -292,6 +299,16 @@ export function readObjectRequest(
     return null;
   }
   const variant = item.el.getAttribute("data-variant")?.trim();
+  const seed = readSeed(item, ctx, log);
+  return { kind, ...(variant ? { variant } : {}), seed, ...turnField(item.el) };
+}
+
+/** `data-seed`, else one of its own from the level and the element's id or place (D8). */
+function readSeed(
+  item: RoleElement,
+  ctx: { levelId: string; ordinal: number },
+  log: LevelIssueLog
+): number {
   // Separate namespaces, so id="3" and the third object without an id seed differently.
   const id = item.el.getAttribute("id");
   const ref = id ? `id:${id}` : String(ctx.ordinal);
@@ -307,5 +324,34 @@ export function readObjectRequest(
         `${item.name}: data-seed="${rawSeed}" is not a whole number; using the default seed.`
       );
   }
-  return { kind, ...(variant ? { variant } : {}), seed, ...turnField(item.el) };
+  return seed;
+}
+
+/**
+ * One `dressing` element (planet-decor D1): what it draws on the ground, or null with W30 when its
+ * kind is unknown or it moves (a pattern stays where it was laid).
+ */
+export function readDressingElement(
+  item: RoleElement,
+  ctx: { levelId: string; ordinal: number; shape: Shape2D },
+  log: LevelIssueLog
+): LevelDressing | null {
+  const { el, name } = item;
+  if (el.closest("[data-motion]")) {
+    addWarning(log, "W30", `${name}: dressing can't lie on a moving part; ignored.`);
+    return null;
+  }
+  const placed = placeDressing({
+    shape: ctx.shape,
+    attr: (attr) => el.getAttribute(`data-${attr}`),
+    isColor: (id) => hasCatalogEntry("color", id),
+    seed: readSeed(item, { levelId: `${ctx.levelId}#dressing`, ordinal: ctx.ordinal }, log),
+  });
+  if (!placed) {
+    const kind = el.getAttribute("data-kind") ?? "";
+    addWarning(log, "W30", `${name}: no dressing "${kind}" for a <${el.localName}>; ignored.`);
+    return null;
+  }
+  for (const note of placed.notes) addWarning(log, "W30", `${name}: ${note}.`);
+  return placed;
 }

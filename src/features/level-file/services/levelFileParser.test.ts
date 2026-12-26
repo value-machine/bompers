@@ -895,3 +895,41 @@ describe("parseLevelFile — gravity sources (planet-gravity)", () => {
     expect(def.gravitySources).toHaveLength(3);
   });
 });
+
+describe("parseLevelFile — dressing (planet-decor D1)", () => {
+  const planet = 'cx="460" cy="570" r="200"';
+  const withDressing = (...elements: string[]) =>
+    okLevel(
+      parseLevelFile(
+        readRepoFile("public/level-kit/v2/planet-test-level.html").replace(
+          "</svg>",
+          `${elements.join("")}</svg>`
+        )
+      )
+    );
+
+  it("should lay patterns and faces on the ground and change nothing solid when a level is dressed", () => {
+    const plain = withDressing().level;
+    const { level: def, warnings } = withDressing(
+      `<circle data-role="dressing" data-kind="icing" ${planet} />`,
+      `<circle data-role="dressing" data-kind="face" data-mood="grumpy" data-color="cream" ${planet} />`
+    );
+    expect(warnings).toEqual([]);
+    expect(def.dressing!.pieces.length).toBeGreaterThan(50);
+    expect(def.dressing!.faces).toEqual([
+      { x: 460, y: 570, radius: 200, mood: "grumpy", colorId: "cream" },
+    ]);
+    expect(def.terrain).toEqual(plain.terrain);
+    expect(plain.dressing).toBeUndefined();
+  });
+
+  it("should leave out what it cannot lay and say so when a kind is unknown or a part moves", () => {
+    const { level: def, warnings } = withDressing(
+      `<circle data-role="dressing" data-kind="glitter" ${planet} />`,
+      '<rect data-role="dressing" data-kind="face" x="0" y="0" width="80" height="40" />',
+      '<g data-motion="slide 40,0"><rect data-role="terrain" x="700" y="100" width="80" height="24" /><rect data-role="dressing" data-kind="icing" x="700" y="100" width="80" height="24" /></g>'
+    );
+    expect(warnings.map(({ code }) => code)).toEqual(["W30", "W30", "W30"]);
+    expect(def.dressing).toBeUndefined();
+  });
+});

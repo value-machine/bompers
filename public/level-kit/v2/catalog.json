@@ -126,6 +126,18 @@
       "label": "Bark",
       "fill": "#7a5233",
       "lip": "#9a6e48"
+    },
+    {
+      "id": "cream",
+      "label": "Cream",
+      "fill": "#f1d9b8",
+      "lip": "#fff0d8"
+    },
+    {
+      "id": "berry",
+      "label": "Berry",
+      "fill": "#b5304e",
+      "lip": "#d9577a"
     }
   ],
   "effect": [
@@ -409,6 +421,95 @@
           "madeOf": "a low open kart on two wheels (2 blobs' weight), springy; a blob presses down beside it to get in and drives it (jump hops), pressing down again gets out; it rams blobs at speed, burns as a whole and pops, then comes back"
         }
       ]
+    },
+    {
+      "kind": "sweet",
+      "objectClass": "terrain",
+      "label": "Sweet",
+      "height": {
+        "min": 48,
+        "max": 240
+      },
+      "defaultVariant": "lollipop",
+      "variants": [
+        {
+          "id": "lollipop",
+          "label": "Lollipop",
+          "aspect": {
+            "min": 0.42,
+            "max": 0.62
+          },
+          "madeOf": "a round candy on a stick, both earth: blasts dig into them, fire only scorches them"
+        },
+        {
+          "id": "candy-cane",
+          "label": "Candy cane",
+          "aspect": {
+            "min": 0.42,
+            "max": 0.6
+          },
+          "madeOf": "a striped earth hook: blasts dig into it, blobs can stand on its bend"
+        },
+        {
+          "id": "candle",
+          "label": "Birthday candle",
+          "aspect": {
+            "min": 0.16,
+            "max": 0.26
+          },
+          "madeOf": "cardboard from wick to foot: it burns down"
+        },
+        {
+          "id": "wafer",
+          "label": "Rolled wafer",
+          "aspect": {
+            "min": 0.2,
+            "max": 0.34
+          },
+          "madeOf": "a cardboard roll: it breaks easily and burns away"
+        },
+        {
+          "id": "cupcake",
+          "label": "Cupcake",
+          "aspect": {
+            "min": 0.85,
+            "max": 1.15
+          },
+          "madeOf": "a cardboard cup that burns under earth cream and a cherry that don't"
+        }
+      ]
+    }
+  ],
+  "dressing": [
+    {
+      "id": "icing",
+      "label": "Icing",
+      "looksLike": "a glaze with round drips along the ground",
+      "defaultColor": "rose"
+    },
+    {
+      "id": "sprinkles",
+      "label": "Sprinkles",
+      "looksLike": "coloured sugar rods just under the surface; lay them after icing",
+      "defaultColor": "rose"
+    },
+    {
+      "id": "chips",
+      "label": "Chocolate chips",
+      "looksLike": "dark lumps spread half way into the ground",
+      "defaultColor": "bark"
+    },
+    {
+      "id": "seeds",
+      "label": "Seeds",
+      "looksLike": "rows of small pale drops, like on a strawberry",
+      "defaultColor": "cream"
+    },
+    {
+      "id": "leaves",
+      "label": "Leaves",
+      "looksLike": "a crown of pointed leaves standing 20 to 34 above the ground",
+      "defaultColor": "moss"
     }
   ],
   "theme": [
