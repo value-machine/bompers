@@ -47,6 +47,7 @@ export const GameView = ({ setup, wins, onLevelPlayed, onExitToLobby }: GameView
         menu={pause.menu}
         focusedRow={pause.focusedRow}
         sound={pause.sound}
+        planetSteering={pause.planetSteering}
         onAction={pause.dispatch}
       />
     </div>

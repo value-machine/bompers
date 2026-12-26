@@ -4,6 +4,10 @@ import { clockText } from "@/shared/utils/clockText";
 import type { LevelDefinition } from "@/features/level/api/levelApi";
 import { VOLUME_STEPS, type SoundSettings } from "@/features/sound/api/soundApi";
 import {
+  PLANET_STEERING_LABEL,
+  type PlanetSteering,
+} from "@/features/planet-steering/api/planetSteeringApi";
+import {
   blockedLevelIds,
   canStart,
   focusedRow,
@@ -46,6 +50,7 @@ export interface LobbyViewArgs {
   level: LevelDefinition | null;
   /** The player's sound settings (volumes shown on the volume rows). */
   sound: SoundSettings;
+  planetSteering: PlanetSteering;
 }
 
 type WeaponsView = Pick<LobbyView, "weapons" | "weaponsNote" | "weaponsLocked">;
@@ -88,7 +93,7 @@ const formatVolume = (volume: number): string => String(Math.round(volume * VOLU
 
 export function lobbyView(
   state: LobbyState,
-  { tunables, context, level, sound }: LobbyViewArgs
+  { tunables, context, level, sound, planetSteering }: LobbyViewArgs
 ): LobbyView {
   const effective = level ? effectiveSettings(tunables, state.settings, level.settings) : null;
   const levelGravity = level?.settings.gravity ?? 1;
@@ -127,5 +132,6 @@ export function lobbyView(
         : null,
     musicVolume: formatVolume(sound.musicVolume),
     sfxVolume: formatVolume(sound.sfxVolume),
+    planetControls: PLANET_STEERING_LABEL[planetSteering],
   };
 }

@@ -134,6 +134,18 @@ describe("lobbyMenu", () => {
     expect(effect).toEqual({ type: "volume", row: "musicVolume", step: -1, wrap: false });
   });
 
+  it("should switch the planet controls and nothing else when their row is confirmed or stepped", () => {
+    const before = run([]).state;
+    for (const action of [
+      { type: "activate", row: "planetControls" },
+      { type: "cycle", row: "planetControls", step: -1 },
+    ] as const) {
+      const { effect, state } = run([action]);
+      expect(effect).toBe("togglePlanetControls");
+      expect(state.settings).toEqual(before.settings);
+    }
+  });
+
   it("should step the sound volume up with wrap when its row is activated", () => {
     expect(run([{ type: "activate", row: "sfxVolume" }]).effect).toEqual({
       type: "volume",

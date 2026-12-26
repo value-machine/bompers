@@ -35,7 +35,7 @@ import { ALL_WEAPON_ITEM_IDS } from "@/shared/config/weaponItems";
 
 /**
  * Menu rows top to bottom; the cursor starts on Start so joined players can go at once. The
- * volume rows sit below Start: they are player preferences, not match settings.
+ * volume and planet controls rows sit below Start: they are player preferences, not match settings.
  */
 export const LOBBY_ROWS: readonly LobbyRow[] = [
   "computers",
@@ -49,6 +49,7 @@ export const LOBBY_ROWS: readonly LobbyRow[] = [
   "start",
   "musicVolume",
   "sfxVolume",
+  "planetControls",
 ];
 
 /** The sound channel each volume row steps. */
@@ -61,8 +62,9 @@ export const channelOfVolumeRow = (row: VolumeRow): SoundChannel => CHANNEL_OF_V
 
 const isVolumeRow = (row: LobbyRow): row is VolumeRow => row in CHANNEL_OF_VOLUME_ROW;
 
-/** A volume row's effect, or null for any other row. */
-function volumeEffect(row: LobbyRow, step: 1 | -1, wrap: boolean): LobbyEffect {
+/** A preference row's effect (the settings live in their own features), or null for any other row. */
+function preferenceEffect(row: LobbyRow, step: 1 | -1, wrap: boolean): LobbyEffect {
+  if (row === "planetControls") return "togglePlanetControls";
   return isVolumeRow(row) ? { type: "volume", row, step, wrap } : null;
 }
 
@@ -240,16 +242,16 @@ function activateRow(state: LobbyState, row: LobbyRow, context: LobbyContext): L
   if (row === "computers") return none(wrapComputers(state));
   if (row === "loadFile") return { state, effect: "pickFile" };
   if (row === "weapons") return none(toggleWeaponAt(state, state.weaponCursor, context));
-  const volume = volumeEffect(row, 1, true);
-  if (volume) return { state, effect: volume };
+  const preference = preferenceEffect(row, 1, true);
+  if (preference) return { state, effect: preference };
   return none(cycleRow(state, { row, step: 1, context }));
 }
 
 /** Left / right (keys, pads or the pointer's steppers) on a row. */
 function stepRow(state: LobbyState, args: CycleArgs): LobbyResult {
   if (args.row === "weapons") return none(moveWeaponCursor(state, args.step));
-  const volume = args.row ? volumeEffect(args.row, args.step, false) : null;
-  return volume ? { state, effect: volume } : none(cycleRow(state, args));
+  const preference = args.row ? preferenceEffect(args.row, args.step, false) : null;
+  return preference ? { state, effect: preference } : none(cycleRow(state, args));
 }
 
 /** The next row that is there, wrapping. */

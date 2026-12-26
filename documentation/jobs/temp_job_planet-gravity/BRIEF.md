@@ -25,7 +25,7 @@ M — wide but mechanical.
 ## Laps
 1. Groundwork (this one).
 2. Walk and jump on planets: gravity role in the level file and prompt, controller in the body's own frame, pose, spawns. Check: a standing blob does not creep where the pull tilts; jumps between planets are predictable. Start from the numbers the owner played.
-3. The control setting (D7).
+3. The control setting (D7, D16).
 4. Everything that falls or flies.
 5. The drain, the first planet level, the full prompt section.
 6. Computer players on planets.

@@ -10,6 +10,10 @@ import {
   type LevelLibrary,
 } from "@/features/level-file/api/levelFileApi";
 import { CopyLevelPromptButton } from "@/features/level-kit/api/levelKitApi";
+import {
+  PLANET_STEERING_NOTE,
+  PLANET_STEERING_ROW,
+} from "@/features/planet-steering/api/planetSteeringApi";
 import type { Lobby } from "@/features/lobby/hooks/useLobby";
 import type { LobbyAction, LobbyRow, LobbyView } from "@/features/lobby/types/lobby.types";
 import { WeaponCrateIcon } from "@/features/lobby/components/WeaponCrateIcon";
@@ -182,7 +186,7 @@ const StartButton = ({
 
 /**
  * The shared menu: computers and their skill, world, level, load a level file, match length, weapons, gravity, start, then the music and
- * sound volumes (player preferences, below start). Joined players
+ * sound volumes and the planet controls (player preferences, below start). Joined players
  * drive it with their own controls (the highlighted row is the cursor); every row also works
  * with the pointer.
  */
@@ -284,6 +288,19 @@ export const LobbyMenu = ({
       </Row>
       <Row row="sfxVolume" label="Sounds" focused={focusedRow === "sfxVolume"}>
         <Stepper row="sfxVolume" onAction={onAction} value={view.sfxVolume} />
+      </Row>
+      <Row
+        row="planetControls"
+        label={PLANET_STEERING_ROW}
+        focused={focusedRow === "planetControls"}
+      >
+        <Stepper
+          row="planetControls"
+          names={["Previous planet controls", "Next planet controls"]}
+          onAction={onAction}
+          value={view.planetControls}
+        />
+        <span className="text-xs text-muted-foreground">{PLANET_STEERING_NOTE}</span>
       </Row>
     </div>
   );

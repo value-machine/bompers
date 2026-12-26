@@ -5,6 +5,10 @@ import type { MatchSetup } from "@/features/match/api/matchApi";
 import { groupByWorld } from "@/features/worlds/api/worldsApi";
 import { useAudioEngine, useSoundSettings, withVolumeStep } from "@/features/sound/api/soundApi";
 import {
+  getSteeringSetting,
+  usePlanetSteering,
+} from "@/features/planet-steering/api/planetSteeringApi";
+import {
   channelOfVolumeRow,
   blockedLevelIds,
   createLobbyState,
@@ -36,8 +40,8 @@ export interface Lobby {
   /** Display values for the screen. */
   view: LobbyView;
   /**
-   * Runs one action (any input path) and returns the effect the screen must carry out. Volume
-   * effects are applied here, to the app's sound settings.
+   * Runs one action (any input path) and returns the effect the screen must carry out. Volume and
+   * planet controls effects are applied here, to the app's own settings.
    */
   dispatch: (action: LobbyAction) => LobbyEffect;
   /** What the match needs for a round with the current players, level and settings. */
@@ -109,6 +113,7 @@ export function useLobby(levels: readonly LevelLibraryEntry[]): Lobby {
   contextRef.current = context;
   const engine = useAudioEngine();
   const sound = useSoundSettings(engine);
+  const planetSteering = usePlanetSteering();
 
   const dispatch = useCallback(
     (action: LobbyAction): LobbyEffect => {
@@ -123,6 +128,7 @@ export function useLobby(levels: readonly LevelLibraryEntry[]): Lobby {
       stateRef.current = result.state;
       setState(result.state);
       const { effect } = result;
+      if (effect === "togglePlanetControls") getSteeringSetting().toggle();
       if (effect !== null && typeof effect === "object") {
         const channel = channelOfVolumeRow(effect.row);
         engine.updateSettings((settings) =>
@@ -170,6 +176,7 @@ export function useLobby(levels: readonly LevelLibraryEntry[]): Lobby {
     context,
     level: selectedLevel?.level ?? null,
     sound,
+    planetSteering,
   });
 
   return { state, context, selectedLevel, worldEntries, view, dispatch, matchSetup };

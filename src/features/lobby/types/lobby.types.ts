@@ -35,7 +35,8 @@ export type LobbyRow =
   | "weapons"
   | "gravity"
   | "start"
-  | VolumeRow;
+  | VolumeRow
+  | "planetControls";
 
 export interface LobbyState {
   slots: LobbySlots;
@@ -88,6 +89,8 @@ export type LobbyEffect =
   /** A player alone pressed Start: it starts once the press is held (round-flow D1). */
   | "holdToStart"
   | "pickFile"
+  /** Switch what left / right mean on a planet (the setting lives in planet-steering). */
+  | "togglePlanetControls"
   | VolumeEffect
   | null;
 
@@ -184,4 +187,5 @@ export interface LobbyView {
   /** Volumes as "0"–"10". */
   musicVolume: string;
   sfxVolume: string;
+  planetControls: string;
 }
