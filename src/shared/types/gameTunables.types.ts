@@ -1,4 +1,5 @@
 import type { GravitySource } from "@/shared/types/localDown.types";
+import type { Stream } from "@/shared/types/stream.types";
 import type { CraterShape } from "@/shared/types/craterShape.types";
 import type { WeaponItemId } from "@/shared/types/weaponItems.types";
 
@@ -35,6 +36,27 @@ export interface GameTunables {
     };
     /** The level's gravity sources; with any, they pull instead of straight down (planet-gravity). */
     sources?: readonly GravitySource[];
+    /** How a stream through the air carries bodies (planet-decor D8). */
+    stream: {
+      /** Speed of the flow, units / s: a little faster than a run. */
+      speed: number;
+      /** How fast a body takes on the flow's speed, share per second. */
+      grab: number;
+      /** Pull back to the middle, units / s for each unit away from it. */
+      centring: number;
+      /** Crates and balls drift at this share of the flow, so a rider catches up with them. */
+      looseShare: number;
+      /** A rider's own swimming, units / s, on top of the flow. */
+      swimSpeed: number;
+      /** Seconds after a jump out in which no stream takes the blob back. */
+      releaseSeconds: number;
+      /** Seconds a stream carries a weapon crate before it sinks through to the ground. */
+      crateSeconds: number;
+      /** Held still by something solid this long, the blob drops out. */
+      stallSeconds: number;
+    };
+    /** The level's streams. */
+    streams?: readonly Stream[];
   };
   /** Round rules (GDD § 5, § 7). */
   match: {

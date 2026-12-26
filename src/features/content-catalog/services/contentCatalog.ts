@@ -91,6 +91,8 @@ export const CONTENT_CATALOG: ContentCatalog = {
     // Planets of food (planet-decor D1).
     cream: { id: "cream", label: "Cream" },
     berry: { id: "berry", label: "Berry" },
+    // A lilac white, so a blob's cream helmet stands out in front of it (planet-decor D8).
+    milk: { id: "milk", label: "Milk" },
   },
   effect: {
     none: { id: "none", label: "No effect" },

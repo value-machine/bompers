@@ -2,6 +2,7 @@ import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { nearestFreeOffset } from "@/shared/utils/freeSpotSearch";
 import { downAt } from "@/shared/utils/localDown";
+import { flowOf, grabShare, streamAt } from "@/shared/utils/streams";
 import {
   FIELD_BAND_SAMPLES,
   fieldDistanceAt,
@@ -125,6 +126,18 @@ function slowInSpace(object: PhysicsObject, { tunables, dt }: MotionStep): void 
   object.vy *= keep;
 }
 
+/** In a stream a ball takes on the flow, slower than a blob (planet-decor D8). Returns its hold, 0–1. */
+function drift(object: PhysicsObject, { tunables, dt }: MotionStep): number {
+  const { world } = tunables;
+  const pull = streamAt(world, object);
+  if (!pull) return 0;
+  const flow = flowOf(pull, world, world.stream.looseShare);
+  const share = grabShare(pull.grip, world, dt);
+  object.vx += (flow.x - object.vx) * share;
+  object.vy += (flow.y - object.vy) * share;
+  return pull.grip;
+}
+
 /** What one step of motion did: the hardest impact (units / s) and whether it ended in solid. */
 export interface MotionResult {
   impact: number;
@@ -139,8 +152,10 @@ export interface MotionResult {
 export function stepObjectMotion(object: PhysicsObject, step: MotionStep): MotionResult {
   const { terrain, tunables, dt } = step;
   const down = downAt(tunables.world, object);
-  object.vx += down.x * down.strength * dt;
-  object.vy += down.y * down.strength * dt;
+  // A stream carries what is in it: the pull down fades as it takes hold.
+  const weight = down.strength * (1 - drift(object, step));
+  object.vx += down.x * weight * dt;
+  object.vy += down.y * weight * dt;
   if (tunables.world.sources?.length) slowInSpace(object, step);
   capSpeed(object, tunables.physicsObjects.maxSpeed);
   const { impact, ground, free } = moveThrough(object, step);

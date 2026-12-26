@@ -18,6 +18,7 @@ import {
   groundAndPartLines,
   slopeAndRollLines,
 } from "@/features/level-kit/services/levelPromptAbilities";
+import { renderStreams, streamRoleRow } from "@/features/level-kit/services/levelPromptStreams";
 import { dressingRoleRow, renderDressing } from "@/features/level-kit/services/levelPromptDressing";
 import { objectRoleRow, renderObjects } from "@/features/level-kit/services/levelPromptObjects";
 
@@ -153,6 +154,7 @@ function renderRoles(ctx: PromptContext): string {
     `| \`drain\` | \`<circle>\` | ≥ 0 | Only on a planet level: a hole in space that pulls and swallows whatever comes inside its circle (§ Planets). \`data-pull\` = strength (optional, default \`1\`). \`fill="${PREVIEW_FILLS.drain}"\`. |`,
     objectRoleRow(),
     dressingRoleRow(),
+    streamRoleRow(),
     `| \`spawn\` | \`<circle>\` | ≥ ${RECOMMENDED_SPAWNS} | Player start (the centre counts, \`r="${POINT_RADIUS.spawn}"\`). Inside bounds, never inside terrain, centre ~\`${lift}\` above a solid surface, not over a pit. \`fill="${PREVIEW_FILLS.spawn}"\`. |`,
     `| \`drop\` | \`<circle>\` | ≥ 1 | Weapon crates fall from here (\`r="${POINT_RADIUS.drop}"\`); place high up. The game picks each crate's weapon. \`fill="${PREVIEW_FILLS.drop}"\`. |`,
     `| \`collectible\` | \`<circle>\` | ≥ 0 | A pickup point (\`r="${POINT_RADIUS.collectible}"\`), \`data-item\` = one collectible item (§ 4). \`point-orb\`: point orbs fall from the sky onto it. \`dive-reset\`: a headbutt reset floats there; a player who spent their headbutt in the air gets it back by flying through it (it returns ${respawn} s after use) — hang them in the air between platforms and off edges for headbutt chains. \`health\`: a health pickup (a candy heart) sits there; a hurt player who touches it gets ${health.heal} health chunk back, never above full, and a player at full health passes through and leaves it (it returns ${health.respawnSeconds} s after use) — put a few where fights happen or at the end of a risky route, never on a spawn. \`fill="${PREVIEW_FILLS.collectible}"\`. |`,
@@ -398,13 +400,14 @@ function renderChecklist(ctx: PromptContext): string {
     `4. ≥ ${RECOMMENDED_SPAWNS} \`spawn\` circles inside bounds, not inside terrain, centre ~\`${spawnLift(ctx.tunables)}\` above a surface.`,
     "5. ≥ 1 `drop` circle inside bounds, high up.",
     "6. `collectible` circles (optional) inside bounds with a `data-item` from § 4.",
-    `7. Only rect / polygon / circle carry \`data-role\`; no \`<path>\`, no \`transform\`, no units; terrain snapped to multiples of \`${ctx.cell}\`.`,
+    `7. Only rect / polygon / circle carry \`data-role\` (a \`stream\` is a \`<path>\`); no other \`<path>\`, no \`transform\`, no units; terrain snapped to multiples of \`${ctx.cell}\`.`,
     "8. Every shape has a `fill`; every route in the map request is reachable with the metrics in § 5.",
     "9. Each `<g data-motion>` holds only terrain (and objects) and follows the moving-part rules in § 3.",
     "10. Each `object` rect (optional) has a `data-kind` from § 3 Objects, its bottom edge on a surface, and comes after that ground.",
     "11. Only a planet level has `gravity` circles, each on the same centre and radius as its planet's `terrain` circle, and a `drop` point above every planet (§ Planets).",
     "12. A `drain` (planet level only) lies in open space, with no spawn or drop point near it.",
     "13. Each `dressing` (optional) has a `data-kind` from § 3 Dressing and the same centre and radius (or top edge) as the ground it lies on, and comes after it.",
+    "14. Each `stream` (optional) is one smooth `<path>` with nothing solid in its way and no drain near it.",
   ].join("\n");
 }
 
@@ -464,6 +467,7 @@ export function buildLevelPrompt(tunables: GameTunables = DEFAULT_GAME_TUNABLES)
     renderMovingParts(ctx),
     renderObjects(ctx.cell),
     renderDressing(),
+    renderStreams(ctx.tunables),
     renderPlanets(ctx),
     renderCatalog(ctx),
     renderPhysics(ctx),

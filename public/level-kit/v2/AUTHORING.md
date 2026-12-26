@@ -52,6 +52,7 @@ Link the preview kit in `<head>` (works offline without it):
 | color | `bark` | Bark |  |
 | color | `cream` | Cream |  |
 | color | `berry` | Berry |  |
+| color | `milk` | Milk |  |
 | effect | `none` | No effect |  |
 | effect | `dust-burst` | Dust burst |  |
 | sound | `none` | Silent |  |

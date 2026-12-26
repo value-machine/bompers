@@ -6,9 +6,12 @@ import {
   type ItemUse,
 } from "@/features/content-catalog/api/contentCatalogApi";
 import { placeDressing } from "@/features/ground-dressing/api/groundDressingApi";
+import { placeStream } from "@/features/streams/api/streamsApi";
 import type { TerrainPiece } from "@/features/level/api/levelApi";
 import type { LevelDressing } from "@/shared/types/dressing.types";
-import type { Shape2D } from "@/shared/types/gameGeometry.types";
+import type { Shape2D, Vec2 } from "@/shared/types/gameGeometry.types";
+import type { GravitySource } from "@/shared/types/localDown.types";
+import type { Stream } from "@/shared/types/stream.types";
 import { hashSeed } from "@/shared/utils/seededRandom";
 import { addWarning, type LevelIssueLog } from "@/features/level-file/services/levelFileIssues";
 import { CATALOG_ID_RE } from "@/features/level-file/services/levelFileRoot";
@@ -30,6 +33,7 @@ const ROLE_RULES: Readonly<
   },
   gravity: { tags: ["circle"], attrs: ["data-pull"] },
   drain: { tags: ["circle"], attrs: ["data-pull"] },
+  stream: { tags: ["path"], attrs: ["data-speed", "data-color"] },
   object: { tags: ["rect"], attrs: ["data-kind", "data-variant", "data-seed"] },
   dressing: {
     tags: ["circle", "rect"],
@@ -354,4 +358,23 @@ export function readDressingElement(
   }
   for (const note of placed.notes) addWarning(log, "W30", `${name}: ${note}.`);
   return placed;
+}
+
+/** One `stream` element (planet-decor D8), or null; W31 for everything left out or changed. */
+export function readStreamElement(
+  item: RoleElement,
+  ctx: { isGround: (at: Vec2) => boolean; drains: readonly GravitySource[] },
+  log: LevelIssueLog
+): Stream | null {
+  const { el, name } = item;
+  const { stream, notes } = placeStream({
+    path: el.getAttribute("d") ?? "",
+    width: el.getAttribute("stroke-width"),
+    speed: el.getAttribute("data-speed"),
+    colorId: el.getAttribute("data-color"),
+    isColor: (id) => hasCatalogEntry("color", id),
+    ...ctx,
+  });
+  for (const note of notes) addWarning(log, "W31", `${name}: ${note}.`);
+  return stream;
 }

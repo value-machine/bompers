@@ -33,3 +33,4 @@ Seams for later work:
 - The `kart-idle` and `kart-drive` sound IDs (kart lap Q4, K9): a driven kart's engine, two held loops crossfaded by speed; files and wiring in the sound feature.
 - `health` (Health pickup, `use: collectible`): placed on a collectible point, gives a hurt player a chunk back (health-pickups D3).
 - Colours `cream` and `berry` for planets of food (planet-decor D6).
+- Colour `milk`, a lilac white a cream helmet stands out against (planet-decor D8).

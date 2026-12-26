@@ -127,6 +127,7 @@ function land(state: WeaponCratesState, crate: WeaponCrate): void {
   crate.vy = 0;
   crate.grounded = true;
   crate.groundedSeconds = 0;
+  delete crate.floatedSeconds;
   state.landCount += 1;
 }
 
@@ -149,13 +150,20 @@ function fall(args: StepWeaponCratesArgs, crate: WeaponCrate): void {
   const size = tunables.combat.drops.size;
   const cell = terrain.cellSize;
   if (stillGrounded(args, crate)) return;
-  const { down, speed, move } = fallStep(crateCenter(crate, size), crate.vy, {
-    world: tunables.world,
+  const { world } = tunables;
+  // Floated long enough, it sinks to a planet: crates in the air use up the few there may be.
+  const sinks = (crate.floatedSeconds ?? 0) >= world.stream.crateSeconds;
+  const { down, speed, move, floats } = fallStep(crateCenter(crate, size), crate.vy, {
+    world,
     dt,
+    sinks,
   });
+  if (floats) crate.floatedSeconds = (crate.floatedSeconds ?? 0) + dt;
   crate.down = down;
   crate.vy = speed;
-  const steps = Math.max(1, Math.ceil((speed * dt) / (cell / 2)));
+  // A stream moves it sideways too; a plain fall goes `speed` far.
+  const distance = Math.max(speed * dt, Math.hypot(move.x, move.y) - 1e-6);
+  const steps = Math.max(1, Math.ceil(distance / (cell / 2)));
   for (let i = 0; i < steps; i += 1) {
     crate.x += move.x / steps;
     crate.y += move.y / steps;

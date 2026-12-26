@@ -304,11 +304,11 @@ export interface CreateGameStateArgs {
   opensReady?: boolean;
 }
 
-/** Per-level settings and gravity sources on top of the engine tunables (gravity is a multiplier). */
+/** Per-level settings, gravity sources and streams on top of the engine tunables (gravity is a multiplier). */
 export function applyLevelSettings(
   tunables: GameTunables,
   settings: LevelSettings,
-  sources?: LevelDefinition["gravitySources"]
+  { gravitySources: sources, streams }: Pick<LevelDefinition, "gravitySources" | "streams"> = {}
 ): GameTunables {
   return {
     ...tunables,
@@ -316,6 +316,7 @@ export function applyLevelSettings(
       ...tunables.world,
       gravity: tunables.world.gravity * settings.gravity,
       ...(sources?.length && { sources }),
+      ...(streams?.length && { streams }),
     },
     match: {
       ...tunables.match,
@@ -333,8 +334,7 @@ export function createGameState({
   opensReady = false,
 }: CreateGameStateArgs): GameState {
   const normalized = normalizeLevelDefinition(level);
-  const { settings, gravitySources } = normalized.level;
-  const matchTunables = applyLevelSettings(tunables, settings, gravitySources);
+  const matchTunables = applyLevelSettings(tunables, normalized.level.settings, normalized.level);
   const arena = createArenaState(normalized.level);
   const physicsObjects = createPhysicsObjectsState(normalized.level);
   const karts = createKartsState(normalized.level, physicsObjects);

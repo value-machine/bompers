@@ -29,6 +29,17 @@ export const DEFAULT_GAME_TUNABLES: GameTunables = {
       drainReach: 2.5,
       far: { height: 350, ramp: 300 },
     },
+    stream: {
+      speed: 420,
+      // Firm enough that a full jump from the ground below ends in it, not over it.
+      grab: 14,
+      centring: 3,
+      looseShare: 0.6,
+      swimSpeed: 200,
+      releaseSeconds: 0.4,
+      crateSeconds: 8,
+      stallSeconds: 0.35,
+    },
   },
   match: {
     durationSeconds: 180,

@@ -197,6 +197,7 @@ export const GAME_PALETTE = {
     rose: { fill: 0xc95a86, lip: 0xe384a8, seam: 0x8f3a5d },
     bark: { fill: 0x7a5233, lip: 0x9a6e48, seam: 0x553620 },
     cream: { fill: 0xf1d9b8, lip: 0xfff0d8, seam: 0xc4a57e },
+    milk: { fill: 0xe4d9f7, lip: 0xffffff, seam: 0xa893d6 },
     berry: { fill: 0xb5304e, lip: 0xd9577a, seam: 0x7d1f38 },
   } as Readonly<Record<string, TerrainSwatch>>,
   /** Swatch for a colour ID with no entry (should not happen after normalisation). */

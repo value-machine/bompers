@@ -108,7 +108,7 @@ function stepFalls(args: StepBombsArgs): Detonation[] {
   const detonations: Detonation[] = [];
   const kept: Bomb[] = [];
   for (const bomb of state.list) {
-    const { speed, move } = fallStep(bomb, bomb.vy, { world: tunables.world, dt });
+    const { speed, move } = fallStep(bomb, bomb.vy, { world: tunables.world, dt, sinks: true });
     const next = { x: bomb.x + move.x, y: bomb.y + move.y };
     if (!touches(args, squareAround(next, tunables.bombs.size))) {
       Object.assign(bomb, { vy: speed, ...next });

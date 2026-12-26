@@ -45,3 +45,4 @@ Seams for later work:
 - **Down is asked, not assumed (planet-gravity):** a ball falls and looks for ground along `downAt` (`src/shared/utils/localDown.ts`) at its centre. Around planets the air slows it (`physicsObjects.planetAirDrag`), so a hard hit cannot keep it circling (D19).
 - What holds a blob up on a ball, and whether it can give way, is judged against the blob's own down (planet-gravity).
 - A ball down a drain pops and comes back at its spot, like one that left the arena (planet-gravity D5).
+- A stream carries a ball, frozen or not, at `world.stream.looseShare` of the flow (planet-decor D9).

@@ -39,6 +39,8 @@ export interface WeaponCrate {
   /** Fall speed toward `down`. */
   vy: number;
   grounded: boolean;
+  /** Seconds a stream has carried it since it last lay somewhere; left out = none. */
+  floatedSeconds?: number;
   /** Sim seconds since it was released (render pop-in). */
   ageSeconds: number;
   /** Sim seconds since it last landed (render squash and dust); 0 while falling. */

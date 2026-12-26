@@ -1,3 +1,4 @@
+import type { StreamHold } from "@/shared/types/stream.types";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { LocalDown } from "@/shared/types/localDown.types";
 
@@ -64,6 +65,8 @@ export interface PlayerState {
   gravityScale: number;
   /** Which way is down for this body and how strong, read where it is at the start of its step. */
   down: LocalDown;
+  /** How streams through the air hold this blob; left out on a level without any. */
+  stream?: StreamHold;
   /** A buffered jump does not fire while set. */
   jumpLocked: boolean;
   /**

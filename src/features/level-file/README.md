@@ -63,3 +63,4 @@ Messages name the element: `terrain "main-core"` (id or `data-label`), else `spa
 - `drain` circles become gravity sources with `isDrain` (planet-gravity D5): left out without planets (W28); a spawn or drop point whose fall ends in one, or a pickup inside one, is ignored (W29, `fallsInDrain`).
 - **Planet Hop (planet-gravity D32):** built-in `planet-hop.html`, the owner's "Steps" layout: one big planet, two smaller ones, a drain between them, the `open-space` background. No trees or cardboard for now.
 - `dressing` elements become `LevelDefinition.dressing` through `ground-dressing` (`placeDressing`); W30 for what can't be laid (planet-decor D1).
+- `stream` paths become `LevelDefinition.streams` through `streams` (`placeStream`); W31 for what is left out or changed (planet-decor D8).
