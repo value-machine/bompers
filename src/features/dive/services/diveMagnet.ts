@@ -56,7 +56,7 @@ function pickTarget(args: MagnetArgs): Candidate | null {
 function leadPoint(candidate: Candidate, tunables: GameTunables): Vec2 {
   const { target, distance } = candidate;
   const t = tunables.dive.windupSeconds + distance / tunables.dive.launchSpeed;
-  const gravity = target.grounded ? 0 : tunables.world.gravity * target.gravityScale;
+  const gravity = target.grounded ? 0 : target.down.strength * target.gravityScale;
   return { x: target.x + target.vx * t, y: target.y + target.vy * t + 0.5 * gravity * t * t };
 }
 

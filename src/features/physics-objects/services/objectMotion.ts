@@ -1,6 +1,7 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { nearestFreeOffset } from "@/shared/utils/freeSpotSearch";
+import { downAt } from "@/shared/utils/localDown";
 import {
   FIELD_BAND_SAMPLES,
   fieldDistanceAt,
@@ -130,13 +131,15 @@ export interface MotionResult {
  */
 export function stepObjectMotion(object: PhysicsObject, step: MotionStep): MotionResult {
   const { terrain, tunables, dt } = step;
-  object.vy += tunables.world.gravity * dt;
+  const down = downAt(tunables.world, object);
+  object.vx += down.x * down.strength * dt;
+  object.vy += down.y * down.strength * dt;
   capSpeed(object, tunables.physicsObjects.maxSpeed);
   const { impact, ground, free } = moveThrough(object, step);
   // Touching ground this step already says grounded; only otherwise probe just below.
   const below = ground
     ? null
-    : circleContact(terrain, { x: object.x, y: object.y + 1 }, object.radius);
+    : circleContact(terrain, { x: object.x + down.x, y: object.y + down.y }, object.radius);
   const normal = ground ?? below?.normal ?? null;
   object.grounded = normal !== null;
   if (normal) roll(object, normal, step);

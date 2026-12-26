@@ -337,9 +337,7 @@ export function rectHitsSolid(grid: TerrainGrid, rect: Rect): boolean {
 
 /**
  * Top of the first terrain surface under a span (x .. x + w) at or below `y`, scanning cell rows
- * down to `y + range`; null when there is none. For contact shadows of pickups and rockets.
- * Second copy: `features/player/services/playerController.ts` `scanGroundBelow` scans the same way
- * for the player body.
+ * down to `y + range`; null when there is none. For contact shadows and the ground under bodies.
  */
 export function surfaceBelow(
   grid: TerrainGrid,

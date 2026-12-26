@@ -8,14 +8,15 @@ Run it: `pnpm soak:bots` (`--rounds 10 --bots 2 --skill 0.7 --levels start-arena
 
 ## Structure
 
-| Layer    | Path                        | Purpose                                                                   |
-| -------- | --------------------------- | ------------------------------------------------------------------------- |
-| Types    | `types/botSoak.types.ts`    | `RoundResult` (plain data, crosses processes), `AttackId`, `RoundProblem` |
-| Services | `services/soakRound.ts`     | `playSoakRound`: a bot in every slot, `stepGame` until the round ends     |
-| Services | `services/roundRecorder.ts` | Combat events → tallies per attack and pickup                             |
-| Services | `services/troubleWatch.ts`  | NaN check; blobs that try for 10 s and get nowhere                        |
-| Services | `services/soakReport.ts`    | Many rounds → the markdown tables                                         |
-| API      | `api/botSoakApi.ts`         | `playLevelText`, `soakReport`                                             |
+| Layer    | Path                           | Purpose                                                                   |
+| -------- | ------------------------------ | ------------------------------------------------------------------------- |
+| Types    | `types/botSoak.types.ts`       | `RoundResult` (plain data, crosses processes), `AttackId`, `RoundProblem` |
+| Services | `services/soakRound.ts`        | `playSoakRound`: a bot in every slot, `stepGame` until the round ends     |
+| Services | `services/roundRecorder.ts`    | Combat events → tallies per attack and pickup                             |
+| Services | `services/troubleWatch.ts`     | NaN check; blobs that try for 10 s and get nowhere                        |
+| Services | `services/soakReport.ts`       | Many rounds → the markdown tables                                         |
+| Tests    | `services/roundReplay.test.ts` | Short scripted rounds on four levels must end up exactly as recorded      |
+| API      | `api/botSoakApi.ts`            | `playLevelText`, `soakReport`                                             |
 
 `scripts/bot-soak.mjs` spreads the rounds over worker processes. It loads the source through Vite's SSR loader and gives Node jsdom's `DOMParser` for the level files; both are dev dependencies the repo already had.
 

@@ -10,13 +10,8 @@ import {
 } from "@/features/arena/api/arenaApi";
 import type { Rect } from "@/shared/types/gameGeometry.types";
 import type { LevelDefinition } from "@/features/level/api/levelApi";
-import {
-  createPlayer,
-  hurtBox,
-  hurtHeight,
-  playerBody,
-  stepPlayers,
-} from "@/features/player/services/playerController";
+import { createPlayer, stepPlayers } from "@/features/player/services/playerController";
+import { hurtBox, hurtHeight, playerBody } from "@/features/player/services/playerBody";
 import type { PlayerState } from "@/features/player/types/player.types";
 import { startRoll } from "@/features/player/services/roll";
 

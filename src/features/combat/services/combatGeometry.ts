@@ -1,5 +1,5 @@
 import type { Rect, Vec2 } from "@/shared/types/gameGeometry.types";
-import { hurtHeight, type PlayerState } from "@/features/player/api/playerApi";
+import { bodyCenter, hurtHeight, type PlayerState } from "@/features/player/api/playerApi";
 
 /** Geometry helpers shared by the combat systems. World units, y down. */
 
@@ -11,9 +11,10 @@ import { hurtHeight, type PlayerState } from "@/features/player/api/playerApi";
 export const helmetPoint = (player: PlayerState): Vec2 => {
   const rise = player.height * 0.28;
   const sunk = player.height - hurtHeight(player);
+  const center = bodyCenter(player);
   return {
-    x: player.x + rise * Math.sin(player.rollAngle),
-    y: player.y - player.height / 2 - rise * Math.cos(player.rollAngle) + sunk,
+    x: center.x + rise * Math.sin(player.rollAngle),
+    y: center.y - rise * Math.cos(player.rollAngle) + sunk,
   };
 };
 

@@ -1,7 +1,7 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import { nearestFreeOffset } from "@/shared/utils/freeSpotSearch";
 import { fieldNormalAt, type TerrainGrid } from "@/features/arena/api/arenaApi";
-import { bodyHitsSolid } from "@/features/player/services/playerController";
+import { bodyCenter, bodyHitsSolid } from "@/features/player/services/playerBody";
 import type { PlayerState } from "@/features/player/types/player.types";
 
 /**
@@ -20,7 +20,7 @@ export type EscapeResult = "free" | "moved" | "squeezed" | "trapped";
 /** Nearest free position at the body's current size, within a body width; false = none. */
 function escapeAtSize(player: PlayerState, terrain: TerrainGrid): boolean {
   const from = { x: player.x, y: player.y };
-  const normal = fieldNormalAt(terrain, { x: player.x, y: player.y - player.height / 2 });
+  const normal = fieldNormalAt(terrain, bodyCenter(player));
   const hitsAt = (offset: Vec2): boolean => {
     player.x = from.x + offset.x;
     player.y = from.y + offset.y;
@@ -53,7 +53,7 @@ export function escapeSolid(
   if (!bodyHitsSolid(player, terrain)) return "free";
   if (escapeAtSize(player, terrain)) return "moved";
   const kept = player.squeeze;
-  const normal = fieldNormalAt(terrain, { x: player.x, y: player.y - player.height / 2 });
+  const normal = fieldNormalAt(terrain, bodyCenter(player));
   const fullScale = kept?.scale ?? 1;
   for (let scale = fullScale - SQUEEZE_STEP; scale >= limits.minScale; scale -= SQUEEZE_STEP) {
     player.squeeze = { scale, nx: normal.x, ny: normal.y };
