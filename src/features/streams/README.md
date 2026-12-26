@@ -16,6 +16,11 @@ What a stream does to bodies is not here: `streamAt` and `flowOf` (`src/shared/u
 | API      | `api/streamsApi.ts`          | Data seam without Pixi, for `level-file` and `level-kit`                                     |
 | API      | `api/streamsViewApi.ts`      | Renderer seam, for `match`                                                                   |
 
+## Dependencies
+
+- Shared only: palette and swatches, the juice windows, `src/shared/types/stream.types.ts`.
+- Used by `level-file` (importer), `level-kit` (prompt) and `match` (layer).
+
 ## Decisions
 
 - The foam moves at the flow's own speed, and every bit carries an arrow: the way it goes can be read from far off, and with reduced motion, when it stands still.
