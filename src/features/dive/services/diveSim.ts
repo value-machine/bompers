@@ -2,6 +2,7 @@ import type { GameTunables } from "@/shared/types/gameTunables.types";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { PlayerInputs } from "@/shared/types/gameInput.types";
 import { fromBody, isUpright, toBody } from "@/shared/utils/localDown";
+import { isCarried } from "@/shared/utils/streamRide";
 import {
   endRoll,
   isRolling,
@@ -436,7 +437,7 @@ function stepPhase(motion: DiveMotion, player: PlayerState, args: StepDivesArgs)
   const jumpRequest = readJumpRequest(args.dive, player);
   tickTimers(motion, args.dt);
   const active = motion.phase === "windup" || motion.phase === "travel";
-  if (player.grounded && !active) motion.charged = true;
+  if ((player.grounded || isCarried(player)) && !active) motion.charged = true;
   // Idle, or a recovery the blob may cut short (on its feet, not bonked): a press can start here.
   const started = !active && startIfReady(motion, player, { d, jumpRequest, args });
   if (motion.phase === "travel") stepTravel(motion, player, args);

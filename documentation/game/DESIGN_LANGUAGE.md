@@ -75,6 +75,7 @@ Named colours a level puts on any material (`data-color`; catalog kind `color`).
 | `bark`      | `#7a5233` | `#9a6e48` | `#553620` |             |
 | `cream`     | `#f1d9b8` | `#fff0d8` | `#c4a57e` |             |
 | `berry`     | `#b5304e` | `#d9577a` | `#7d1f38` |             |
+| `milk`      | `#e4d9f7` | `#ffffff` | `#a893d6` |             |
 
 ### Effects
 

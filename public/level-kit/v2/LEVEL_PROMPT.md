@@ -70,6 +70,7 @@ Root attributes:
 | `drain` | `<circle>` | ≥ 0 | Only on a planet level: a hole in space that pulls and swallows whatever comes inside its circle (§ Planets). `data-pull` = strength (optional, default `1`). `fill="#1b1030"`. |
 | `object` | `<rect>` | ≥ 0 | A ready-made object built inside the rect (§ 3 Objects): `data-kind` (`tree`, `ball`, `kart`, `sweet`), optional `data-variant`, `data-seed`. A terrain object is solid ground made of catalog materials; a physics object (a ball, a kart) moves. `fill="#5f8f3e"`. |
 | `dressing` | `<circle>`, `<rect>` | ≥ 0 | Looks lying on the ground, nobody collides with them (§ Dressing): `data-kind` (`icing`, `sprinkles`, `chips`, `seeds`, `leaves`, `face`). A circle dresses the rim of the round terrain it lies on, a rect the top edge of a platform. `fill="none"`. |
+| `stream` | `<path>` | ≥ 0 | A river through the air that carries players, crates and balls along its line (§ Streams). `stroke-width` = its width, `data-color`, `data-speed`. `fill="none"`. |
 | `spawn` | `<circle>` | ≥ 4 | Player start (the centre counts, `r="14"`). Inside bounds, never inside terrain, centre ~`24` above a solid surface, not over a pit. `fill="#3f8f5f"`. |
 | `drop` | `<circle>` | ≥ 1 | Weapon crates fall from here (`r="12"`); place high up. The game picks each crate's weapon. `fill="#c94f7c"`. |
 | `collectible` | `<circle>` | ≥ 0 | A pickup point (`r="10"`), `data-item` = one collectible item (§ 4). `point-orb`: point orbs fall from the sky onto it. `dive-reset`: a headbutt reset floats there; a player who spent their headbutt in the air gets it back by flying through it (it returns 2.5 s after use) — hang them in the air between platforms and off edges for headbutt chains. `health`: a health pickup (a candy heart) sits there; a hurt player who touches it gets 1 health chunk back, never above full, and a player at full health passes through and leaves it (it returns 12 s after use) — put a few where fights happen or at the end of a risky route, never on a spawn. `fill="#e0b62c"`. |
@@ -166,6 +167,23 @@ Gives ground a character of its own: an iced donut, a cookie, a strawberry, a fi
 <circle data-role="dressing" data-kind="face" data-mood="happy" data-color="cream" cx="460" cy="570" r="100" fill="none" />
 ```
 
+### Streams (optional)
+
+A river through the open air: a way to travel and a place to fight. The game draws foam and arrows running along it.
+
+- One `<path data-role="stream">` per river, one unbroken line, drawn in the direction it flows. `M L H V C S Q T A Z` all work. End with `Z` for a loop; an open one lets go of its riders at its end, at full speed.
+- It carries players at `420` units/s (running is `340`). `data-speed` multiplies that (`0.3`–`2`, default `1`). `stroke-width` `50`–`160`, default `90`. `data-color`: a colour from § 4 (default `frost`; `milk` is a pale one).
+- Players get in by jumping or falling into it. They get out with a jump, a headbutt or crouch (drop through); a hard hit knocks them out. Weapon crates and balls that fall in float along, slower than players; bombs and rockets go straight through.
+- Keep its middle `85`–`120` above the ground where players should get in: high enough to run under, low enough to jump into.
+- Smooth, wide bends (radius `100` or more). Nothing solid in its way: keep trees, sweets and platforms at least half its width plus `20` from its line.
+- On a planet level it is the way from planet to planet: a loop past each planet's surface. Keep it far from a drain; the game leaves out a stream that runs past one.
+- Put `point-orb`s right on its line, and a `drop` point straight above it, so weapons float by.
+- One or two per level.
+
+```svg
+<path data-role="stream" data-color="milk" d="M 300 300 C 500 200 700 200 900 300 S 1300 400 1500 300" fill="none" stroke="#e4d9f7" stroke-width="90" />
+```
+
 ### Planets (optional)
 
 Only for a level with round planets to run around and jump between. Leave `gravity` out of every other level. The background `data-theme="open-space"` (stars all round, no ground) suits it best.
@@ -202,7 +220,7 @@ Reference content **by ID only**; IDs are lowercase-kebab. Unknown IDs fall back
   - `earth`: breakable, toughness 1 (a rocket clears ~34 units around the hit); default colour `clay` (`fill="#c4673f"`).
   - `cardboard`: breakable, toughness 0.7 (a rocket clears ~49 units around the hit); default colour `cardboard` (`fill="#c99a62"`).
   - `ice`: never breaks, slippery; default colour `frost` (`fill="#a8cfe6"`).
-- `data-color` (looks; any colour on any material, names only, no hex) — use the hex as that shape's `fill`: `plum` `#5a3f7a`, `slate` `#4f6178`, `cardboard` `#c99a62`, `clay` `#c4673f`, `moss` `#5f8f3e`, `mint` `#3aa889`, `frost` `#a8cfe6`, `rose` `#c95a86`, `bark` `#7a5233`, `cream` `#f1d9b8`, `berry` `#b5304e`.
+- `data-color` (looks; any colour on any material, names only, no hex) — use the hex as that shape's `fill`: `plum` `#5a3f7a`, `slate` `#4f6178`, `cardboard` `#c99a62`, `clay` `#c4673f`, `moss` `#5f8f3e`, `mint` `#3aa889`, `frost` `#a8cfe6`, `rose` `#c95a86`, `bark` `#7a5233`, `cream` `#f1d9b8`, `berry` `#b5304e`, `milk` `#e4d9f7`.
 - `data-effect`: `none`, `dust-burst`.
 - `data-sound`: `none`, `thud`, `crumble`, `thwap`, `clink`, `jump`, `land`, `tumble-bounce`, `dive-launch`, `dive-impact`, `hit`, `elimination`, `rocket-fire`, `explosion`, `pickup`, `respawn`, `round-start`, `round-end`, `torch-start`, `torch-loop`, `fire-crackle`, `burn-out`, `catch-fire`, `steam-hiss`, `freeze-start`, `freeze-loop`, `thaw`, `freeze-solid`, `ice-crack`, `ice-shatter`, `orb-collect`, `kart-idle`, `kart-drive`.
 - `data-item` (collectible): `point-orb`, `dive-reset`, `health`; default `point-orb`.
@@ -240,13 +258,14 @@ With another gravity multiplier `k`, heights and jump gaps scale by about `1 / k
 4. ≥ 4 `spawn` circles inside bounds, not inside terrain, centre ~`24` above a surface.
 5. ≥ 1 `drop` circle inside bounds, high up.
 6. `collectible` circles (optional) inside bounds with a `data-item` from § 4.
-7. Only rect / polygon / circle carry `data-role`; no `<path>`, no `transform`, no units; terrain snapped to multiples of `4`.
+7. Only rect / polygon / circle carry `data-role` (a `stream` is a `<path>`); no other `<path>`, no `transform`, no units; terrain snapped to multiples of `4`.
 8. Every shape has a `fill`; every route in the map request is reachable with the metrics in § 5.
 9. Each `<g data-motion>` holds only terrain (and objects) and follows the moving-part rules in § 3.
 10. Each `object` rect (optional) has a `data-kind` from § 3 Objects, its bottom edge on a surface, and comes after that ground.
 11. Only a planet level has `gravity` circles, each on the same centre and radius as its planet's `terrain` circle, and a `drop` point above every planet (§ Planets).
 12. A `drain` (planet level only) lies in open space, with no spawn or drop point near it.
 13. Each `dressing` (optional) has a `data-kind` from § 3 Dressing and the same centre and radius (or top edge) as the ground it lies on, and comes after it.
+14. Each `stream` (optional) is one smooth `<path>` with nothing solid in its way and no drain near it.
 
 Smallest valid level (shape reference only; build the map from § 7):
 

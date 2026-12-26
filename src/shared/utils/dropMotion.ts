@@ -1,7 +1,9 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import type { LocalDown } from "@/shared/types/localDown.types";
+import type { StreamPull } from "@/shared/types/stream.types";
 import { downAt } from "@/shared/utils/localDown";
+import { flowOf, grabShare, streamAt } from "@/shared/utils/streams";
 
 /**
  * Motion every sim body that drops shares: capped gravity, and the deterministic drop timer (no
@@ -45,6 +47,8 @@ export interface FallStep {
   /** Fall speed toward `down`, units / s. */
   speed: number;
   move: Vec2;
+  /** A stream carries it. */
+  floats?: boolean;
 }
 
 /**
@@ -55,9 +59,26 @@ export interface FallStep {
 export function fallStep(at: Vec2, speed: number, step: FallWorld): FallStep {
   const down = step.down ?? downAt(step.world, at);
   const { maxFallSpeed } = step.world;
+  const pull = step.down || step.sinks ? null : streamAt(step.world, at);
+  if (pull) return floatStep({ down, speed, pull }, step);
   const next = fallSpeed(speed, { gravity: down.strength, maxFallSpeed }, step.dt);
   const distance = next * step.dt;
   return { down, speed: next, move: { x: down.x * distance, y: down.y * distance } };
+}
+
+/** A drop in a stream: it comes off its fall and drifts along (planet-decor D8). */
+function floatStep(
+  drop: { down: LocalDown; speed: number; pull: StreamPull },
+  { world, dt }: FallWorld
+): FallStep {
+  const { down, pull } = drop;
+  const gravity = down.strength * (1 - pull.grip);
+  const kept = drop.speed * (1 - grabShare(pull.grip, world, dt));
+  const speed = fallSpeed(kept, { gravity, maxFallSpeed: world.maxFallSpeed }, dt);
+  const flow = flowOf(pull, world, world.stream.looseShare);
+  const x = (down.x * speed + flow.x * pull.grip) * dt;
+  const y = (down.y * speed + flow.y * pull.grip) * dt;
+  return { down, speed, move: { x, y }, floats: true };
 }
 
 interface FallWorld {
@@ -65,4 +86,6 @@ interface FallWorld {
   dt: number;
   /** A fixed way down (an orb falls straight onto its point); left out = asked at the place. */
   down?: LocalDown;
+  /** Too heavy to float: it falls straight through a stream. */
+  sinks?: boolean;
 }

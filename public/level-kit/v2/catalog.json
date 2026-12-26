@@ -138,6 +138,12 @@
       "label": "Berry",
       "fill": "#b5304e",
       "lip": "#d9577a"
+    },
+    {
+      "id": "milk",
+      "label": "Milk",
+      "fill": "#e4d9f7",
+      "lip": "#ffffff"
     }
   ],
   "effect": [

@@ -11,3 +11,8 @@ The owner gave full creative freedom for this lap; every pick below is the agent
 | D5 | transport | closed | a river of milk past every planet, "the Milky Way" | agent | one transport that is also a place to fight in, and that carries whatever falls into it |
 | D6 | two new colours | closed | `cream` and `berry` in the catalog | agent | icing, wax and strawberry had no swatch; berry stays well away from player 1's tomato |
 | D7 | near miss on the computer-player bar | closed | 12 rounds per skill; if exactly one number misses by at most 5 %, 48 more rounds at that skill, all 60 pooled, bar unchanged; anything else fails | agent, before any round was played | fixed beforehand, as the orchestrator asked |
+| D8 | the river is an object of its own | closed | role `stream`: a path that carries blobs, crates and balls; `stroke-width` is its width | agent | named for what it does; any browser already shows the width |
+| D9 | what floats | closed | crates and balls at 0.6 of a rider's speed, frozen blobs like riders; bombs and rockets go through | agent | a rider can catch a weapon; a floating bomb would never go off and hold up the bomb rain |
+| D10 | crates may not stay in it | closed | a crate sinks after 8 s afloat and lies on the ground as ever | agent, on the orchestrator's note | only two crates may be out at once: two in a loop would leave the planets without weapons |
+| D11 | riding is a risk | closed | no protection, a steady line and speed, and any hard hit knocks a rider out | agent, on the orchestrator's note | whoever stays in is an easy target |
+| D12 | getting in sounds like landing | closed | the landing's sound and squash, plus drops | agent | no new sound without the owner; a splash of its own can come later |

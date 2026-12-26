@@ -15,6 +15,7 @@
     { role: 'terrain', label: 'Terrain', point: false },
     { role: 'gravity', label: 'Gravity (pulls toward its centre)', point: false },
     { role: 'drain', label: 'Drain (pulls and swallows)', point: false },
+    { role: 'stream', label: 'Stream (carries along its line)', point: false },
     { role: 'object', label: 'Object (the game builds it in the box)', point: false },
     { role: 'dressing', label: 'Dressing (looks on the ground)', point: false },
     { role: 'spawn', label: 'Spawn', point: true },

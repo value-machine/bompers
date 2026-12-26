@@ -3,6 +3,7 @@ import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { DEFAULT_GAME_TUNABLES } from "@/shared/config/gameTunables";
 import { fallsInDrain, isInDrain } from "@/shared/utils/localDown";
 import type { GravitySource } from "@/shared/types/localDown.types";
+import type { Stream } from "@/shared/types/stream.types";
 import type { DressingPiece, GroundFace } from "@/shared/types/dressing.types";
 import { shapeContains } from "@/shared/utils/shapeGeometry";
 import {
@@ -22,6 +23,7 @@ import {
   collectRoleElements,
   readCollectibleItem,
   readDressingElement,
+  readStreamElement,
   readObjectRequest,
   readTerrainRefs,
 } from "@/features/level-file/services/levelFileElements";
@@ -328,6 +330,15 @@ const readCollectibles = (items: readonly RoleElement[], ctx: PointContext): Lev
     return at ? [{ at, itemId: readCollectibleItem(item, ctx.log) }] : [];
   });
 
+const readStreams = (items: readonly RoleElement[], ctx: PointContext): Stream[] => {
+  const drains = (ctx.pulls.sources ?? []).filter(({ isDrain }) => isDrain);
+  const isGround = (at: Vec2): boolean =>
+    ctx.terrain.some((piece) => shapeContains(piece.shape, at));
+  return ofRole(items, "stream").flatMap(
+    (item) => readStreamElement(item, { isGround, drains }, ctx.log) ?? []
+  );
+};
+
 type LevelContent = Pick<
   LevelDefinition,
   | "terrain"
@@ -338,6 +349,7 @@ type LevelContent = Pick<
   | "movers"
   | "objects"
   | "gravitySources"
+  | "streams"
   | "dressing"
 >;
 
@@ -390,6 +402,7 @@ function readContent(args: ContentArgs): LevelContent {
   const spawns = readSpawns(items, ctx);
   const drops = readDrops(items, ctx);
   const collectibles = readCollectibles(items, ctx);
+  const streams = readStreams(items, ctx);
   const movers = readMovers(args, { items, terrain: terrainRead, spawns, bounds });
   const objects = hasPlanets ? withoutKarts(terrainRead.objects, log) : terrainRead.objects;
   return {
@@ -401,6 +414,7 @@ function readContent(args: ContentArgs): LevelContent {
     ...(movers.length > 0 && { movers }),
     ...(objects.length > 0 && { objects }),
     ...(hasPlanets && { gravitySources }),
+    ...(streams.length > 0 && { streams }),
     ...((dressing.pieces.length > 0 || dressing.faces.length > 0) && { dressing }),
   };
 }

@@ -1,5 +1,6 @@
 import { memo, useId } from "react";
 import type { LevelDressing } from "@/shared/types/dressing.types";
+import type { Stream } from "@/shared/types/stream.types";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { LevelDefinition, TerrainPiece } from "@/features/level/types/levelDefinition.types";
 import { useThumbnailFrame } from "@/features/level/hooks/useThumbnailFrame";
@@ -61,6 +62,18 @@ const DressingView = ({ dressing }: { dressing: LevelDressing }) => (
     ))}
   </g>
 );
+
+/** A stream as a ribbon in its colour. */
+const StreamShape = ({ stream }: { stream: Stream }) => {
+  const { fill, seam } = terrainSwatch(stream.colorId);
+  const line = `M${pointList(stream.points)}${stream.closed ? "Z" : ""}`;
+  return (
+    <g data-stream="" fill="none" strokeLinejoin="round">
+      <path d={line} style={{ stroke: css(seam), strokeWidth: stream.width * 1.15 }} />
+      <path d={line} style={{ stroke: css(fill), strokeWidth: stream.width }} />
+    </g>
+  );
+};
 
 export interface LevelThumbnailProps {
   level: LevelDefinition;
@@ -126,6 +139,9 @@ export const LevelThumbnail = memo(({ level, className }: LevelThumbnailProps) =
             strokeWidth: radius * 0.4,
           }}
         />
+      ))}
+      {(level.streams ?? []).map((stream, i) => (
+        <StreamShape key={i} stream={stream} />
       ))}
       {level.terrain.map((piece, i) => (
         <TerrainShapeView key={i} piece={piece} outline={outline} />

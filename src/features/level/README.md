@@ -52,3 +52,4 @@ Seams for later work:
 - `gravitySources` (planet-gravity D2): points that pull bodies; with any, gravity no longer points straight down. Read only through `downAt`.
 - The thumbnail draws a level's drains, and no ground for a theme without it (planet-gravity D32).
 - The thumbnail draws what lies on the ground too: patterns, and faces as two eyes and a mouth (planet-decor D1).
+- `streams` (planet-decor D8): rivers through the air that carry bodies; the thumbnail draws them behind the ground.

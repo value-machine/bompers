@@ -4,6 +4,13 @@ import { EMPTY_PLAYER_INPUT } from "@/shared/utils/gameInputMapping";
 import { fallSpeed } from "@/shared/utils/dropMotion";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import { downAt, toBody } from "@/shared/utils/localDown";
+import {
+  bodyFlow,
+  carryBlob,
+  isCarried,
+  leaveStream,
+  type BodyFlow,
+} from "@/shared/utils/streamRide";
 import type { TerrainGrid } from "@/features/arena/api/arenaApi";
 import type { Ground } from "@/features/turned-terrain/api/turnedTerrainApi";
 import {
@@ -46,6 +53,12 @@ export interface StepPlayersArgs {
 
 /** A step in the body's own frame: the terrain may be turned to its down. */
 type BodyStepArgs = Omit<StepPlayersArgs, "terrain"> & { terrain: Ground };
+
+/** Down in the world (aim is a direction on the screen), and the stream that carries the blob. */
+interface BodyPlace {
+  down: Vec2;
+  flow: BodyFlow | null;
+}
 
 type PlayerTunables = GameTunables["player"];
 
@@ -135,6 +148,7 @@ export function placePlayer(player: PlayerState, at: Vec2, down = player.down): 
 
 /** Plain movement again: no ability modifiers, crouch, squeeze, respawn hold or carried speed. */
 function resetStance(player: PlayerState): void {
+  if (player.stream) player.stream = { ...player.stream, grip: 0, releaseSeconds: 0 };
   player.squeeze = null;
   player.respawnHoldSeconds = 0;
   player.airCarrySpeed = 0;
@@ -587,6 +601,7 @@ function applyJump(player: PlayerState, args: BodyStepArgs): void {
   if (player.grounded || player.coyoteTimer > 0) {
     const dir = jumpDirection(player, args);
     launch(player, { x: dir.x * p.jumpSpeed, y: dir.y * p.jumpSpeed }, args.tunables);
+    leaveStream(player, args.tunables);
     player.jumpCount += 1;
     return;
   }
@@ -878,7 +893,8 @@ function updateContacts(player: PlayerState, args: BodyStepArgs): void {
   player.wallDir = wallBeside(player, terrain);
   if (player.wallDir !== 0) player.lastWallDir = player.wallDir;
   player.groundBelowY = groundBelow(player, terrain, GROUND_SCAN_RANGE);
-  player.coyoteTimer = player.grounded ? p.coyoteTime : Math.max(0, player.coyoteTimer - dt);
+  player.coyoteTimer =
+    player.grounded || isCarried(player) ? p.coyoteTime : Math.max(0, player.coyoteTimer - dt);
   player.airSeconds = player.grounded ? 0 : player.airSeconds + dt;
   if (player.grounded) player.airCarrySpeed = 0;
   player.wallCoyoteTimer =
@@ -889,25 +905,26 @@ function updateContacts(player: PlayerState, args: BodyStepArgs): void {
 }
 
 /**
- * One player's step in its own upright frame (`inBodyFrame`). `down` is its down in the world: aim
- * is a direction on the screen, whichever way the body stands (planet-gravity).
+ * One player's step in its own upright frame (`inBodyFrame`), whichever way it stands
+ * (planet-gravity). In a stream the flow moves it instead of its legs and its weight.
  */
-function stepBody(
-  player: PlayerState,
-  input: PlayerInput,
-  args: BodyStepArgs & { down: Vec2 }
-): void {
+function stepBody(player: PlayerState, input: PlayerInput, args: BodyStepArgs & BodyPlace): void {
   readJumpButton(player, input, args.tunables.player);
   releaseRoll(player, input);
   updateCrouch(player, input);
   updateCrouchRoll(player, input, args);
-  applyHorizontal(player, input, args);
+  if (args.flow) carryBlob(player, input, { ...args, flow: args.flow });
+  else applyHorizontal(player, input, args);
   updateAim(player, input, args.down);
   applyJump(player, args);
-  applyGravity(player, input, args);
+  if (!args.flow) applyGravity(player, input, args);
   applyMotion(player, args);
   updateContacts(player, args);
 }
+
+/** A stream takes a blob in the air, unless it crouches, rolls or an ability owns its motion. */
+const canBeCarried = (player: PlayerState, input: PlayerInput): boolean =>
+  !player.grounded && !input.crouch && !isRolling(player) && player.steerScale > 0;
 
 /** Advances every player one fixed step. Mutates the players in place. */
 export function stepPlayers(args: StepPlayersArgs): void {
@@ -915,8 +932,9 @@ export function stepPlayers(args: StepPlayersArgs): void {
     const input = args.inputs[player.slot] ?? EMPTY_PLAYER_INPUT;
     turnBody(player, downAt(args.tunables.world, bodyCenter(player)));
     const { down } = player;
+    const flow = bodyFlow(player, canBeCarried(player, input) ? bodyCenter(player) : null, args);
     inBodyFrame(player, args.terrain, (terrain) =>
-      stepBody(player, input, { ...args, terrain, down })
+      stepBody(player, input, { ...args, terrain, down, flow })
     );
   }
 }

@@ -2842,3 +2842,173 @@ describe("a level with planets (planet-gravity)", () => {
     }
   });
 });
+
+describe("gameSim with a stream", () => {
+  /** A loop round open air above a floor; the blobs and the loose things meet it there. */
+  const RIVER = `<svg data-level-format="2" viewBox="0 0 1600 900" data-level-id="river" data-title="River">
+    <rect data-role="bounds" x="0" y="0" width="1600" height="900" fill="none"/>
+    <rect data-role="terrain" data-material="stone" x="0" y="800" width="1600" height="60"/>
+    <path data-role="stream" d="M400 300 H1200 A100 100 0 0 1 1200 500 H400 A100 100 0 0 1 400 300 Z" stroke-width="90"/>
+    <rect data-role="object" data-kind="ball" x="770" y="280" width="40" height="40"/>
+    <circle data-role="spawn" cx="100" cy="760" r="10"/><circle data-role="spawn" cx="1500" cy="760" r="10"/>
+    <circle data-role="drop" cx="800" cy="200" r="10"/></svg>`;
+  const parsed = parseLevelFile(RIVER);
+  if (!parsed.ok) throw new Error("river level");
+  const river = parsed.level;
+  const { stream: flow } = DEFAULT_GAME_TUNABLES.world;
+  const idle = { ...EMPTY_PLAYER_INPUT, connected: true };
+
+  /** A game with blob 0 let go in the upper reach, which flows to the right at y 300. */
+  const riding = () => {
+    const game = createGameState({ level: river, tunables: DEFAULT_GAME_TUNABLES });
+    stepGame(game, [idle], dt);
+    const blob = game.players[0]!;
+    placePlayer(blob, { x: 500, y: 314 });
+    const step = (seconds: number, input: Partial<PlayerInput> = {}): void => {
+      for (let t = 0; t < seconds; t += dt) stepGame(game, [{ ...idle, ...input }], dt);
+    };
+    return { game, blob, step };
+  };
+
+  it("should import the stream without a warning", () => {
+    expect(parsed.warnings.filter(({ code }) => code === "W31")).toEqual([]);
+    expect(river.streams).toHaveLength(1);
+  });
+
+  it("should carry a blob all the way round when it does nothing", () => {
+    const { blob, step } = riding();
+    step(1);
+    expect(blob.vx).toBeCloseTo(flow.speed, -1);
+    expect(bodyCenter(blob).y).toBeCloseTo(300, -1);
+    step(2);
+    expect(blob.vx).toBeLessThan(-flow.speed * 0.8);
+    expect(Math.abs(bodyCenter(blob).y - 500)).toBeLessThan(20);
+    step(4);
+    expect(blob.stream).toMatchObject({ grip: 1, catchCount: 1 });
+  });
+
+  it("should let a blob out upward when it jumps, and take it back when it falls in again", () => {
+    const { blob, step } = riding();
+    step(0.5);
+    step(0.3, { jump: true });
+    expect(blob.stream!.grip).toBe(0);
+    expect(bodyCenter(blob).y).toBeLessThan(250);
+    step(1.2);
+    expect(blob.stream).toMatchObject({ grip: 1, catchCount: 2 });
+  });
+
+  it("should drop a blob through to the ground when it crouches", () => {
+    const { blob, step } = riding();
+    step(0.5);
+    step(1.5, { crouch: true });
+    expect(blob.grounded).toBe(true);
+    expect(blob.y).toBeCloseTo(800, 0);
+  });
+
+  it("should leave the headbutt ready when it was spent before getting in", () => {
+    const { game, blob, step } = riding();
+    game.dive.motions[blob.id]!.charged = false;
+    step(0.1);
+    expect(game.dive.motions[blob.id]!.charged).toBe(true);
+  });
+
+  it("should fly a rocket straight through the stream, and knock out the blob it hits", () => {
+    const { game, blob, step } = riding();
+    step(0.5);
+    const { x } = bodyCenter(blob);
+    const shoot = (from: number) =>
+      game.combat.rockets.push({
+        id: game.combat.nextEntityId++,
+        kind: "rocket",
+        targetId: null,
+        ownerSlot: 1,
+        ownerId: "p1",
+        x: from,
+        y: 200,
+        dirX: 0,
+        dirY: 1,
+        age: 0,
+      });
+    shoot(1000);
+    step(0.15);
+    expect(game.combat.rockets[0]!.x).toBe(1000);
+    expect(game.combat.rockets[0]!.y).toBeGreaterThan(260);
+    game.combat.fighters.get(blob.id)!.invulnerableUntil = 0;
+    placePlayer(blob, { x, y: 314 });
+    // Ahead of the rider by what the flow covers while the rocket comes down.
+    shoot(x + 40);
+    step(0.3);
+    expect(blob.rollSource).toBe("hit");
+    expect(blob.stream!.grip).toBe(0);
+  });
+
+  it("should let go of a blob when something solid holds it still in the flow", () => {
+    const wall = {
+      shape: { type: "rect" as const, x: 700, y: 200, w: 40, h: 200 },
+      materialId: "stone",
+    };
+    const level = { ...river, objects: [], terrain: [...river.terrain, wall] };
+    const game = createGameState({ level, tunables: DEFAULT_GAME_TUNABLES });
+    stepGame(game, [idle], dt);
+    const blob = game.players[0]!;
+    placePlayer(blob, { x: 600, y: 314 });
+    let lowest = 0;
+    for (let t = 0; t < 1.5; t += dt) {
+      stepGame(game, [idle], dt);
+      lowest = Math.max(lowest, blob.y);
+    }
+    expect(lowest).toBeGreaterThan(420);
+  });
+
+  it("should not carry a blob whose feet are on the ground", () => {
+    const low = {
+      ...river.streams![0]!,
+      points: [
+        { x: 0, y: 790 },
+        { x: 1600, y: 790 },
+      ],
+      closed: false,
+    };
+    const game = createGameState({
+      level: { ...river, streams: [low] },
+      tunables: DEFAULT_GAME_TUNABLES,
+    });
+    stepGame(game, [idle], dt);
+    const blob = game.players[0]!;
+    placePlayer(blob, { x: 600, y: 800 });
+    blob.grounded = true;
+    for (let t = 0; t < 1; t += dt) stepGame(game, [idle], dt);
+    expect(blob.x).toBeCloseTo(600, 0);
+  });
+
+  it("should float a frozen blob along like a rider", () => {
+    const { game, blob, step } = riding();
+    chillBlob(game.ice, blob, {
+      bySlot: 1,
+      now: game.timeSeconds,
+      dt: game.tunables.ice.blob.freezeSeconds,
+      terrain: game.arena.terrain,
+      tunables: game.tunables,
+    });
+    step(0.4);
+    expect(isFrozen(game.ice, blob)).toBe(true);
+    expect(blob.vx).toBeGreaterThan(flow.speed * 0.8);
+  });
+
+  it("should float balls and crates slower than riders, and let a crate sink in the end", () => {
+    const { game, step } = riding();
+    const slow = flow.speed * flow.looseShare;
+    step(1);
+    expect(game.physicsObjects.objects[0]!.vx).toBeCloseTo(slow, -1);
+    // The first crate falls from (800, 200) into the upper reach.
+    step(DEFAULT_GAME_TUNABLES.combat.drops.firstDelaySeconds + 0.5);
+    const crate = game.collectibles.crates.list[0]!;
+    const { x } = crate;
+    step(0.5);
+    expect(crate.x - x).toBeCloseTo(slow * 0.5, -1);
+    expect(crate.grounded).toBe(false);
+    step(flow.crateSeconds + 2);
+    expect(crate.grounded).toBe(true);
+    expect(crate.y).toBeCloseTo(800, 0);
+  });
+});

@@ -62,6 +62,7 @@ import {
   type FeelState,
   type HurtTunables,
 } from "@/features/effects/api/effectsApi";
+import { isCarried } from "@/shared/utils/streamRide";
 import { prefersReducedMotion } from "@/shared/utils/reducedMotion";
 import { createBombsView, syncBombsView, type BombsView } from "@/features/bombs/api/bombsApi";
 import {
@@ -70,6 +71,11 @@ import {
   type DressingView,
 } from "@/features/ground-dressing/api/groundDressingViewApi";
 import { createDrainView, syncDrainView, type DrainView } from "@/features/drain/api/drainApi";
+import {
+  createStreamsView,
+  syncStreamsView,
+  type StreamsView,
+} from "@/features/streams/api/streamsViewApi";
 import { blastReach } from "@/shared/utils/blastPower";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import {
@@ -136,7 +142,7 @@ const createElementViews = () => ({
  *   ├─ world   (camera transform; world units)
  *   │  ├─ terrain   (arena: solid slabs, breakable tiles)
  *   │  ├─ what lies on the ground: patterns and faces (ground-dressing)
- *   │  ├─ drains in space (drain)
+ *   │  ├─ drains in space (drain), streams through the air (streams)
  *   │  ├─ contact shadows: weapon crates (collectibles), rockets (combat), players (player)
  *   │  ├─ weapon crates (collectibles), headbutt resets and health pickups (fixed-pickups),
  *   │  │  point orbs and pickup bursts (collectibles), falling bombs and their landing rings
@@ -181,6 +187,7 @@ export interface GameRenderer {
   fixedPickups: FixedPickupsView;
   bombs: BombsView;
   drain: DrainView;
+  streams: StreamsView;
   dive: DiveView;
   fire: FireView;
   blobFire: BlobFireView;
@@ -215,7 +222,11 @@ export function createGameRenderer(
     createFixedPickupsView(),
     createBombsView(),
   ];
-  const [dive, drain] = [createDiveView(), createDrainView()];
+  const [dive, drain, streams] = [
+    createDiveView(),
+    createDrainView(),
+    createStreamsView(state.arena.level.streams),
+  ];
   const { fire, blobFire, ice } = createElementViews();
   const [physicsObjects, karts, readyRings] = [
     createPhysicsObjectsView(),
@@ -231,6 +242,7 @@ export function createGameRenderer(
     ice.terrainLayer,
     fire.terrainLayer,
     drain.layer,
+    streams.layer,
     collectibles.shadows.container,
     combat.shadows.container,
     players.shadows,
@@ -276,6 +288,7 @@ export function createGameRenderer(
     fixedPickups,
     bombs,
     drain,
+    streams,
     dive,
     fire,
     blobFire,
@@ -548,6 +561,17 @@ function syncRoundLayers(renderer: GameRenderer, state: GameState, frame: LayerF
     tunables: state.tunables,
     nowMs,
     zoom,
+  });
+  syncStreamsView(renderer.streams, {
+    riders: frame.inPlay.map((player) => ({
+      id: player.id,
+      center: bodyCenter(player),
+      catches: player.stream?.catchCount ?? 0,
+      isIn: isCarried(player),
+    })),
+    timeSeconds: state.timeSeconds,
+    flowSpeed: state.tunables.world.stream.speed,
+    reducedMotion: prefersReducedMotion(),
   });
   syncDrainView(renderer.drain, {
     sources: state.tunables.world.sources ?? [],

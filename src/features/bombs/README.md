@@ -28,3 +28,4 @@ Falling bombs of the survival round (bomb-survival-level): in waves, bombs drop 
 - They go off on terrain and on blobs in play (a spawn-protected blob too: the blast pushes, `applyHit` spares it), not on physics objects; at most `maxDetonationsPerStep` per step (crater cost).
 - Look: candy bomb + dashed landing ring (owner pick 1A, bomb-survival-level D9). Falling is silent, like a point orb; the whistle waits for a sounds options page (bomb-survival-level D12).
 - A bomb that reaches a drain is gone without a blast (planet-gravity D5).
+- A bomb falls straight through a stream (`sinks`): one afloat would never go off and hold up the rain (planet-decor D9).

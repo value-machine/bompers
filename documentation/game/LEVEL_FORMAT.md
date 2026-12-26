@@ -97,6 +97,7 @@ Every game-relevant shape carries `data-role`. Elements without it are decoratio
 | `drain` | circle | ≥ 0 | A drain in space (§ 12): pulls like a planet and swallows whatever comes inside its radius. Only with a `gravity` circle. | `data-pull` (number > 0, default `1`) |
 | `object` | rect | ≥ 0 | A ready-made object (a tree, a ball, …) placed in the rect; it stands on the rect's bottom centre and fills its height; the width is clamped to the variant's width range (width ÷ height), the height to the kind's range. Two classes (owner, level-objects "object classes"). A **terrain object** (tree) is built from catalog materials (level-objects lap 1): its parts are ordinary terrain pieces at the element's place in document order (later shapes paint over earlier ones), so they collide, crater, burn and freeze like terrain; inside a `<g data-motion>` they move with the part. A **physics object** (ball, physics-objects lap) is one moving body, not terrain: the rect is a square whose side is the ball's diameter; it falls, bounces, rolls, rides moving parts and is pushed by blobs, blasts and headbutts; fire and frost take it whole (a burning ball lights blobs it touches, never the ground; a frozen one slides until a hit breaks the ice or it thaws after the blob freeze time); it is never cut, and it gives way to players, so it never traps one; leaving the kill zone, burning through or getting stuck pops it and it comes back at its rect after 3 s. It ignores `transform` and `<g data-motion>` (it only rides parts it lands on). A **kart** (kart lap) is a physics object players drive: its rect is twice as wide as tall (64 × 32 default; height 32–48), two wheels at the bottom and a springy open chassis above; a blob touching it presses down to get in and again to get out (put beside it, never inside a wall), left and right drive, jump hops and the driver keeps its weapon; blobs push it, stand on it and blast it; driven into a blob faster than `karts.hitSpeed` it knocks off one chunk (never its own driver); it burns and freezes whole (a burning kart puts its driver out) and pops like a ball, the driver put out first. Kinds, variants and ranges come from the object registry in the game code (`src/features/level-objects`), listed in the table below and in `catalog.json` `object`. Thin parts are at least 8 units (two samples at the default `data-cell-size` 4); a coarser cell size can lose twigs. | `data-kind` (required), `data-variant` (optional; `transform="rotate(a cx cy)"` optional, § 5; omitted = a seeded pick, unknown = the kind's default), `data-seed` (optional whole number; default: hash of the level id and the element's `id`, else its object ordinal (separate namespaces)) |
 | `dressing` | circle, rect | ≥ 0 | Looks lying on the ground (§ 13): a pattern along the rim of a round shape or the top of a box, or a face. Nobody collides with it. | `data-kind` (required), `data-color`, `data-arc`, `data-mood`, `data-seed` |
+| `stream` | path | ≥ 0 | A stream through the air (§ 14) that carries whoever and whatever is in it along its line. | `d` (one line, in flow order; required), `stroke-width` (default `90`), `data-speed` (default `1`), `data-color` (default `frost`) |
 | `spawn` | circle | ≥ 2 (≥ 4 recommended) | Player spawn point. Of the ones that still have ground below, the game picks the one farthest from active opponents (GDD § 6). | `data-behavior` |
 | `drop` | circle | ≥ 1 | Where weapon crates fall from (GDD § 3–4). A spawn point only: which weapon falls is the match's weapons setting (root `data-weapons`, § 3). | `data-behavior` |
 | `collectible` | circle | ≥ 0 | A pickup point. `point-orb` (default): point orbs fall from the sky onto it (GDD § 5). `dive-reset`: a headbutt reset floats there from the start; a player whose dive is spent in the air takes it and gets the dive back, then it is gone 2.5 s (FEEDBACK_ROUND_2 § 2.3). `health`: a health pickup (a candy heart) sits there from the start; a hurt player who touches it gets 1 health chunk back, never above full, then it is gone 12 s; a player at full health passes through and it stays (health-pickups D3, D4). Example: `<circle data-role="collectible" data-item="health" cx="640" cy="330" r="10"/>`. Only items with `use: collectible`. | `data-item` (one item ID; default `defaults.items.collectible`), `data-behavior` |
@@ -141,6 +142,7 @@ At least one `terrain` shape is required.
 | color | `bark` | Bark |  |
 | color | `cream` | Cream |  |
 | color | `berry` | Berry |  |
+| color | `milk` | Milk |  |
 | effect | `none` | No effect |  |
 | effect | `dust-burst` | Dust burst |  |
 | sound | `none` | Silent |  |
@@ -258,6 +260,7 @@ The importer produces **errors** (level rejected, readable message naming the el
 | W28 | A `drain` circle on a level without a `gravity` circle. | Drain left out. |
 | W29 | A `spawn` or `drop` whose fall ends in a drain, or a `collectible` inside one. | Point ignored. |
 | W30 | A `dressing` of an unknown kind, on the wrong shape or on a moving part; or its `data-color`, `data-arc` or `data-mood` is not usable. | Element ignored; for an attribute, its default. |
+| W31 | A `stream` whose `d` is not one usable line, that is shorter than 120 or runs past a drain; one that runs through solid ground; or a `stroke-width`, `data-speed` or `data-color` that is not usable. | Stream left out; through ground: kept, riders are stopped there; for an attribute, its default or the nearest allowed value. |
 
 The preview kit runs a subset of these checks in the browser and lists them under the legend.
 
@@ -363,3 +366,17 @@ A `<circle data-role="gravity" cx cy r data-pull>` pulls bodies toward its centr
 - **Faces** (`data-kind="face"`, circle only, `data-mood` `happy` / `sleepy` / `grumpy`): the eyes follow the nearest blob, and it winces for 0.55 s when a blast hits within 2.7 radii of its middle. `data-color` gives it a round plate. It is there while its middle has ground, so it belongs on an unbreakable core.
 - **Objects bring their own:** the `sweet` object's stripes, swirls and sprinkles are the same kind of pieces.
 - **Not on moving parts** (W30); a sweet inside a moving part shows only its solid parts.
+
+## 14. Streams
+
+`stream` (planet-decor D8) is a river through the air. It is additive: older games warn W1 and play the level without it. It works on planet levels and flat ones.
+
+- **The line:** the `d` of one `<path>` (`M L H V C S Q T A Z`), flowing the way it is drawn. A path that ends with `Z` or where it began is a loop. An open one lets go at its end; whoever leaves there keeps the speed.
+- **Blobs** in the air that come into it are carried at 420 × `data-speed` and held toward its middle, on top of which left and right still swim (200). Their feet on the ground hold them, so a stream along the ground carries nobody who stands. In it a blob can shoot, and jump and headbutt are ready as on the ground.
+- **Getting out:** a jump or a headbutt; crouch drops through; a hit that makes the blob roll knocks it out. After a jump no stream takes it back for 0.4 s. A blob that something solid holds still drops out after 0.35 s.
+- **Loose things:** crates, balls and frozen ones float along at 0.6 of the flow, so a rider catches up. A crate sinks to the ground after 8 s afloat. Frozen blobs drift like riders. Point orbs keep to their point. **Bombs, rockets and flames** go straight through.
+- **Engine mapping:** `LevelDefinition.streams[]` = `{ points, closed, width, speed, colorId }`, the points 14 apart; the match puts them into `tunables.world.streams`, and `streamAt` (`src/shared/utils/streams.ts`) is the one reader. The numbers are tunables (`world.stream`).
+
+```html
+<path data-role="stream" data-color="milk" d="M 300 300 C 500 200 700 200 900 300 S 1300 400 1500 300" fill="none" stroke="#e4d9f7" stroke-width="90" />
+```
