@@ -15,7 +15,7 @@ How a blob can get about a level: where a move would end, and the shortest way f
 | Services | `services/movePlans.ts`     | The moves a player could make, one list for the bot's choice and for the map's links            |
 | Services | `services/routePlaces.ts`   | The places on the map: ground, moving parts, headbutt resets                                    |
 | Services | `services/routeLinks.ts`    | The links from a place, one forecast at a time                                                  |
-| Services | `services/planetGround.ts`  | Levels with planets: the pull off a coarse table, the nearest planet, "so far along the ground" |
+| Services | `services/planetGround.ts`  | Levels with planets: the pull off a coarse table, "so far along the ground" (the nearest planet: shared `localDown`) |
 | Services | `services/routeMap.ts`      | `routeMapOf`: the round's map, built and kept up to date a few forecasts per sim step           |
 | Services | `services/routeSearch.ts`   | `routeTo`: seconds to a goal from any place                                                     |
 | API      | `api/wayFindingApi.ts`      | The public seam                                                                                 |

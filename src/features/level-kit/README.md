@@ -47,3 +47,4 @@ Kit sync: `pnpm level-kit:sync` writes the generated files; `pnpm level-kit:chec
 - The prompt teaches the `health` collectible with an example circle (health-pickups D4, DOC_APP_VISION § Levels: every object is placeable and taught).
 - The prompt has a Planets block and a `gravity` row (planet-gravity): sizes and gaps measured in the sim, and a worked planet. It asks for a drop point above every planet, so each gets crates, and for no karts, cardboard or trees (they burn; ground flames still rise up the page). The preview page has a download link when opened from the web, so a level can be tried on a phone.
 - The Planets block teaches the drain; the preview page knows the role.
+- The prompt's Planets section allows trees and cardboard on every side of a planet and shows how to turn a tree to its place (planet-gravity D30).

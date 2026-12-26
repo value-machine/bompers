@@ -1,4 +1,5 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
+import { fromBody } from "@/shared/utils/localDown";
 import type { TorchSpray } from "@/features/fire/types/fire.types";
 
 /**
@@ -93,6 +94,8 @@ export interface Tongue {
   width: number;
   height: number;
   sway: number;
+  /** Which way is down where it stands (around planets); left out = it rises up the page. */
+  down?: Vec2;
 }
 
 export interface Circle {
@@ -299,6 +302,18 @@ const curve = (xs: Cubic, ys: Cubic, us: readonly number[]): number[] =>
  * round underneath. `grow` widens it all round for the ink pass under the fill.
  */
 export function tonguePoints(tongue: Tongue, grow = 0): number[] {
+  const { down } = tongue;
+  if (!down) return uprightPoints(tongue, grow);
+  const points = uprightPoints({ ...tongue, x: 0, y: 0 }, grow);
+  for (let i = 0; i < points.length; i += 2) {
+    const by = fromBody(down, { x: points[i]!, y: points[i + 1]! });
+    points[i] = tongue.x + by.x;
+    points[i + 1] = tongue.y + by.y;
+  }
+  return points;
+}
+
+function uprightPoints(tongue: Tongue, grow: number): number[] {
   const { x, y } = tongue;
   const w = tongue.width + grow;
   const h = tongue.height + grow * 1.5;

@@ -89,6 +89,20 @@ export const isInDrain = (world: World, at: Vec2): boolean =>
     ({ x, y, radius, isDrain }) => isDrain === true && Math.hypot(at.x - x, at.y - y) < radius
   ) ?? false;
 
+/** The sources that are planets, drains left out. */
+export const planetsOf = ({ sources }: World): readonly GravitySource[] =>
+  (sources ?? []).filter(({ isDrain }) => !isDrain);
+
+/** The planet whose ground is nearest, as an index into `planetsOf`. */
+export function nearestPlanet(planets: readonly GravitySource[], at: Vec2): number {
+  let best = { index: -1, gap: Infinity };
+  planets.forEach(({ x, y, radius }, index) => {
+    const gap = Math.hypot(at.x - x, at.y - y) - radius;
+    if (gap < best.gap) best = { index, gap };
+  });
+  return best.index;
+}
+
 /** Steps of the walk down the pull, and how far it is followed, world units. */
 const FALL_STRIDE = 8;
 const FALL_REACH = 4000;
@@ -96,7 +110,7 @@ const FALL_REACH = 4000;
 /** Does something let go here end up down a drain, instead of on a planet? */
 export function fallsInDrain(world: World, at: Vec2): boolean {
   if (!world.sources?.some(({ isDrain }) => isDrain)) return false;
-  const planets = world.sources.filter(({ isDrain }) => !isDrain);
+  const planets = planetsOf(world);
   let { x, y } = at;
   for (let gone = 0; gone < FALL_REACH; gone += FALL_STRIDE) {
     if (isInDrain(world, { x, y })) return true;
