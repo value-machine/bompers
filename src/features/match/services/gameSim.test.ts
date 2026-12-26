@@ -2743,7 +2743,7 @@ describe("a level with planets (planet-gravity)", () => {
     expect(clear).toBeGreaterThanOrEqual(6);
   });
 
-  it("should swallow crates, balls, rockets and bombs without a blast", () => {
+  it("should swallow crates, balls and rockets without a blast", () => {
     const { game, step } = nearDrain(400, 200);
     const { world } = game.tunables;
     const at = { x: drain.x, y: drain.y - 60 };
@@ -2768,6 +2768,20 @@ describe("a level with planets (planet-gravity)", () => {
     expect(ball.goneUntil).not.toBeNull();
     expect(game.combat.rockets).toEqual([]);
     expect(game.combat.events.some((event) => event.type === "explosion")).toBe(false);
+  });
+
+  it("should swallow a bomb without setting it off", () => {
+    const { arena, killZone, tunables } = standOn(0, -90, { level: withDrain }).game;
+    const bombs = createBombsState(5);
+    bombs.list = [{ id: 1, x: drain.x, y: drain.y - 90, vy: 0, spawnedAt: 0 }];
+    const step = { bombs, bounds: planets.bounds, killZone, terrain: arena.terrain, players: [] };
+    let gone = 0;
+    // Before the first wave: only this bomb is there.
+    for (let i = 0; i < 90; i += 1) {
+      gone += stepBombs({ ...step, tunables, timeSeconds: 0, dt }).length;
+    }
+    expect(bombs.list).toEqual([]);
+    expect(gone).toBe(0);
   });
 
   it("should bring a blob that is blasted far into space back within seconds", () => {
