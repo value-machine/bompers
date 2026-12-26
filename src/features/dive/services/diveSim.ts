@@ -1,7 +1,7 @@
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { PlayerInputs } from "@/shared/types/gameInput.types";
-import { fromBody, toBody } from "@/shared/utils/localDown";
+import { fromBody, isUpright, toBody } from "@/shared/utils/localDown";
 import {
   endRoll,
   isRolling,
@@ -172,7 +172,25 @@ function aimedDirection(player: PlayerState, start: DiveStart): Vec2 {
   const snapped = diveDirection(player, start.trigger);
   if (start.trigger === "jump" && !player.aimHeld) return snapped;
   const { players, tunables } = start.args;
-  return magnetDirection({ dasher: player, snapped, players, tunables });
+  return alongRoundGround(player, magnetDirection({ dasher: player, snapped, players, tunables }));
+}
+
+/** Into the ground by less than this (sine, 30°) is meant along it, not at it. */
+const SKIM_SIN = 0.5;
+
+/**
+ * On a planet the straight line to a rival beside you dips into the round ground, and the dive
+ * would end on it. A dive from the ground that points only a little into it goes along it instead;
+ * aimed well into the ground it still bonks. Flat levels keep the aim as it is (planet-gravity).
+ */
+function alongRoundGround(player: PlayerState, direction: Vec2): Vec2 {
+  if (!player.grounded || isUpright(player.down)) return direction;
+  const { x, y } = toBody(player.down, direction);
+  const along = { x: Math.cos(player.groundAngle), y: -Math.sin(player.groundAngle) };
+  const into = y * along.x - x * along.y;
+  if (into <= 0 || into >= SKIM_SIN) return direction;
+  const side = Math.sign(x * along.x + y * along.y);
+  return fromBody(player.down, { x: along.x * side, y: along.y * side });
 }
 
 function startWindup(motion: DiveMotion, player: PlayerState, start: DiveStart): void {

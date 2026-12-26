@@ -12,7 +12,13 @@ import { catchFire } from "@/features/blob-fire/api/blobFireApi";
 import { ignite } from "@/features/fire/api/fireApi";
 import { chillBlob, isFrozen, isIced } from "@/features/ice/api/iceApi";
 import { parseLevelFile } from "@/features/level-file/api/levelFileApi";
-import { escapeSolid, hurtHeight, type PlayerState } from "@/features/player/api/playerApi";
+import {
+  escapeSolid,
+  hurtHeight,
+  placePlayer,
+  type PlayerState,
+} from "@/features/player/api/playerApi";
+import { downAt } from "@/shared/utils/localDown";
 import type { TerrainGrid } from "@/features/arena/api/arenaApi";
 import { createGameState, playersInPlay, stepGame } from "@/features/match/services/gameSim";
 import { spawnsOverGround } from "@/features/match/services/spawnChoice";
@@ -2307,5 +2313,34 @@ describe("a level with planets (planet-gravity)", () => {
     const game = createGameState({ level: planets, tunables: DEFAULT_GAME_TUNABLES });
     const { bounds } = planets;
     expect(game.killZone.y + game.killZone.h).toBeGreaterThan(bounds.y + bounds.h + 500);
+  });
+
+  it("should hit a rival beside you on the round ground when headbutting on any side of a planet", () => {
+    const planet = planets.gravitySources![0]!;
+    for (const deg of [-90, 0, 90, 180]) {
+      const game = createGameState({ level: planets, tunables: DEFAULT_GAME_TUNABLES });
+      const nobody = { ...EMPTY_PLAYER_INPUT, connected: true };
+      stepGame(game, [nobody, nobody], dt);
+      const [attacker, victim] = game.players as [PlayerState, PlayerState];
+      const standAt = (player: PlayerState, angle: number): void => {
+        const out = planet.radius + 1;
+        const at = {
+          x: planet.x + Math.cos(angle) * out,
+          y: planet.y + Math.sin(angle) * out,
+        };
+        placePlayer(player, at, downAt(game.tunables.world, at));
+      };
+      const angle = (deg * Math.PI) / 180;
+      standAt(attacker, angle);
+      standAt(victim, angle + 0.42);
+      // Until the spawn protection is over.
+      for (let i = 0; i < 400; i += 1) stepGame(game, [nobody, nobody], dt);
+      const health = () => game.combat.fighters.get(victim.id)!.health;
+      const before = health();
+      const aim = { aimX: victim.x - attacker.x, aimY: victim.y - attacker.y };
+      for (let i = 0; i < 60; i += 1)
+        stepGame(game, [{ ...nobody, ...aim, fire: i < 4 }, nobody], dt);
+      expect(health()).toBe(before - 1);
+    }
   });
 });
