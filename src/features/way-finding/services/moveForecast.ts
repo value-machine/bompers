@@ -1,6 +1,7 @@
 import type { Rect, Vec2 } from "@/shared/types/gameGeometry.types";
 import { fallSpeed } from "@/shared/utils/dropMotion";
 import { fromBody, isUpright, toBody } from "@/shared/utils/localDown";
+import { flowOf, grabShare, streamAt } from "@/shared/utils/streams";
 import { UPRIGHT, distanceToDrain, hasPlanets } from "@/features/way-finding/services/planetGround";
 import {
   DT,
@@ -239,9 +240,33 @@ function touchReset(run: Run): void {
   run.reset = { id: hit.id, readyAt: Math.max(body.time, diveEnds) };
 }
 
-/** Runs, falls or flies on for one step. */
-function moveBody(run: Run, steers: boolean): void {
+/** Carried this long, the blob is on its way: the forecast ends as a ride. */
+const RIDE_SECONDS = 0.25;
+
+/** The step in a stream (planet-decor D8), as `carryBlob` makes it; false when none carries it. */
+function ride(run: Run, middle: Vec2, moveX: number): boolean {
+  const { body, plan } = run;
+  const { world } = run.world.tunables;
+  const isFree = body.grounded || plan.sinks === true || body.time < run.releasedUntil;
+  const pull = isFree ? null : streamAt(world, middle);
+  if (!pull) {
+    run.carriedFor = 0;
+    return false;
+  }
+  run.carriedFor += DT;
+  run.diveSpent = false;
+  const flow = toBody(downOf(run), flowOf(pull, world));
+  const share = grabShare(pull.grip, world, DT);
+  body.vx += (flow.x + moveX * world.stream.swimSpeed - body.vx) * share;
+  body.vy += (flow.y - body.vy) * share + gravityOf(run) * (1 - pull.grip) * DT;
+  fly(run);
+  return true;
+}
+
+/** Runs, falls, flies or floats on for one step; `middle` is where its body is in the world. */
+function moveBody(run: Run, steers: boolean, middle: Vec2): void {
   if (dive(run)) return;
+  if (run.world.tunables.world.streams && ride(run, middle, steers ? run.body.moveX : 0)) return;
   accelerate(run, steers ? run.body.moveX : 0);
   if (run.body.grounded) walk(run);
   else fall(run);
@@ -249,8 +274,9 @@ function moveBody(run: Run, steers: boolean): void {
 
 /** The step around planets, and how near a drain it came. */
 function moveAroundPlanets(run: Run, steers: boolean): void {
+  const middle = middleOf(run);
   enterFrame(run);
-  moveBody(run, steers);
+  moveBody(run, steers, middle);
   leaveFrame(run);
   const gap = distanceToDrain(run.world.tunables.world, middleOf(run));
   run.drained ||= gap < 0;
@@ -266,7 +292,7 @@ function advance(run: Run, steers: boolean): void {
     body.turnsAt = Infinity;
   }
   if (hasPlanets(run.world.tunables.world)) moveAroundPlanets(run, steers);
-  else moveBody(run, steers);
+  else moveBody(run, steers, middleOf(run));
   body.time += DT;
   if (body.grounded && body.time > run.landsAfter && !run.landed) {
     run.landed = true;
@@ -306,6 +332,9 @@ function startRun(start: ForecastStart, plan: MovePlan, world: ForecastWorld): R
     diveWay: null,
     diveSpent: start.diveSpent ?? false,
     reset: null,
+    carriedFor: 0,
+    releasedUntil:
+      start.carried && plan.jumpSpeed > 0 ? world.tunables.world.stream.releaseSeconds : 0,
   };
   const { body } = run;
   findClose(run);
@@ -379,22 +408,28 @@ const newRest = (run: Run): Rest => ({
 const goesOn = ({ body, reset }: Run): boolean =>
   reset !== null && !body.grounded && body.time >= reset.readyAt;
 
+const isRiding = ({ carriedFor }: Run): boolean => carriedFor >= RIDE_SECONDS - DT / 2;
+
 const isOver = (run: Run): boolean =>
+  isRiding(run) ||
   run.body.time >= MAX_SECONDS ||
   run.crushed ||
   run.drained ||
   isOut(run.body, run.world.killZone) ||
   goesOn(run);
 
-function outcomeOf(run: Run, rest: Rest | null): Pick<Forecast, "lethal" | "reset" | "footing"> {
+type Outcome = Pick<Forecast, "lethal" | "reset" | "footing" | "ride">;
+
+function outcomeOf(run: Run, rest: Rest | null): Outcome {
   const { body } = run;
-  if (rest) return { lethal: false, reset: null, footing: rest.footing };
+  if (rest) return { lethal: false, reset: null, footing: rest.footing, ride: null };
+  if (isRiding(run)) return { lethal: false, reset: null, footing: null, ride: middleOf(run) };
   const reset =
     !run.crushed && !run.drained && goesOn(run)
       ? { id: run.reset!.id, state: { ...startOf(body), diveSpent: false } }
       : null;
   const lethal = run.crushed || run.drained || (!body.grounded && !reset);
-  return { lethal, reset, footing: footingOf(run) };
+  return { lethal, reset, footing: footingOf(run), ride: null };
 }
 
 /** One step of standing still. */

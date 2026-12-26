@@ -41,7 +41,10 @@ const crateWishes = (view: BotView, self: BotSelf): Wish[] =>
     : view.collectibles.crates.list.flatMap((crate) => {
         // A crate that still falls it waits for where it will land.
         const { world } = view.tunables;
-        const at = crate.grounded ? crate : landingBelow(view.arena.terrain, crate, world);
+        // One that floats in a stream it goes after where it is: a rider is faster.
+        const { floatedSeconds = Infinity } = crate;
+        const isAtRest = crate.grounded || floatedSeconds < world.stream.crateSeconds;
+        const at = isAtRest ? crate : landingBelow(view.arena.terrain, crate, world);
         if (!at) return [];
         const down = hasPlanets(world) ? pullAt(world, at) : { x: 0, y: 1 };
         const middle = { x: at.x - down.x * 10, y: at.y - down.y * 10 };

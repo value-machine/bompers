@@ -19,6 +19,8 @@ export interface MovePlan {
   walkSeconds: number;
   /** Jumps off every wall it meets in the air; null = it does not. */
   climbs: ClimbWay | null;
+  /** Crouches until it lands: no stream takes it. */
+  sinks?: boolean;
 }
 
 /** A headbutt reset floating in the level. */
@@ -38,6 +40,8 @@ export interface ForecastStart {
   grounded: boolean;
   /** Its headbutt is used up until it lands or touches a reset. */
   diveSpent?: boolean;
+  /** A stream is carrying it. */
+  carried?: boolean;
 }
 
 /** A move to weigh, and the extra seconds it must save to be worth it. */
@@ -71,6 +75,8 @@ export interface Forecast {
   footing: Footing | null;
   /** The headbutt reset it touched with a spent headbutt, and its state when it can use it. */
   reset: { id: number; state: ForecastStart } | null;
+  /** The move ended in a stream that carries it on: the body's middle there. */
+  ride: Vec2 | null;
   /** Seconds until it stands (walking: until it lets go of the stick). */
   seconds: number;
   /** Closest its body centre comes to `watch`, and when. */

@@ -10,6 +10,7 @@ import {
   airDivePlans,
   airPlans,
   jumpPlans,
+  ridePlans,
 } from "@/features/way-finding/services/movePlans";
 import { partsNear, sweepOf } from "@/features/way-finding/services/partForecast";
 import { hasPlanets } from "@/features/way-finding/services/planetGround";
@@ -261,7 +262,37 @@ function linkLeaving(map: RouteMap, place: Place, book: LinkBook): Generator<voi
   });
 }
 
+/** Out of a stream from one of its points, and on along it. */
+function* linkRide(
+  map: RouteMap,
+  at: { place: Place; state: ForecastStart },
+  book: LinkBook
+): Generator<void> {
+  const { place, state } = at;
+  const flights = ridePlans(state, map.tunables).map((choice) => ({ ...choice, start: state }));
+  const index = map.places.indexOf(place);
+  const points = map.onStreams.find((line) => line.includes(index)) ?? [];
+  const next = points[points.indexOf(index) + 1] ?? (points.length > 2 ? points[0] : undefined);
+  const { closed, speed } = nextStream(map, points);
+  if (next !== undefined && (closed || next !== points[0])) {
+    const { x, y } = map.places[next]!;
+    book.add(next, Math.hypot(x - place.x, y - place.y) / speed);
+  }
+  yield* linkFlights(map, flights, book);
+}
+
+/** Whether the stream these points lie on is a loop, and how fast it goes. */
+function nextStream(map: RouteMap, points: number[]): { closed: boolean; speed: number } {
+  const { stream, streams = [] } = map.tunables.world;
+  const { closed, speed } = streams[map.onStreams.indexOf(points)]!;
+  return { closed, speed: speed * stream.speed };
+}
+
 function* searchFrom(map: RouteMap, place: Place, book: LinkBook): Generator<void> {
+  if (place.ride) {
+    yield* linkRide(map, { place, state: place.ride.state }, book);
+    return;
+  }
   if (place.reset) {
     const { state } = place.reset;
     const choices = [...AIR_DIVE_WAITS.flatMap(airDivePlans), ...airPlans];

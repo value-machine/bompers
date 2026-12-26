@@ -2,6 +2,7 @@ import type { PlayerInput } from "@/shared/types/gameInput.types";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import { EMPTY_PLAYER_INPUT } from "@/shared/utils/gameInputMapping";
 import { nextRandom } from "@/shared/utils/seededRandom";
+import { isCarried } from "@/shared/utils/streamRide";
 import { isFrozen } from "@/features/ice/api/iceApi";
 import { hurtCenter, type PlayerState } from "@/features/player/api/playerApi";
 import { chooseAttack, type Attack } from "@/features/bots/services/botAttack";
@@ -172,7 +173,10 @@ function secondsTo(goal: BotGoal, { view, self, map }: Turn): number {
   const below = player.grounded
     ? player
     : (landingBelow(terrain, player, view.tunables.world) ?? player);
-  const way = routeTo(map, goal).from(footingAt(terrain, below));
+  const route = routeTo(map, goal);
+  const way = isCarried(player)
+    ? route.riding(hurtCenter(player))
+    : route.from(footingAt(terrain, below));
   if (way !== null) return way;
   return travelSeconds(hurtCenter(player), goal.at, view.tunables) + NO_WAY_COST;
 }
@@ -365,6 +369,7 @@ function play(memory: BotMemory, turn: Turn): BotTurn {
     moveX: move.moveX,
     // Held through a headbutt, jump would make it roll on past its landing.
     jump: view.timeSeconds < move.jumpUntil && !letsGo && !isHeadbutting(view, self.player),
+    crouch: move.sinks === true && !self.player.grounded,
     aimX: attack.aim?.x ?? 0,
     aimY: attack.aim?.y ?? 0,
     fire: attack.fire,

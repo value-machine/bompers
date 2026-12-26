@@ -6,6 +6,7 @@ import { hasPlanets, pullAt } from "@/features/way-finding/services/planetGround
 import {
   placesAt,
   resetPlace,
+  ridePlace,
   seenAt,
   type Place,
   type RouteMap,
@@ -23,6 +24,8 @@ const CLIMB_SPEED = 350;
 const DROP_SPEED = 1500;
 /** A pickup is reached from places this near: a run and a jump. */
 const REACH = { aside: 110, above: 250, below: 40 } as const;
+/** From a point on a stream a pickup on it is reached this far ahead, and this near its line. */
+const RIDE_REACH = { behind: 10, ahead: 130, aside: 45 } as const;
 /** A place to stand counts as that place within this distance. */
 const STAND_REACH = 40;
 /** Seconds between two readings of a map that is changing. */
@@ -42,6 +45,8 @@ export interface Route {
   from: (footing: Footing) => number | null;
   /** Seconds left after a move ended there; null when no way is known. */
   after: (end: Forecast) => number | null;
+  /** Seconds from a ride, the body's middle at `middle`; null when no way is known. */
+  riding: (middle: Vec2) => number | null;
 }
 
 /** A rough "how long from here to there" as the crow runs and climbs; between planets, as it flies. */
@@ -98,6 +103,16 @@ const bodyCentre = (map: RouteMap, { x, y, down }: Place): Vec2 => {
   return { x: x - down.x * half, y: y - down.y * half };
 };
 
+/** A ride from this point of a stream comes past `at` before the next one. */
+function isFlownThrough(map: RouteMap, place: Place, at: Vec2): boolean {
+  const middle = bodyCentre(map, place);
+  const { way } = place.ride!;
+  const by = { x: at.x - middle.x, y: at.y - middle.y };
+  const along = by.x * way.x + by.y * way.y;
+  const aside = Math.abs(by.x * way.y - by.y * way.x);
+  return along > -RIDE_REACH.behind && along < RIDE_REACH.ahead && aside < RIDE_REACH.aside;
+}
+
 /** The places a goal is reached from. */
 function placesBy(map: RouteMap, { at, touch }: RouteGoal): number[] {
   const near = touch ? REACH : { aside: STAND_REACH, above: STAND_REACH, below: STAND_REACH };
@@ -105,7 +120,8 @@ function placesBy(map: RouteMap, { at, touch }: RouteGoal): number[] {
   const reached: number[] = [];
   let nearest = { index: -1, distance: Infinity };
   map.places.forEach((place, index) => {
-    if (!place.alive || place.reset || place.part >= 0) return;
+    if (place.ride && touch && isFlownThrough(map, place, at)) reached.push(index);
+    if (!place.alive || place.reset || place.ride || place.part >= 0) return;
     const centre = bodyCentre(map, place);
     const by = toBody(place.down, { x: at.x - centre.x, y: at.y - centre.y });
     const up = -by.y;
@@ -161,10 +177,16 @@ export function routeTo(map: RouteMap, goal: RouteGoal): Route {
     }
     return finite(best);
   };
+  const riding = (middle: Vec2): number | null => {
+    const place = ridePlace(map, middle);
+    return place === null ? null : finite(known[place] ?? Infinity);
+  };
   return {
     from,
-    after: ({ footing, reset }) => {
+    riding,
+    after: ({ footing, reset, ride }) => {
       if (footing) return from(footing);
+      if (ride) return riding(ride);
       const place = reset && resetPlace(map, reset);
       return place === null ? null : finite(known[place] ?? Infinity);
     },

@@ -1,6 +1,7 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { fromBody, isUpright, toBody } from "@/shared/utils/localDown";
+import { isCarried } from "@/shared/utils/streamRide";
 import { gripBelow, turnTerrain } from "@/features/turned-terrain/api/turnedTerrainApi";
 import { burningGroundNear, isBurning } from "@/features/blob-fire/api/blobFireApi";
 import { chillSlow } from "@/features/ice/api/iceApi";
@@ -23,6 +24,7 @@ import {
   groundDivePlans,
   landingBelow,
   jumpPlans,
+  sinkPlans,
   partsNear,
   staticTerrain,
   travelSeconds,
@@ -149,7 +151,9 @@ function carryOn(view: BotView, move: BotMove): PlanChoice[] {
 function airMoves(view: BotView, self: BotSelf, at: Moment): PlanChoice[] {
   const { player } = self;
   const underWay = diveUnderWay(view, player);
-  const steers = [...airPlans, ...climbOnPlans].map(({ plan, effort }) => ({
+  // In a stream there is no wall to climb, but there is a way down through it.
+  const others = isCarried(player) ? sinkPlans : climbOnPlans;
+  const steers = [...airPlans, ...others].map(({ plan, effort }) => ({
     plan: { ...plan, dive: underWay },
     effort,
   }));
@@ -330,7 +334,8 @@ function forecastStart(view: BotView, player: PlayerState): ForecastStart {
   const { x, y, down, grounded } = player;
   const v = toBody(down, { x: player.vx, y: player.vy });
   const diveSpent = diveReadyIn(view, player) === null;
-  return { x, y, down, vx: v.x, vy: v.y, grounded, diveSpent };
+  const carried = isCarried(player);
+  return { x, y, down, vx: v.x, vy: v.y, grounded, diveSpent, carried };
 }
 
 const moveOf = (plan: MovePlan, now: number, player: PlayerState): BotMove => {
@@ -341,6 +346,7 @@ const moveOf = (plan: MovePlan, now: number, player: PlayerState): BotMove => {
     freshJump: plan.jumpSpeed > 0 && player.prevJump,
     dive: isAhead ? { direction: plan.dive!.direction, at: now + plan.dive!.after } : null,
     climbs: plan.climbs,
+    sinks: plan.sinks,
   };
 };
 
@@ -351,7 +357,7 @@ function carriedRound(
   { start, seconds }: { start: ForecastStart; seconds: number }
 ): ForecastStart {
   const { down } = player;
-  const isPulled = !start.grounded && !diveUnderWay(view, player);
+  const isPulled = !start.grounded && !start.carried && !diveUnderWay(view, player);
   const gain = isPulled ? down.strength * seconds : 0;
   const fall = start.grounded ? 0 : (start.vy + gain / 2) * seconds;
   const by = fromBody(down, { x: start.vx * seconds, y: fall });
@@ -363,6 +369,7 @@ function carriedOn(view: BotView, player: PlayerState, seconds: number): Forecas
   const start = forecastStart(view, player);
   if (!isUpright(player.down)) return carriedRound(view, player, { start, seconds });
   const x = start.x + start.vx * seconds;
+  if (start.carried) return { ...start, x, y: start.y + start.vy * seconds };
   if (start.grounded || diveUnderWay(view, player)) return { ...start, x };
   const { gravity } = view.tunables.world;
   const y = start.y + start.vy * seconds + (gravity * seconds * seconds) / 2;
