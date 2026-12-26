@@ -120,10 +120,14 @@ Six duels say little, so a throwaway script forced more ties on the same levels:
 
 `planet-test-level.html` (three planets, a drain), 2 bots, full 180 s rounds, 12 per skill, seeds 901–912, not used for tuning. A throwaway script, not `soak:bots`: the level is not in the lobby. Bots still aim rockets straight.
 
-| skill | damage | weapon pickups | orbs | falls alone | into the drain, pushed ones included | lost / stuck |
-| ----- | ------ | -------------- | ---- | ----------- | ------------------------------------ | ------------ |
-| 0.2   | 30     | 22.8           | 24.4 | 0.5         | 0.75                                 | 0 / 0        |
-| 0.5   | 34     | 22.1           | 24.1 | 0.3         | 0.8                                  | 0 / 0        |
-| 0.85  | 36     | 21.3           | 27.7 | 0.6         | 0.75                                 | 0 / 0        |
+Before (bots that thought down is down the page) → after, per round:
 
-Every bot spent at least 5 % of every round on each planet. Normal (0.5) beat Easy (0.2) in 14 of 24 duels and lost 8.
+| skill | damage  | weapon pickups | orbs   | falls alone | into the drain, pushed ones included | lost / stuck  |
+| ----- | ------- | -------------- | ------ | ----------- | ------------------------------------ | ------------- |
+| 0.2   | 19 → 30 | 12.8 → 22.8    | 4 → 24 | 0.3 → 0.5   | 0.9 → 0.75                           | 0 / 0 → 0 / 0 |
+| 0.5   | 27 → 34 | 15.8 → 22.1    | 5 → 24 | 0.75 → 0.3  | 0.9 → 0.8                            | 0 / 1 → 0 / 0 |
+| 0.85  | 26 → 36 | 15.2 → 21.3    | 3 → 28 | 0.5 → 0.6   | 0.9 → 0.75                           | 1 / 0 → 0 / 0 |
+
+Let go 100 units from the drain, 24 times per skill, they got away 22 / 23 / 21 times (before 21 / 18 / 12).
+
+Every bot spent at least 5 % of every round on each planet (before, some never saw one of the three). Normal (0.5) beat Easy (0.2) in 14 of 24 duels and lost 8.
