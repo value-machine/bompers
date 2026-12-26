@@ -20,3 +20,4 @@ Terrain as a body with its own "down" sees it (planet-gravity): the same questio
 
 - A plain `TerrainGrid` goes straight to the arena's own query, so a level without gravity sources pays one property check per question (planet-gravity).
 - A turned rect is read at points half a sample apart on the distance field, like a moving part; a plain one keeps reading whole cells.
+- One reading of the distance field at the middle of a box, less one sample, says how far around there is surely no ground (`clearAround`): a box inside it is free, and the scan for ground skips the strips inside it. `turnedTerrain.test.ts` compares both with reading every point, on a planet with a crater and a moving part (planet-gravity D23).

@@ -65,6 +65,14 @@ describe("flyOff", () => {
     expect(flyOffPose({ ...piece, carry: { vx: 0, vy: 0 } })).toEqual(flyOffPose(piece));
   });
 
+  it("should fly the same fan turned to the ground when down is not down the page", () => {
+    const piece = { index: 1, count: 3, age: 0.3, seed: 4 };
+    const level = flyOffPose(piece);
+    const under = flyOffPose({ ...piece, down: { x: 0, y: -1 } });
+    expect(under.x).toBeCloseTo(-level.x);
+    expect(under.y).toBeCloseTo(-level.y);
+  });
+
   it("should cap a huge knockback to the max carry speed and keep its direction", () => {
     const capped = capCarry({ vx: 3000, vy: -4000 });
     expect(Math.hypot(capped.vx, capped.vy)).toBeCloseTo(FLY_OFF.maxCarry);

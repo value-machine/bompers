@@ -18,7 +18,6 @@ import {
 
 const T = DEFAULT_GAME_TUNABLES.feel.knockout;
 const RESPAWN = DEFAULT_GAME_TUNABLES.match.respawnDelaySeconds;
-const GRAVITY = DEFAULT_GAME_TUNABLES.world.gravity;
 
 /** Floor from y 500 down. */
 const floor: SolidAt = (_x, y) => y >= 500;
@@ -35,7 +34,7 @@ const rollOver =
   (body: PlayerState, dt: number): void => {
     body.terrainHitX = 0;
     body.terrainHitY = 0;
-    body.vy += GRAVITY * dt;
+    body.vy += DEFAULT_GAME_TUNABLES.world.gravity * dt;
     body.x += body.vx * dt;
     const nextY = body.y + body.vy * dt;
     if (body.vy > 0 && solidAt(body.x, nextY)) {
@@ -81,7 +80,7 @@ function run(world: KnockoutWorld, seconds: number, solidAt: SolidAt = floor): v
   for (let i = 0; i < frames; i += 1) {
     stepKnockouts(world, {
       dt: 1 / 60,
-      gravity: GRAVITY,
+      world: DEFAULT_GAME_TUNABLES.world,
       solidAt,
       roll: rollOver(solidAt),
       tunables: T,
@@ -134,11 +133,11 @@ describe("knockout — flight ends", () => {
 describe("knockout — head point (death-bar-follow D1)", () => {
   it("should follow the flying body's head when the blob is flung", () => {
     const world = knockedOut(eliminated({ vx: 300, vy: -400 }));
-    const start = knockoutHeadPoints(world).get(1)!;
+    const start = knockoutHeadPoints(world, DEFAULT_GAME_TUNABLES).get(1)!;
     run(world, 0.1, sky);
     const body = world.knockouts[0]!.body;
-    const later = knockoutHeadPoints(world).get(1)!;
-    expect(later).toEqual({ x: body.x, y: body.y - body.height });
+    const later = knockoutHeadPoints(world, DEFAULT_GAME_TUNABLES).get(1)!;
+    expect(later).toMatchObject({ x: body.x, y: body.y - body.height });
     expect(later.x).toBeGreaterThan(start.x + 20);
   });
 
@@ -147,14 +146,73 @@ describe("knockout — head point (death-bar-follow D1)", () => {
     run(world, T.squash.seconds + 0.2, sky);
     expect(world.knockouts).toEqual([]);
     const helmet = world.pieces.find((piece) => piece.kind === "helmet")!;
-    expect(knockoutHeadPoints(world).get(1)).toEqual({
+    expect(knockoutHeadPoints(world, DEFAULT_GAME_TUNABLES).get(1)).toMatchObject({
       x: helmet.body.x,
       y: helmet.body.y - helmet.body.radius,
     });
   });
 
   it("should have no head point for a slot that was never knocked out", () => {
-    expect(knockoutHeadPoints(createKnockoutWorld()).has(1)).toBe(false);
+    expect(knockoutHeadPoints(createKnockoutWorld(), DEFAULT_GAME_TUNABLES).has(1)).toBe(false);
+  });
+});
+
+describe("knockout — on a planet (planet-gravity)", () => {
+  const planet = { x: 460, y: 570, radius: 200, pull: 1 };
+  const tunables = {
+    ...DEFAULT_GAME_TUNABLES,
+    world: { ...DEFAULT_GAME_TUNABLES.world, sources: [planet] },
+  };
+  const solidAt: SolidAt = (x, y) => Math.hypot(x - planet.x, y - planet.y) < planet.radius;
+  const gapOf = ({ x, y }: { x: number; y: number }): number =>
+    Math.hypot(x - planet.x, y - planet.y) - planet.radius;
+
+  /** A blob burst where it stood, `deg` round the planet (90 = underneath). */
+  const burstAt = (deg: number) => {
+    const angle = (deg * Math.PI) / 180;
+    const out = { x: Math.cos(angle), y: Math.sin(angle) };
+    const at = { x: planet.x + out.x * 201, y: planet.y + out.y * 201 };
+    const victim = createPlayer(1, at, tunables);
+    victim.down = { x: -out.x, y: -out.y, strength: 1400 };
+    const world = createKnockoutWorld();
+    const events = [eliminated({ ...at, overkill: true })];
+    noteKnockoutEvents(world, { events, victims: [victim], weaponOf: () => null, tunables });
+    const step = (seconds: number): void => {
+      for (let i = 0; i < Math.round(seconds * 60); i += 1) {
+        stepKnockouts(world, {
+          ...{ dt: 1 / 60, world: tunables.world, solidAt, roll: () => undefined, tunables: T },
+          respawnDelaySeconds: 10,
+        });
+      }
+    };
+    return { world, step, out };
+  };
+
+  it("should throw the helmet up from the ground and let it come to rest there on every side", () => {
+    for (const deg of [-90, 0, 45, 90, 180]) {
+      const { world, step, out } = burstAt(deg);
+      step(T.squash.seconds + 2 / 60);
+      const helmet = world.pieces[0]!.body;
+      expect(helmet.vx * out.x + helmet.vy * out.y).toBeGreaterThan(100);
+      const head = knockoutHeadPoints(world, tunables).get(1)!;
+      expect(gapOf(head)).toBeGreaterThan(gapOf(helmet));
+      step(5);
+      expect(gapOf(helmet) - helmet.radius).toBeLessThan(4);
+      expect(Math.hypot(helmet.vx, helmet.vy)).toBeLessThan(60);
+    }
+  });
+
+  it("should stain the planet where the goo comes down, without runs down the page", () => {
+    for (const deg of [-90, 0, 90, 180]) {
+      const { world, step } = burstAt(deg);
+      step(3);
+      expect(world.droplets).toEqual([]);
+      expect(world.splats.length).toBeGreaterThan(T.droplets.count / 2);
+      for (const splat of world.splats) {
+        expect(Math.abs(gapOf(splat))).toBeLessThan(12);
+        expect(splat).toMatchObject({ nx: 0, ny: -1 });
+      }
+    }
   });
 });
 
@@ -214,7 +272,7 @@ describe("knockout — crush", () => {
   const step = (world: KnockoutWorld, seconds: number) =>
     stepKnockouts(world, {
       dt: seconds,
-      gravity: GRAVITY,
+      world: DEFAULT_GAME_TUNABLES.world,
       solidAt: sky,
       roll: rollOver(sky),
       movers: [mover],
@@ -286,7 +344,7 @@ describe("knockout — droplets on a moving part", () => {
     for (let i = 0; i < 60; i += 1) {
       stepKnockouts(world, {
         dt: 1 / 60,
-        gravity: GRAVITY,
+        world: DEFAULT_GAME_TUNABLES.world,
         solidAt,
         roll: rollOver(solidAt),
         movers: terrain.movers,

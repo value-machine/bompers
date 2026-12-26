@@ -23,3 +23,6 @@
 | D19 | hard-hit balls | closed | the air slows a ball around planets by 30 % of its speed per second | loop-build | without it one hit at 1300 still flew after 40 s; with it 15 s at most |
 | D20 | rockets | closed | owner's number (1150) as `combat.rocket.planetBend`; the speed stays; a homing missile on a target does not bend | loop-build | its own steering would fight the bend |
 | D21 | karts on planet levels | closed | left out at import with W27 | orchestrator | a kart drives and hops down the page |
+| D22 | debris, goo and knockouts | closed | everything thrown off falls toward the down where it is; goo stains on planets do not run | loop-build | a run goes down the page and would cross a planet sideways |
+| D23 | cost of a step on planets | closed | one reading of the terrain field clears a whole box or a stretch of the ground scan | loop-build | 0.66 → 0.09 ms per step with four players and rockets (0.055 without planets); a test compares it with reading every point |
+| D24 | flames | closed | a burning blob's flames, steam and leaps turn with the down there; flames on burning ground stay as they are for now | loop-build | ground flames are grouped in columns of the page; planets need that grouping per side |

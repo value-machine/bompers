@@ -1,3 +1,6 @@
+import type { Vec2 } from "@/shared/types/gameGeometry.types";
+import type { GameTunables } from "@/shared/types/gameTunables.types";
+import { bodyTurn, downAt } from "@/shared/utils/localDown";
 import { Container, Graphics } from "pixi.js";
 import { GAME_PALETTE, terrainSwatch } from "@/shared/config/gamePalette";
 import { drawInkHeart } from "@/shared/services/heartRenderer";
@@ -39,6 +42,8 @@ export interface EffectsView {
 export interface EffectsFrame {
   events: readonly CombatEvent[];
   timeSeconds: number;
+  /** Where down is (`downAt`): debris and chunks fall that way. */
+  world: GameTunables["world"];
   zoom: number;
   /** The OS reduced-motion setting: halves the blast's flash. */
   reducedMotion?: boolean;
@@ -114,14 +119,14 @@ const drawChunks = (event: EventOf<"playerHit">, width: number): Container => {
 function placeChunks(
   root: Container,
   event: EventOf<"playerHit">,
-  at: { age: number; seconds: number }
+  at: { age: number; seconds: number; down: Vec2 }
 ): void {
-  const { age } = at;
+  const { age, down } = at;
   root.position.set(event.x, event.y);
   root.alpha = flyOffAlpha(age, at.seconds);
   const count = root.children.length;
   root.children.forEach((piece, index) => {
-    const pose = flyOffPose({ index, count, age, seed: event.seq });
+    const pose = flyOffPose({ index, count, age, seed: event.seq, down });
     piece.position.set(pose.x, pose.y);
     piece.rotation = pose.rotation;
   });
@@ -147,8 +152,16 @@ function drawDebris(event: EventOf<"terrainDestroyed">): Container {
   return root;
 }
 
-/** Flies the pieces outward and up under gravity, spinning; fades over the last third. */
-function placeDebris(root: Container, event: EventOf<"terrainDestroyed">, age: number): void {
+/**
+ * Flies the pieces outward, up and back down (drawn upright, then turned to the down of the
+ * place), spinning; fades over the last third.
+ */
+function placeDebris(
+  root: Container,
+  event: EventOf<"terrainDestroyed">,
+  { age, down }: { age: number; down: Vec2 }
+): void {
+  root.rotation = bodyTurn(down);
   root.position.set(event.x, event.y);
   root.alpha = Math.min(1, 3 * (1 - age / DEBRIS.seconds));
   root.children.forEach((piece, i) => {
@@ -182,7 +195,8 @@ export function syncEffectsView(view: EffectsView, frame: EffectsFrame): void {
     list: liveEvents(frame, "terrainDestroyed", DEBRIS.seconds),
     key: (event) => event.seq,
     create: drawDebris,
-    place: (sprite, event) => placeDebris(sprite, event, age(event)),
+    place: (sprite, event) =>
+      placeDebris(sprite, event, { age: age(event), down: downAt(frame.world, event) }),
   });
   const blasts = liveEvents(frame, "explosion", BLAST_TIMING.smokeSeconds);
   const syncBlasts = (side: BlastSide, sprites: Map<number, Container>, parent: Container): void =>
@@ -234,6 +248,10 @@ export function syncEffectsView(view: EffectsView, frame: EffectsFrame): void {
     key: (event) => event.seq,
     create: (event) => drawChunks(event, width),
     place: (sprite, event) =>
-      placeChunks(sprite, event, { age: age(event), seconds: frame.chunkSeconds }),
+      placeChunks(sprite, event, {
+        age: age(event),
+        seconds: frame.chunkSeconds,
+        down: downAt(frame.world, event),
+      }),
   });
 }

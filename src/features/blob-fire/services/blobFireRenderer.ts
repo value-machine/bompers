@@ -1,9 +1,11 @@
-import { Graphics } from "pixi.js";
+import { Graphics, Matrix } from "pixi.js";
 import { GAME_PALETTE } from "@/shared/config/gamePalette";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
+import type { GameTunables } from "@/shared/types/gameTunables.types";
+import { bodyTurn, downAt, isUpright, toBody } from "@/shared/utils/localDown";
 import { helmetPoint } from "@/features/combat/api/combatApi";
 import { PANIC_PUPIL_SCALE, type BlobPoseOverlay } from "@/features/blob-look/api/blobLookApi";
-import type { PlayerState } from "@/features/player/api/playerApi";
+import { bodyCenter, type PlayerState } from "@/features/player/api/playerApi";
 import type { BlobFireMoment, BlobFireState } from "@/features/blob-fire/types/blobFire.types";
 
 /**
@@ -46,11 +48,32 @@ export function burningBlobPoses(
 export interface BlobFireFrame {
   blobFire: BlobFireState;
   players: readonly PlayerState[];
+  /** Where down is (`downAt`): flames and steam rise away from it. */
+  world: GameTunables["world"];
   nowMs: number;
   /** Sim time, seconds (moment ages). */
   timeSeconds: number;
   /** How long a moment shows (`fire.blob.momentSeconds`). */
   momentSeconds: number;
+}
+
+/** Draws upright what belongs to a place whose down is `down`, turned about that place. */
+function drawTurned(g: Graphics, at: { pivot: Vec2; down: Vec2 }, draw: () => void): void {
+  const { pivot, down } = at;
+  if (isUpright(down)) {
+    draw();
+    return;
+  }
+  const turned = new Matrix().translate(-pivot.x, -pivot.y).rotate(bodyTurn(down));
+  g.setTransform(turned.translate(pivot.x, pivot.y));
+  draw();
+  g.resetTransform();
+}
+
+/** The player standing upright on the same middle: what `drawTurned` turns back. */
+function standingUp(player: PlayerState): PlayerState {
+  const { x, y } = bodyCenter(player);
+  return { ...player, x, y: y + player.height / 2, down: { ...player.down, x: 0, y: 1 } };
 }
 
 /** Flames licking up from the helmet, and two sweat drops flicking off the sides. */
@@ -109,6 +132,14 @@ function drawMoment(g: Graphics, moment: BlobFireMoment, k: number): void {
   }
 }
 
+/** A moment as it looks standing on `down`: only the way to the rival it leaps to turns. */
+function seenFrom(moment: BlobFireMoment, down: Vec2): BlobFireMoment {
+  const { at, to } = moment;
+  if (!to || isUpright(down)) return moment;
+  const way = toBody(down, { x: to.x - at.x, y: to.y - at.y });
+  return { ...moment, to: { x: at.x + way.x, y: at.y + way.y } };
+}
+
 /** The burning blobs' layer: add above the players, over the torch sprays. */
 export interface BlobFireView {
   layer: Graphics;
@@ -122,10 +153,15 @@ export const createBlobFireView = (): BlobFireView => ({
 export function syncBlobFireView(view: BlobFireView, frame: BlobFireFrame): void {
   const g = view.layer.clear();
   for (const player of frame.players) {
-    if (frame.blobFire.blobs.has(player.id)) drawBurning(g, player, frame.nowMs);
+    if (!frame.blobFire.blobs.has(player.id)) continue;
+    drawTurned(g, { pivot: bodyCenter(player), down: player.down }, () =>
+      drawBurning(g, standingUp(player), frame.nowMs)
+    );
   }
   for (const moment of frame.blobFire.blobMoments) {
     const k = (frame.timeSeconds - moment.atSeconds) / frame.momentSeconds;
-    if (k >= 0 && k <= 1) drawMoment(g, moment, k);
+    if (k < 0 || k > 1) continue;
+    const down = downAt(frame.world, moment.at);
+    drawTurned(g, { pivot: moment.at, down }, () => drawMoment(g, seenFrom(moment, down), k));
   }
 }

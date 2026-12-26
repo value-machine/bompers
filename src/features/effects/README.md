@@ -45,3 +45,4 @@ Seams for later work:
 - The lost chunks are hearts (owner, health-pickups D2): the shared `drawInkHeart` with the shared ink line, so they match the HUD and over-head hearts.
 - The chunks fly with the shared `flyOff` motion (`src/shared/utils/flyOff.ts`), which the over-head bar also uses when it scatters on a knockout (death-health-bar D2).
 - The helmet rocks to the victim's own side, also when it hangs under a planet (planet-gravity).
+- Debris and hurt chunks fly up from the ground and fall back toward it, by `downAt` where the event happened (planet-gravity).
