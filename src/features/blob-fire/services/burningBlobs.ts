@@ -288,7 +288,8 @@ export function panicInputs(
 ): PlayerInputs {
   if (blobFire.blobs.size === 0) return inputs;
   return inputs.map((input, slot) => {
-    if (input.moveX !== 0 || input.crouch) return input;
+    // Standing where the stick points is held there too: only a planet stick has `moveY`.
+    if (input.moveX !== 0 || input.crouch || input.moveY) return input;
     const player = players.find((candidate) => candidate.slot === slot);
     const blob = player ? blobFire.blobs.get(player.id) : undefined;
     if (!player || !blob) return input;

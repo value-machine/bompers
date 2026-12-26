@@ -1,3 +1,5 @@
+import type { Vec2 } from "@/shared/types/gameGeometry.types";
+
 /**
  * One player's input for one fixed step — a plain value, so the simulation never sees the DOM.
  * Produced by `gameInputService` (keyboard halves + Gamepad API), consumed by sim systems.
@@ -7,6 +9,16 @@ export interface PlayerInput {
   connected: boolean;
   /** Horizontal move, -1 (left) … 1 (right). */
   moveX: number;
+  /**
+   * The move stick or d-pad as pushed, a direction on the screen, at most 1 long. Left out for a
+   * keyboard. Only the planet controls read it; the sim goes by `moveX`, `moveY` and `crouch`.
+   */
+  stick?: Vec2;
+  /**
+   * How far the stick is pushed toward the blob's feet, -1 (away from them) … 1, on a planet
+   * level. Falls a little faster in the air, swims that way in a stream. Left out = 0.
+   */
+  moveY?: number;
   /** Aim direction (unnormalized; 0,0 means "use facing"). y is down-positive like the world. */
   aimX: number;
   aimY: number;
@@ -68,3 +80,6 @@ export interface GamepadSnapshot {
   /** Pressed state per standard-mapping button index. */
   buttons: readonly boolean[];
 }
+
+/** The button that keeps a dash or crouch roll going (the one that started its dive, or crouch). */
+export type RollButton = "fire" | "jump" | "crouch";

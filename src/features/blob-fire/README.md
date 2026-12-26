@@ -41,3 +41,4 @@ Tests: `services/burningBlobs.test.ts` (catch from burning cardboard and not out
 - A burning blob on a planet panics along its own ground (planet-gravity); flames still rise up the screen.
 - On planets the flames, sweat, steam, smoke and leaps are drawn upright and turned about their place by the down there (`drawTurned`, planet-gravity D24).
 - Turning what is drawn to the down of its place is the shared `drawTurned` (`shared/utils/turnedDrawing.ts`), used by `fire` too (planet-gravity D30).
+- A blob that stands where a planet stick points (`moveY`, no `moveX`) is steering too, so it does not flee in panic (planet-stick-steering).

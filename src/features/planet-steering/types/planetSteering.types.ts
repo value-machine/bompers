@@ -1,5 +1,6 @@
 /**
- * What left and right mean on a round planet (owner, planet-gravity D1). `ground`: right is always
- * clockwise. `screen`: right is the screen's right where a run starts, kept while it is held.
+ * What the move stick means on a round planet. `stick`: a blob goes to the side it is pushed, as
+ * seen on the screen (owner, planet-stick-steering). `ground`: right is always clockwise.
+ * Keyboards go along the ground in both.
  */
-export type PlanetSteering = "ground" | "screen";
+export type PlanetSteering = "stick" | "ground";

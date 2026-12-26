@@ -193,6 +193,7 @@ export function mapGamepadInput(pad: GamepadSnapshot | null): PlayerInput {
   return {
     connected: true,
     moveX,
+    stick: dpadStick(pad) ?? move,
     aimX: usesAimStick ? aim.x : moveX,
     aimY: usesAimStick ? aim.y : move.y,
     jump: anyPressed(pad, GAMEPAD_LAYOUT.jump),
@@ -201,6 +202,14 @@ export function mapGamepadInput(pad: GamepadSnapshot | null): PlayerInput {
     crouch: anyPressed(pad, GAMEPAD_LAYOUT.crouch) || stickCrouches(move),
     respawn: anyPressed(pad, GAMEPAD_LAYOUT.respawn),
   };
+}
+
+/** The d-pad as a stick pushed all the way; null while none of it is pressed. */
+function dpadStick(pad: GamepadSnapshot): { x: number; y: number } | null {
+  const x = axisFrom(pressed(pad, PAD_BUTTON.dpadLeft), pressed(pad, PAD_BUTTON.dpadRight));
+  const y = axisFrom(pressed(pad, PAD_BUTTON.dpadUp), pressed(pad, PAD_BUTTON.dpadDown));
+  const length = Math.hypot(x, y);
+  return length > 0 ? { x: x / length, y: y / length } : null;
 }
 
 /** Raw move stick (deadzone applied) points mostly down. */

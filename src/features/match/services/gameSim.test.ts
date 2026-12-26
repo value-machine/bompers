@@ -1,4 +1,4 @@
-import { createScreenSteering } from "@/features/planet-steering/api/planetSteeringApi";
+import { createStickSteering } from "@/features/planet-steering/api/planetSteeringApi";
 import type { PlayerInput } from "@/shared/types/gameInput.types";
 import { createBombsState, stepBombs } from "@/features/bombs/api/bombsApi";
 import {
@@ -2381,75 +2381,104 @@ describe("a level with planets (planet-gravity)", () => {
     }
   });
 
-  /** Steps a game with player 0 steering by the screen; returns what the sim got as left / right. */
-  const byTheScreen = (game: ReturnType<typeof standOn>["game"]) => {
-    const { steer } = createScreenSteering();
-    return (steps: number, input: Partial<PlayerInput>): number => {
-      let along = 0;
+  /** Steps a game with player 0 on a controller, its stick at `to` degrees on the screen (90 = down). */
+  const withStick = ({ game }: ReturnType<typeof standOn>) => {
+    const { steer } = createStickSteering();
+    return (steps: number, to: number, input: Partial<PlayerInput> = {}): PlayerInput => {
+      const stick = { x: Math.cos((to * Math.PI) / 180), y: Math.sin((to * Math.PI) / 180) };
+      let last: PlayerInput = nobody;
       for (let i = 0; i < steps; i += 1) {
-        const at = { bodies: playersInPlay(game), seconds: game.timeSeconds };
-        const inputs = steer("screen", [{ ...nobody, ...input }], at);
-        along = inputs[0]!.moveX;
-        stepGame(game, inputs, dt);
+        const inputs = [{ ...nobody, stick, ...input }];
+        const steered = steer("stick", inputs, { bodies: playersInPlay(game), isRound: true });
+        last = steered[0]!;
+        stepGame(game, steered, dt);
       }
-      return along;
+      return last;
     };
   };
+  const EIGHT = [0, 45, 90, 135, 180, 225, 270, 315];
+  const degreesOff = (a: number, b: number): number =>
+    Math.abs(((((a - b) % 360) + 540) % 360) - 180);
 
-  it("should go all the way round the way a run started when players steer by the screen", () => {
+  it("should run to where the stick points and stand there without trembling", () => {
     for (const index of PLANETS) {
-      for (const side of [1, -1]) {
-        const { game, blob, planet, step, angleNow } = standOn(index, 90);
-        step(30);
-        const run = byTheScreen(game);
-        run(20, { moveX: side });
-        expect(Math.sign(blob.vx)).toBe(side);
-        const lap = (2 * Math.PI * (planet.radius + 14)) / DEFAULT_GAME_TUNABLES.player.runSpeed;
-        let turned = 0;
-        let angle = angleNow();
-        for (let i = 0; i < (lap + 0.5) * 120; i += 1) {
-          run(1, { moveX: side });
-          const next = angleNow();
-          turned += Math.atan2(Math.sin(next - angle), Math.cos(next - angle));
-          angle = next;
+      for (const to of EIGHT) {
+        for (const away of [45, 100, -70, -130]) {
+          const at = standOn(index, to + away);
+          at.step(20);
+          const push = withStick(at);
+          push(120 * 3, to);
+          const settled = at.angleNow();
+          expect(degreesOff((settled * 180) / Math.PI, to)).toBeLessThan(8);
+          push(60, to);
+          expect(at.blob.grounded).toBe(true);
+          expect(at.angleNow()).toBeCloseTo(settled, 6);
+          expect(at.blob.crouchCount).toBe(0);
         }
-        // Underneath, the screen's right is counter-clockwise.
-        expect(-turned * side).toBeGreaterThan(Math.PI * 2);
       }
     }
   });
 
-  it("should read the screen again when players let go underneath and press the same side", () => {
-    const { game, blob, planet, step } = standOn(0, -90);
-    step(30);
-    const run = byTheScreen(game);
-    const half = (Math.PI * (planet.radius + 14)) / DEFAULT_GAME_TUNABLES.player.runSpeed;
-    run(Math.round(half * 120), { moveX: 1 });
-    expect(blob.down.y).toBeLessThan(-0.5);
-    expect(blob.vx).toBeLessThan(0);
-    run(30, { moveX: 0 });
-    run(30, { moveX: 1 });
-    expect(blob.vx).toBeGreaterThan(0);
+  it("should crouch on every side when the stick is pushed toward the planet", () => {
+    for (const deg of EIGHT) {
+      const at = standOn(0, deg);
+      at.step(20);
+      withStick(at)(60, deg + 180);
+      expect(at.blob.crouching).toBe(true);
+      expect(degreesOff((at.angleNow() * 180) / Math.PI, deg)).toBeLessThan(1);
+    }
   });
 
-  it("should keep the way round when a held jump by the screen lands on another planet", () => {
+  it("should climb out of a crater to where the stick points", () => {
+    for (const deg of SIDES) {
+      const at = standOn(0, deg);
+      clearCrater(at.game.arena.terrain, { ...at.edge, reach: 46, shape: "round" });
+      at.step(40);
+      withStick(at)(120 * 3, deg + 90);
+      expect(degreesOff((at.angleNow() * 180) / Math.PI, deg + 90)).toBeLessThan(8);
+    }
+  });
+
+  it("should end every flight with the stick held within seconds, without a crouch on landing", () => {
     let crossed = 0;
-    for (const deg of [-90, -60, -30, 0, 30, 60, 90, 120, 150, 180, 210, 240]) {
-      const { game, blob, planet, step } = standOn(0, deg);
-      step(30);
-      const run = byTheScreen(game);
-      const started = run(30, { moveX: 1 });
-      const headUp = blob.down.y > 0;
-      let turnedOver = false;
-      for (let i = 0; i < 120 * 12 && (i < 12 || !blob.grounded); i += 1) {
-        expect(run(1, { moveX: 1, jump: true })).toBe(started);
-        turnedOver ||= blob.down.y > 0 !== headUp;
+    for (const deg of [-90, -45, 0, 45, 90, 180]) {
+      for (const to of [15, 75, 135, 195, 255, 315]) {
+        const at = standOn(0, deg);
+        const { blob, planet } = at;
+        // Pushed toward the planet it would crouch before the jump.
+        if (degreesOff(deg + 180, to) < 55) continue;
+        at.step(30);
+        const push = withStick(at);
+        push(12, to);
+        let steps = 0;
+        while ((steps < 12 || !blob.grounded) && steps < 120 * 6) {
+          push(1, to, { jump: true });
+          steps += 1;
+        }
+        expect(blob.grounded).toBe(true);
+        push(10, to, { jump: true });
+        expect(blob.crouchCount).toBe(0);
+        const center = bodyCenter(blob);
+        if (Math.hypot(center.x - planet.x, center.y - planet.y) > planet.radius + 60) crossed += 1;
       }
-      const center = bodyCenter(blob);
-      const left = Math.hypot(center.x - planet.x, center.y - planet.y) > planet.radius + 60;
-      if (left && turnedOver) crossed += 1;
     }
     expect(crossed).toBeGreaterThan(0);
+  });
+
+  it("should come down sooner when pushed toward the planet and never later when pushed away", () => {
+    const airSteps = (moveY: number): number => {
+      const { blob, step } = standOn(0, 0);
+      step(30);
+      step(2, { jump: true });
+      let steps = 0;
+      while (!blob.grounded && steps < 1000) {
+        step(1, { jump: true, moveY });
+        steps += 1;
+      }
+      return steps;
+    };
+    expect(airSteps(1)).toBeLessThan(airSteps(0));
+    expect(airSteps(-1)).toBe(airSteps(0));
   });
 
   it("should kick off a wall that stands on any side of a planet", () => {
@@ -2958,6 +2987,25 @@ describe("gameSim with a stream", () => {
       lowest = Math.max(lowest, blob.y);
     }
     expect(lowest).toBeGreaterThan(420);
+  });
+
+  it("should swim to the side a stick is pushed, and only a new push toward the ground drops it", () => {
+    const { game, blob, step } = riding();
+    step(0.5);
+    const lift = (moveY: number): number => {
+      step(0.6, { moveY });
+      return bodyCenter(blob).y;
+    };
+    expect(lift(-1)).toBeLessThan(lift(0) - 10);
+    const { steer } = createStickSteering();
+    const push = (stick: { x: number; y: number }) => {
+      const moment = { bodies: playersInPlay(game), isRound: true };
+      stepGame(game, steer("stick", [{ ...idle, stick }], moment), dt);
+    };
+    for (let i = 0; i < 30; i += 1) push({ x: 1, y: 0 });
+    expect(blob.stream!.grip).toBeGreaterThan(0);
+    for (let i = 0; i < 30; i += 1) push({ x: 0, y: 1 });
+    expect(blob.stream!.grip).toBe(0);
   });
 
   it("should not carry a blob whose feet are on the ground", () => {

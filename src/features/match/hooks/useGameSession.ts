@@ -36,10 +36,11 @@ import {
 import { isPastRestartLock, isRestartPress } from "@/features/match/services/matchRules";
 import { useAudioEngine, type AudioEngine } from "@/features/sound/api/soundApi";
 import { createMatchSound } from "@/features/match/services/matchSound";
+import { planetsOf } from "@/shared/utils/localDown";
 import {
-  createScreenSteering,
+  createStickSteering,
   getSteeringSetting,
-  type ScreenSteering,
+  type StickSteering,
 } from "@/features/planet-steering/api/planetSteeringApi";
 import { createPausableInput, type PauseLink } from "@/features/pause/api/pauseApi";
 
@@ -142,25 +143,32 @@ interface Round {
   state: GameState;
   renderer: GameRenderer;
   computers: ComputerPlayers;
-  steering: ScreenSteering;
+  steering: StickSteering;
   /** Shows and steers the round's result once it is over. */
   driveResult: (steer: number) => void;
 }
 
 /**
- * Runs a frame's sim steps; the computers decide anew on every one. Returns the people's inputs as
- * the sim got them: left / right along the ground, whatever the planet controls setting is.
+ * Runs a frame's sim steps; the computers decide anew on every one, and the people's sticks are
+ * read anew too, as a blob turns on its way round a planet. Returns the people's inputs as the sim
+ * got them last.
  */
 function stepRound(
   { state, computers, steering }: Round,
   sampled: PlayerInputs,
   { steps, stepSeconds }: { steps: number; stepSeconds: number }
 ): PlayerInputs {
-  const people = steering.steer(getSteeringSetting().current(), sampled, {
-    bodies: playersInPlay(state),
-    seconds: state.timeSeconds,
-  });
-  for (let i = 0; i < steps; i += 1) stepGame(state, computers.join(state, people), stepSeconds);
+  const isRound = planetsOf(state.tunables.world).length > 0;
+  const steer = (): PlayerInputs =>
+    steering.steer(getSteeringSetting().current(), sampled, {
+      bodies: playersInPlay(state),
+      isRound,
+    });
+  let people = steer();
+  for (let i = 0; i < steps; i += 1) {
+    if (i > 0) people = steer();
+    stepGame(state, computers.join(state, people), stepSeconds);
+  }
   return people;
 }
 
@@ -226,7 +234,7 @@ function startSession(
       state,
       renderer,
       computers: createComputerPlayers(computers, roundSeed),
-      steering: createScreenSteering(),
+      steering: createStickSteering(),
       driveResult: createResultDriver(result, state, { inputSources, computers }),
     };
   };

@@ -2,9 +2,9 @@
 export type { PlanetSteering } from "@/features/planet-steering/types/planetSteering.types";
 export { usePlanetSteering } from "@/features/planet-steering/hooks/usePlanetSteering";
 export {
-  createScreenSteering,
-  type ScreenSteering,
-} from "@/features/planet-steering/services/screenSteering";
+  createStickSteering,
+  type StickSteering,
+} from "@/features/planet-steering/services/stickSteering";
 export {
   getSteeringSetting,
   PLANET_STEERING_LABEL,

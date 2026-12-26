@@ -97,6 +97,7 @@ export const DEFAULT_GAME_TUNABLES: GameTunables = {
     turnAccel: 5200,
     airAccel: 1700,
     airDecel: 700,
+    fallFaster: 0.35,
     // Apex at gravity 1400: 840² / 2800 ≈ 250 units — clears a 160-unit plateau with room, in 0.6 s.
     jumpSpeed: 840,
     jumpCutMultiplier: 0.45,

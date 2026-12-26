@@ -2,7 +2,7 @@
 
 | id | topic | status | choice | source | notes |
 |----|-------|--------|--------|--------|-------|
-| D1 | left and right on a planet | closed | along the ground: right is always clockwise. A menu setting offers "by the screen" instead: read from the screen when you start or change direction, kept while you hold | owner (options page, 2026-12-26) | owner's note: "Options menu to toggle between clockwise counter clockwise and screen relative left/right with lookup at direction change. Default is always along the ground." Rejected as default: keep going while you hold |
+| D1 | left and right on a planet | superseded by planet-stick-steering D1 for controllers (owner, 2026-12-26) | along the ground: right is always clockwise. A menu setting offers "by the screen" instead: read from the screen when you start or change direction, kept while you hold | owner (options page, 2026-12-26) | owner's note: "Options menu to toggle between clockwise counter clockwise and screen relative left/right with lookup at direction change. Default is always along the ground." Rejected as default: keep going while you hold |
 | D2 | pull between planets | closed | all planets pull together | owner (options page) | rejected: the nearest takes over, only inside a ring |
 | D3 | showing the crossover | closed | nothing extra, only the turning blob | owner (options page) | rejected: the planet lights up, coloured areas |
 | D4 | rockets | closed | bend a little toward the planets | owner (options page) | rejected: straight, bending hard. Levels without planets keep straight rockets |

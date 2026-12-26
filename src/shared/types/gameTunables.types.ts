@@ -179,6 +179,8 @@ export interface GameTunables {
     airAccel: number;
     /** Air deceleration with no input, units / s². */
     airDecel: number;
+    /** Share of gravity on top while the stick is pushed toward the planet (planet levels). */
+    fallFaster: number;
     /** Take-off speed, units / s. Apex = jumpSpeed² / (2 · world.gravity), so gravity scales it. */
     jumpSpeed: number;
     /** Upward speed is multiplied by this when jump is released while rising (variable height). */
