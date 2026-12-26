@@ -4,8 +4,8 @@ import type { LevelDefinition } from "@/features/level/api/levelApi";
 import { parseLevelFile } from "@/features/level-file/api/levelFileApi";
 import { playSoakRound } from "@/features/bot-soak/services/soakRound";
 
-const loadLevel = (file: string): LevelDefinition => {
-  const result = parseLevelFile(readFileSync(`public/levels/${file}`, "utf8"));
+const loadLevel = (file: string, folder = "levels"): LevelDefinition => {
+  const result = parseLevelFile(readFileSync(`public/${folder}/${file}`, "utf8"));
   if (!result.ok) throw new Error(`${file} does not import`);
   return result.level;
 };
@@ -37,5 +37,13 @@ describe("bot round", () => {
     const first = playSoakRound({ ...args, seed: 3 });
     expect(playSoakRound({ ...args, seed: 3 })).toEqual(first);
     expect(playSoakRound({ ...args, seed: 4 })).not.toEqual(first);
+  });
+
+  it("should pick up weapons and deal damage without getting stuck when the level has planets", () => {
+    const level = loadLevel("planet-test-level.html", "level-kit/v2");
+    const round = playSoakRound({ level, seed: 1, bots: 2, skill: 0.5, maxSeconds: 40 });
+    expect(sum(Object.values(round.pickups))).toBeGreaterThan(0);
+    expect(sum(Object.values(round.attacks).map((tally) => tally.damage))).toBeGreaterThan(0);
+    expect(round.problems).toEqual([]);
   });
 });

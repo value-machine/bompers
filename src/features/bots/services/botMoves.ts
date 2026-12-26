@@ -1,6 +1,7 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
-import { groundFrictionBelow } from "@/features/arena/api/arenaApi";
+import { fromBody, isUpright, toBody } from "@/shared/utils/localDown";
+import { gripBelow, turnTerrain } from "@/features/turned-terrain/api/turnedTerrainApi";
 import { burningGroundNear, isBurning } from "@/features/blob-fire/api/blobFireApi";
 import { chillSlow } from "@/features/ice/api/iceApi";
 import { magnetDirection } from "@/features/dive/api/diveApi";
@@ -9,6 +10,7 @@ import {
   FULL_JUMP_HOLD,
   NEAR_MISS_COST,
   STILL,
+  aimedOn,
   TOUCH_DISTANCE,
   airDivePlans,
   airPlans,
@@ -16,6 +18,8 @@ import {
   climbOnPlans,
   diveDirection,
   forecastMove,
+  hasPlanets,
+  pullAt,
   groundDivePlans,
   landingBelow,
   jumpPlans,
@@ -75,8 +79,11 @@ const AT_ONCE = 0.1;
 /** With moving parts about, it looks this many seconds past a landing before it calls the place safe. */
 const PART_LOOKAHEAD = 1.4;
 
-/** Sim steps it takes to weigh its choices, an equal share in each. */
-export const THINKING_STEPS = 4;
+/** Sim steps it takes to weigh its choices, an equal share in each; more where a forecast costs more. */
+const WEIGHING_STEPS = { plain: 4, planets: 6 } as const;
+
+export const thinkingSteps = ({ tunables }: BotView): number =>
+  hasPlanets(tunables.world) ? WEIGHING_STEPS.planets : WEIGHING_STEPS.plain;
 
 /** The goal key of a detour. */
 export const DETOUR_KEY = "detour";
@@ -124,7 +131,7 @@ function groundMoves(view: BotView, self: BotSelf, at: Moment): PlanChoice[] {
     })),
   ];
   const dive = canDive(view, player);
-  if (dive && !fighter.weapon) moves.push(...groundDivePlans);
+  if (dive && !fighter.weapon) moves.push(...aimedOn(player.down, groundDivePlans));
   // A jump needs a fresh press; a button still down from the last one waits for the next decision.
   if (player.prevJump || player.jumpLocked) return moves;
   moves.push(...jumpPlans(player, { tunables: view.tunables, resets: at.world.resets, dive }));
@@ -155,7 +162,9 @@ function airMoves(view: BotView, self: BotSelf, at: Moment): PlanChoice[] {
     moves.push(...wallJumpPlans(player.wallDir, view.tunables));
   }
   const readyIn = diveReadyIn(view, player);
-  if (readyIn !== null && !underWay) moves.push(...airDivePlans(readyIn));
+  if (readyIn !== null && !underWay) {
+    moves.push(...aimedOn(player.down, airDivePlans(readyIn)));
+  }
   return moves;
 }
 
@@ -164,16 +173,26 @@ const anyFire = (view: BotView): boolean =>
 
 /** Where a falling bomb goes off if nobody touches it, and in how many seconds. */
 interface Impact extends Vec2 {
+  /** Which way it falls. */
+  down: Vec2;
   inSeconds: number;
 }
 
 /** Everyone sees a bomb fall and its landing ring: where each one will go off. */
 function impactsOf({ bombs, tunables, arena, killZone }: BotView): Impact[] {
-  const { gravity } = tunables.world;
+  const { world } = tunables;
+  const { gravity } = world;
+  const isRound = hasPlanets(world);
   return (bombs?.list ?? []).map(({ x, y, vy }) => {
-    const ground = landingBelow(arena.terrain, { x, y })?.y ?? killZone.y + killZone.h;
-    const fall = Math.max(0, ground - y);
-    return { x, y: ground, inSeconds: (Math.sqrt(vy * vy + 2 * gravity * fall) - vy) / gravity };
+    const at = landingBelow(arena.terrain, { x, y }, world) ?? { x, y: killZone.y + killZone.h };
+    const down = isRound ? pullAt(world, at) : { x: 0, y: 1 };
+    const fall = isRound ? Math.hypot(at.x - x, at.y - y) : Math.max(0, at.y - y);
+    return {
+      x: at.x,
+      y: at.y,
+      down,
+      inSeconds: (Math.sqrt(vy * vy + 2 * gravity * fall) - vy) / gravity,
+    };
   });
 }
 
@@ -181,16 +200,22 @@ function impactsOf({ bombs, tunables, arena, killZone }: BotView): Impact[] {
 function isCaught(bomb: Impact, centre: Vec2, tunables: GameTunables): boolean {
   const { width } = tunables.player;
   const reach = tunables.bombs.power * tunables.combat.blast.reachPerPower + width;
-  const isUnder =
-    centre.y < bomb.y && Math.abs(bomb.x - centre.x) < width / 2 + tunables.bombs.size;
+  const by = toBody(bomb.down, { x: centre.x - bomb.x, y: centre.y - bomb.y });
+  const isUnder = by.y < 0 && Math.abs(by.x) < width / 2 + tunables.bombs.size;
   return isUnder || Math.hypot(bomb.x - centre.x, bomb.y - centre.y) < reach;
 }
 
+/** The body's middle where a move ended. */
+const centreOf = ({ x, y, down }: Forecast, { player }: GameTunables): Vec2 => ({
+  x: x - down.x * (player.height / 2),
+  y: y - down.y * (player.height / 2),
+});
+
 /** Extra cost of ending at `end`: burning ground, or where a bomb is about to go off. */
-function dangerAt({ view, impacts }: Scoring, end: Vec2): number {
+function dangerAt({ view, impacts }: Scoring, end: Forecast): number {
   const { terrain } = view.arena;
-  const { width, height } = view.tunables.player;
-  const centre = { x: end.x, y: end.y - height / 2 };
+  const { width } = view.tunables.player;
+  const centre = centreOf(end, view.tunables);
   const reach = width / 2 + terrain.cellSize * 2;
   const near = { world: centre, reach, now: view.timeSeconds };
   const burning = anyFire(view) && burningGroundNear(view.fire, terrain, near) !== null;
@@ -226,11 +251,15 @@ function toll({ plan }: PlanChoice, end: Forecast, scoring: Scoring): number {
   return dangerAt(scoring, end) + risk - (douses ? DOUSE_WORTH : 0);
 }
 
+/** How far along the ground a point is from where a move ended. */
+const asideOf = (end: Forecast, { x, y }: Vec2): number =>
+  toBody(end.down, { x: x - end.x, y: y - end.y }).x;
+
 /** Extra seconds for standing about short of the goal. */
 function idleCost({ plan }: PlanChoice, end: Forecast, scoring: Scoring): number {
   const { goal, self, isSlippery } = scoring;
   const isIdle = self.player.grounded && plan.moveX === 0 && plan.jumpSpeed === 0 && !plan.dive;
-  if (!isIdle || Math.abs(end.x - goal.at.x) <= ARRIVED) return 0;
+  if (!isIdle || Math.abs(asideOf(end, goal.at)) <= ARRIVED) return 0;
   // A detour is there to get it moving: standing where it got nowhere is the one thing not to do.
   if (goal.key === DETOUR_KEY) return IDLE_DETOUR_COST;
   return isSlippery ? IDLE_SLIPPERY_COST : IDLE_COST;
@@ -238,8 +267,7 @@ function idleCost({ plan }: PlanChoice, end: Forecast, scoring: Scoring): number
 
 function costOf(choice: PlanChoice, end: Forecast, scoring: Scoring): number {
   const { view, goal, route } = scoring;
-  const { runSpeed, height } = view.tunables.player;
-  const crow = travelSeconds({ x: end.x, y: end.y - height / 2 }, goal.at, runSpeed);
+  const crow = travelSeconds(centreOf(end, view.tunables), goal.at, view.tunables);
   // Nothing survives: the move that stays up longest leaves the most time for another way out.
   if (end.lethal) return LETHAL_COST - end.seconds + crow * LETHAL_CROW_SHARE;
   const base = choice.effort + toll(choice, end, scoring);
@@ -255,12 +283,15 @@ export function forecastWorld(
   startsAt = view.timeSeconds
 ): ForecastWorld {
   const { terrain } = view.arena;
-  const feet = { x: player.x - player.width / 2, y: player.y, w: player.width };
+  const { x: feetX, y: feetY, width, down } = player;
+  const feet = { x: feetX - width / 2, y: feetY, w: width };
+  const pivot = { x: feetX, y: feetY };
+  const ground = isUpright(down) ? terrain : turnTerrain(terrain, { pivot, down });
   return {
     terrain: staticTerrain(terrain),
     killZone: view.killZone,
     tunables: view.tunables,
-    grip: player.grounded ? groundFrictionBelow(terrain, feet) : 1,
+    grip: player.grounded ? gripBelow(ground, feet) : 1,
     chill: chillSlow(view.ice, player, view.tunables),
     parts: partsNear(terrain.movers, player, PART_RANGE),
     safeFor: PART_LOOKAHEAD,
@@ -295,14 +326,12 @@ function asLaunched(plan: MovePlan, view: BotView, player: PlayerState): MovePla
   return { ...plan, dive: { after, direction: launchDirection(view, player, direction) } };
 }
 
-const forecastStart = (view: BotView, player: PlayerState): ForecastStart => ({
-  x: player.x,
-  y: player.y,
-  vx: player.vx,
-  vy: player.vy,
-  grounded: player.grounded,
-  diveSpent: diveReadyIn(view, player) === null,
-});
+function forecastStart(view: BotView, player: PlayerState): ForecastStart {
+  const { x, y, down, grounded } = player;
+  const v = toBody(down, { x: player.vx, y: player.vy });
+  const diveSpent = diveReadyIn(view, player) === null;
+  return { x, y, down, vx: v.x, vy: v.y, grounded, diveSpent };
+}
 
 const moveOf = (plan: MovePlan, now: number, player: PlayerState): BotMove => {
   const isAhead = plan.dive !== null && plan.dive.after >= 0;
@@ -315,9 +344,24 @@ const moveOf = (plan: MovePlan, now: number, player: PlayerState): BotMove => {
   };
 };
 
+/** The same around a planet: along its own ground, or pulled toward it. */
+function carriedRound(
+  view: BotView,
+  player: PlayerState,
+  { start, seconds }: { start: ForecastStart; seconds: number }
+): ForecastStart {
+  const { down } = player;
+  const isPulled = !start.grounded && !diveUnderWay(view, player);
+  const gain = isPulled ? down.strength * seconds : 0;
+  const fall = start.grounded ? 0 : (start.vy + gain / 2) * seconds;
+  const by = fromBody(down, { x: start.vx * seconds, y: fall });
+  return { ...start, x: start.x + by.x, y: start.y + by.y, vy: start.vy + gain };
+}
+
 /** Where its body will be `seconds` from now, if it goes on as it is. */
 function carriedOn(view: BotView, player: PlayerState, seconds: number): ForecastStart {
   const start = forecastStart(view, player);
+  if (!isUpright(player.down)) return carriedRound(view, player, { start, seconds });
   const x = start.x + start.vx * seconds;
   if (start.grounded || diveUnderWay(view, player)) return { ...start, x };
   const { gravity } = view.tunables.world;
@@ -334,7 +378,8 @@ export function startThinking(
   const { player } = self;
   const at = { ...mind, world: forecastWorld(view, player) };
   // It weighs them from where it will be once it has chosen.
-  const later = (THINKING_STEPS - 1) / view.tunables.sim.stepHz;
+  const startsNow = !hasPlanets(view.tunables.world);
+  const later = (thinkingSteps(view) - (startsNow ? 1 : 0)) / view.tunables.sim.stepHz;
   return {
     at: view.timeSeconds + later,
     start: carriedOn(view, player, later),
@@ -354,7 +399,7 @@ export function think(
   const world = forecastWorld(view, self.player, thought.at);
   const isSlippery = world.grip < SLIPPERY_GRIP;
   const scoring = { view, self, route, goal: heading, impacts: impactsOf(view), isSlippery };
-  const share = Math.ceil(choices.length / THINKING_STEPS);
+  const share = Math.ceil(choices.length / thinkingSteps(view));
   let { best } = thought;
   choices.slice(weighed, weighed + share).forEach((choice, i) => {
     const end = forecastMove(start, asLaunched(choice.plan, view, self.player), {
@@ -406,11 +451,12 @@ const DIVE_MARGIN = 60;
 /** True when a headbutt from here along `aim` could end off the map, even when it steers back. */
 export function diveIsLethal(view: BotView, player: PlayerState, aim: Vec2): boolean {
   const direction = launchDirection(view, player, aim);
-  const back = -Math.sign(direction.x);
+  const back = -Math.sign(toBody(player.down, direction).x);
   const plan = { ...STILL, moveX: back, dive: { after: 0, direction } };
   const at = { world: forecastWorld(view, player), watch: aim };
   const start = forecastStart(view, player);
-  return [0, -back * DIVE_MARGIN].some(
-    (further) => forecastMove({ ...start, x: start.x + further }, plan, at).lethal
-  );
+  return [0, -back * DIVE_MARGIN].some((further) => {
+    const by = fromBody(player.down, { x: further, y: 0 });
+    return forecastMove({ ...start, x: start.x + by.x, y: start.y + by.y }, plan, at).lethal;
+  });
 }

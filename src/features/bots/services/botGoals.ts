@@ -1,6 +1,12 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
+import { toBody } from "@/shared/utils/localDown";
 import { hurtCenter } from "@/features/player/api/playerApi";
-import { landingBelow } from "@/features/way-finding/api/wayFindingApi";
+import {
+  alongGround,
+  hasPlanets,
+  landingBelow,
+  pullAt,
+} from "@/features/way-finding/api/wayFindingApi";
 import type { BotSelf, BotView } from "@/features/bots/services/botView";
 import { weaponUse } from "@/features/bots/services/botWeapons";
 import type { BotMemory } from "@/features/bots/services/botMemory";
@@ -34,9 +40,11 @@ const crateWishes = (view: BotView, self: BotSelf): Wish[] =>
     ? []
     : view.collectibles.crates.list.flatMap((crate) => {
         // A crate that still falls it waits for where it will land.
-        const at = crate.grounded ? crate : landingBelow(view.arena.terrain, crate);
+        const { world } = view.tunables;
+        const at = crate.grounded ? crate : landingBelow(view.arena.terrain, crate, world);
         if (!at) return [];
-        const middle = { x: at.x, y: at.y - 10 };
+        const down = hasPlanets(world) ? pullAt(world, at) : { x: 0, y: 1 };
+        const middle = { x: at.x - down.x * 10, y: at.y - down.y * 10 };
         return [{ key: `crate:${crate.id}`, at: middle, touch: true, worth: WORTH.weapon }];
       });
 
@@ -73,6 +81,12 @@ function fightingPlace(
   const { rival, standOff } = at;
   const use = weaponUse(view.tunables, self.fighter.weapon?.itemId ?? null);
   const distance = use.near + (use.far - use.near) * standOff;
+  const { world } = view.tunables;
+  if (hasPlanets(world)) {
+    const away = { x: self.player.x - rival.x, y: self.player.y - rival.y };
+    const isLeft = toBody(pullAt(world, rival), away).x < 0;
+    return alongGround(world, rival, isLeft ? -distance : distance);
+  }
   const side = self.player.x < rival.x ? -1 : 1;
   const { x, w } = view.arena.level.bounds;
   const fits = (place: number): boolean => place > x + EDGE_MARGIN && place < x + w - EDGE_MARGIN;

@@ -30,6 +30,9 @@ export interface ResetPoint extends Vec2 {
 export interface ForecastStart {
   x: number;
   y: number;
+  /** Which way its feet point (a unit vector); left out = straight down. */
+  down?: Vec2;
+  /** Its speed as the body itself sees it: + right and + toward its feet. */
   vx: number;
   vy: number;
   grounded: boolean;
@@ -53,11 +56,16 @@ export interface Forecast {
   /** Feet point where it comes to rest (or was, when the time ran out). */
   x: number;
   y: number;
-  /** It leaves the kill zone, is crushed, or is still falling after the longest forecast. */
+  /** Which way its feet point there. */
+  down: Vec2;
+  /** It leaves the kill zone, goes down a drain, is crushed, or is still falling after the longest forecast. */
   lethal: boolean;
   /** Standing on where the move ends, a moving part would crush it: it has to go on in time. */
   crushedLater: boolean;
-  /** It came down on the last bit of ground, on the side it came from: a hair less and it misses. */
+  /**
+   * It came down on the last bit of ground, on the side it came from: a hair less and it misses.
+   * Or it got past a drain so closely that the real move may not.
+   */
   nearMiss: boolean;
   /** What it stands on at the end; null in the air. */
   footing: Footing | null;

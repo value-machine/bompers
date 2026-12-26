@@ -1,6 +1,15 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
+import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { isSolidAt, type TerrainGrid } from "@/features/arena/api/arenaApi";
-import { placesAt, resetPlace, type RouteMap } from "@/features/way-finding/services/routePlaces";
+import { isInDrain, toBody } from "@/shared/utils/localDown";
+import { hasPlanets, pullAt } from "@/features/way-finding/services/planetGround";
+import {
+  placesAt,
+  resetPlace,
+  seenAt,
+  type Place,
+  type RouteMap,
+} from "@/features/way-finding/services/routePlaces";
 import type { Footing, Forecast } from "@/features/way-finding/types/wayFinding.types";
 
 /**
@@ -35,8 +44,10 @@ export interface Route {
   after: (end: Forecast) => number | null;
 }
 
-/** A rough "how long from here to there" as the crow runs and climbs. */
-export function travelSeconds(from: Vec2, to: Vec2, runSpeed: number): number {
+/** A rough "how long from here to there" as the crow runs and climbs; between planets, as it flies. */
+export function travelSeconds(from: Vec2, to: Vec2, { player, world }: GameTunables): number {
+  const { runSpeed } = player;
+  if (hasPlanets(world)) return Math.hypot(to.x - from.x, to.y - from.y) / runSpeed;
   const climb = from.y - to.y;
   return (
     Math.abs(to.x - from.x) / runSpeed + (climb > 0 ? climb / CLIMB_SPEED : -climb / DROP_SPEED)
@@ -82,22 +93,25 @@ function isInSight(map: RouteMap, from: Vec2, to: Vec2): boolean {
   return true;
 }
 
-const bodyCentre = (map: RouteMap, { x, y }: Vec2): Vec2 => ({
-  x,
-  y: y - map.tunables.player.height / 2,
-});
+const bodyCentre = (map: RouteMap, { x, y, down }: Place): Vec2 => {
+  const half = map.tunables.player.height / 2;
+  return { x: x - down.x * half, y: y - down.y * half };
+};
 
 /** The places a goal is reached from. */
 function placesBy(map: RouteMap, { at, touch }: RouteGoal): number[] {
   const near = touch ? REACH : { aside: STAND_REACH, above: STAND_REACH, below: STAND_REACH };
+  const isRound = hasPlanets(map.tunables.world);
   const reached: number[] = [];
   let nearest = { index: -1, distance: Infinity };
   map.places.forEach((place, index) => {
     if (!place.alive || place.reset || place.part >= 0) return;
     const centre = bodyCentre(map, place);
-    const up = centre.y - at.y;
-    const aside = Math.abs(centre.x - at.x);
-    const distance = aside + Math.abs(up) * 1.5;
+    const by = toBody(place.down, { x: at.x - centre.x, y: at.y - centre.y });
+    const up = -by.y;
+    const aside = Math.abs(by.x);
+    // Up and aside say little about the far side of a planet.
+    const distance = isRound ? Math.hypot(by.x, by.y) : aside + Math.abs(up) * 1.5;
     const isNear = aside <= near.aside && up <= near.above && up >= -near.below;
     if (isNear && isInSight(map, centre, at)) reached.push(index);
     if (distance < nearest.distance) nearest = { index, distance };
@@ -109,10 +123,9 @@ function placesBy(map: RouteMap, { at, touch }: RouteGoal): number[] {
 function searchFrom(map: RouteMap, reading: Reading, goal: RouteGoal): Float64Array {
   const seconds = new Float64Array(reading.incoming.length).fill(Infinity);
   const queue: number[] = [];
-  const { runSpeed } = map.tunables.player;
   for (const index of placesBy(map, goal)) {
     if (index >= seconds.length) continue;
-    seconds[index] = travelSeconds(bodyCentre(map, map.places[index]!), goal.at, runSpeed);
+    seconds[index] = travelSeconds(bodyCentre(map, map.places[index]!), goal.at, map.tunables);
     queue.push(index);
   }
   for (let i = 0; i < queue.length; i += 1) {
@@ -143,7 +156,7 @@ export function routeTo(map: RouteMap, goal: RouteGoal): Route {
   const from = (footing: Footing): number | null => {
     let best = Infinity;
     for (const index of placesAt(map, footing)) {
-      const walk = Math.abs(map.places[index]!.x - footing.x) / runSpeed;
+      const walk = Math.abs(seenAt(map.places[index]!, footing).x) / runSpeed;
       best = Math.min(best, (known[index] ?? Infinity) + walk);
     }
     return finite(best);
@@ -158,8 +171,28 @@ export function routeTo(map: RouteMap, goal: RouteGoal): Route {
   };
 }
 
+/** Around planets a fall is followed for this far, world units. */
+const FALL_REACH = 3000;
+
+/** Where a drop let go at `at` lands: it follows the pull, as `fallStep` does. Null down a drain. */
+function landingAround(terrain: TerrainGrid, from: Vec2, world: World): Vec2 | null {
+  const stride = terrain.cellSize;
+  let at = { x: from.x, y: from.y };
+  for (let gone = 0; gone < FALL_REACH; gone += stride) {
+    if (isInDrain(world, at)) return null;
+    const down = pullAt(world, at);
+    const next = { x: at.x + down.x * stride, y: at.y + down.y * stride };
+    if (isSolidAt(terrain, next.x, next.y)) return at;
+    at = next;
+  }
+  return null;
+}
+
+type World = GameTunables["world"];
+
 /** The ground a thing falling at `at` lands on; null when there is none. */
-export function landingBelow(terrain: TerrainGrid, at: Vec2): Vec2 | null {
+export function landingBelow(terrain: TerrainGrid, at: Vec2, world: World): Vec2 | null {
+  if (hasPlanets(world)) return landingAround(terrain, at, world);
   const size = terrain.cellSize;
   const bottom = terrain.heightCells * size;
   for (let y = Math.max(0, at.y); y < bottom; y += size) {

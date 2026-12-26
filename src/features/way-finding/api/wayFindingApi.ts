@@ -9,6 +9,7 @@ export {
   FULL_JUMP_HOLD,
   NEAR_MISS_COST,
   STILL,
+  aimedOn,
   airDivePlans,
   airPlans,
   climbOnPlans,
@@ -17,6 +18,7 @@ export {
   jumpPlans,
   wallJumpPlans,
 } from "@/features/way-finding/services/movePlans";
+export { alongGround, hasPlanets, pullAt } from "@/features/way-finding/services/planetGround";
 export { partsNear } from "@/features/way-finding/services/partForecast";
 export { noteThinking, routeMapOf } from "@/features/way-finding/services/routeMap";
 export {

@@ -1,9 +1,10 @@
 import { boxShapeVersion, type TerrainGrid } from "@/features/arena/api/arenaApi";
+import { hasPlanets } from "@/features/way-finding/services/planetGround";
 import { linkPlace } from "@/features/way-finding/services/routeLinks";
 import {
-  columnBox,
   createMap,
-  scanColumn,
+  lineBox,
+  scanLine,
   type MapSource,
   type RouteMap,
 } from "@/features/way-finding/services/routePlaces";
@@ -19,11 +20,14 @@ import {
  * can be thrown away and grows back.
  */
 
-/** Forecasts per sim step, for all bots together; few while a bot is thinking about its move. */
-const WORK_PER_STEP = 6;
-const WORK_BESIDE_THINKING = 2;
+/**
+ * Forecasts per sim step, for all bots together; few while a bot is thinking about its move. Around
+ * planets one costs about three times as much: flights are long, and down turns on the way.
+ */
+const WORK_PER_STEP = { plain: 6, planets: 3 } as const;
+const WORK_BESIDE_THINKING = { plain: 2, planets: 1 } as const;
 
-/** Columns and places looked over for craters per sim step. */
+/** Lines and places looked over for craters per sim step. */
 const CHECKS_PER_STEP = 6;
 
 const maps = new WeakMap<TerrainGrid, RouteMap>();
@@ -38,13 +42,13 @@ function findLinks(map: RouteMap, share: number): void {
   }
 }
 
-/** Looks a few columns and places over: what a crater touched is read again. */
+/** Looks a few lines and places over: what a crater touched is read again. */
 function lookOver(map: RouteMap): void {
-  const { cursor, columns, places } = map;
+  const { cursor, lines, places } = map;
   for (let i = 0; i < CHECKS_PER_STEP; i += 1) {
-    cursor.column = (cursor.column + 1) % columns.length;
-    const version = boxShapeVersion(map.terrain, columnBox(map, cursor.column));
-    if (version !== map.columnVersions[cursor.column]) scanColumn(map, cursor.column);
+    cursor.line = (cursor.line + 1) % lines.length;
+    const version = boxShapeVersion(map.terrain, lineBox(map, cursor.line));
+    if (version !== map.lineVersions[cursor.line]) scanLine(map, cursor.line);
     if (places.length === 0) return;
     cursor.place = (cursor.place + 1) % places.length;
     const place = places[cursor.place]!;
@@ -67,7 +71,8 @@ export function routeMapOf(source: MapSource): RouteMap {
   const isThinking = known.thoughtAt === known.workedAt;
   known.workedAt = source.timeSeconds;
   lookOver(known);
-  findLinks(known, isThinking ? WORK_BESIDE_THINKING : WORK_PER_STEP);
+  const kind = hasPlanets(source.tunables.world) ? "planets" : "plain";
+  findLinks(known, (isThinking ? WORK_BESIDE_THINKING : WORK_PER_STEP)[kind]);
   return known;
 }
 

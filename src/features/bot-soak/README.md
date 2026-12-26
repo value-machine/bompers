@@ -115,3 +115,19 @@ The eight other versus levels at 0.5, same seeds: damage 34–85 (was 32–84), 
 Six duels say little, so a throwaway script forced more ties on the same levels: 71 duels between two bots took 4.3 s on average, 10.3 s at most, and 13 ended in a draw, each time because the two headbutted each other in the same step; people may do that less. 43 duels between three took 5.2 s on average, 11.0 s at most, with 2 draws. None reached its 30 seconds.
 
 **After duel-restart (2026-12-25)**, the same script on the same four levels, now restarting on a double knockout: of 44 duels between two, 7 started again; 5.1 s on average, 17.7 s at most, no draws. Of 41 between three, 2 started again; 5.5 s on average, 14.0 s at most, no draws.
+
+## Fifth measurement: planets (2026-12-26, planet-gravity 5a)
+
+`planet-test-level.html` (three planets, a drain), 2 bots, full 180 s rounds, 12 per skill, seeds 901–912, not used for tuning. A throwaway script, not `soak:bots`: the level is not in the lobby. Bots still aim rockets straight.
+
+Before (bots that thought down is down the page) → after, per round:
+
+| skill | damage  | weapon pickups | orbs   | falls alone | into the drain, pushed ones included | lost / stuck  |
+| ----- | ------- | -------------- | ------ | ----------- | ------------------------------------ | ------------- |
+| 0.2   | 19 → 30 | 12.8 → 22.8    | 4 → 24 | 0.3 → 0.5   | 0.9 → 0.75                           | 0 / 0 → 0 / 0 |
+| 0.5   | 27 → 34 | 15.8 → 22.1    | 5 → 24 | 0.75 → 0.3  | 0.9 → 0.8                            | 0 / 1 → 0 / 0 |
+| 0.85  | 26 → 36 | 15.2 → 21.3    | 3 → 28 | 0.5 → 0.6   | 0.9 → 0.75                           | 1 / 0 → 0 / 0 |
+
+Let go 100 units from the drain, 24 times per skill, they got away 22 / 23 / 21 times (before 21 / 18 / 12).
+
+Every bot spent at least 5 % of every round on each planet (before, some never saw one of the three). Normal (0.5) beat Easy (0.2) in 14 of 24 duels and lost 8.

@@ -1,5 +1,7 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
+import { fromBody, isUpright, toBody } from "@/shared/utils/localDown";
+import { UPRIGHT } from "@/features/way-finding/services/planetGround";
 import type {
   ForecastStart,
   MovePlan,
@@ -51,6 +53,27 @@ const AIR_DIVES: readonly Vec2[] = [-9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1].ma
 export const diveDirection = ({ x, y }: Vec2): Vec2 =>
   diveWay(Math.round(Math.atan2(y, x) / DIVE_STEP));
 
+/**
+ * Headbutts are told as the body sees them (up is away from its feet); a player aims them in the
+ * world, in the game's sixteen ways. The same plans for a body whose down is `down`.
+ */
+export function aimedOn(down: Vec2, choices: readonly PlanChoice[]): readonly PlanChoice[] {
+  if (isUpright(down)) return choices;
+  return choices.map((choice) => {
+    const { dive } = choice.plan;
+    if (!dive) return choice;
+    const direction = diveDirection(fromBody(down, dive.direction));
+    return { ...choice, plan: { ...choice.plan, dive: { ...dive, direction } } };
+  });
+}
+
+/** The resets as a body that is not upright sees them, itself at 0, 0. */
+const seenFrom = (start: ForecastStart, down: Vec2, resets: readonly ResetPoint[]): ResetPoint[] =>
+  resets.map((reset) => ({
+    ...reset,
+    ...toBody(down, { x: reset.x - start.x, y: reset.y - start.y }),
+  }));
+
 /** Headbutts out of a jump that way, aimed at the resets near enough to touch. */
 function resetJumps(
   jump: MovePlan,
@@ -76,11 +99,21 @@ function resetJumps(
   });
 }
 
+interface Abilities {
+  tunables: GameTunables;
+  resets: readonly ResetPoint[];
+  dive: boolean;
+}
+
 /** What a blob on its feet may do besides walking. */
-export function jumpPlans(
-  start: ForecastStart,
-  has: { tunables: GameTunables; resets: readonly ResetPoint[]; dive: boolean }
-): PlanChoice[] {
+export function jumpPlans(start: ForecastStart, has: Abilities): readonly PlanChoice[] {
+  const { down = UPRIGHT } = start;
+  if (isUpright(down)) return uprightJumps(start, has);
+  const resets = seenFrom(start, down, has.resets);
+  return aimedOn(down, uprightJumps({ ...start, x: 0, y: 0 }, { ...has, resets }));
+}
+
+function uprightJumps(start: ForecastStart, has: Abilities): PlanChoice[] {
   const { jumpSpeed } = has.tunables.player;
   const jumpTo = (moveX: number): MovePlan => ({
     ...STILL,
