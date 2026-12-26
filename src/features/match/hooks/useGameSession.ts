@@ -156,7 +156,10 @@ function stepRound(
   sampled: PlayerInputs,
   { steps, stepSeconds }: { steps: number; stepSeconds: number }
 ): PlayerInputs {
-  const people = steering.steer(getSteeringSetting().current(), sampled, playersInPlay(state));
+  const people = steering.steer(getSteeringSetting().current(), sampled, {
+    bodies: playersInPlay(state),
+    seconds: state.timeSeconds,
+  });
   for (let i = 0; i < steps; i += 1) stepGame(state, computers.join(state, people), stepSeconds);
   return people;
 }

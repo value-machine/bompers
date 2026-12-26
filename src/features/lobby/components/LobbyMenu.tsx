@@ -10,7 +10,10 @@ import {
   type LevelLibrary,
 } from "@/features/level-file/api/levelFileApi";
 import { CopyLevelPromptButton } from "@/features/level-kit/api/levelKitApi";
-import { PLANET_STEERING_ROW } from "@/features/planet-steering/api/planetSteeringApi";
+import {
+  PLANET_STEERING_NOTE,
+  PLANET_STEERING_ROW,
+} from "@/features/planet-steering/api/planetSteeringApi";
 import type { Lobby } from "@/features/lobby/hooks/useLobby";
 import type { LobbyAction, LobbyRow, LobbyView } from "@/features/lobby/types/lobby.types";
 import { WeaponCrateIcon } from "@/features/lobby/components/WeaponCrateIcon";
@@ -297,6 +300,7 @@ export const LobbyMenu = ({
           onAction={onAction}
           value={view.planetControls}
         />
+        <span className="text-xs text-muted-foreground">{PLANET_STEERING_NOTE}</span>
       </Row>
     </div>
   );

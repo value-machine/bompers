@@ -32,7 +32,7 @@ Controls: join / confirm Space or F (left keys), Enter or / (right keys), A or S
 ## Dependencies
 
 - `worlds` (`groupByWorld`) through its api: the World row's worlds.
-- `planet-steering` (`getSteeringSetting`, `usePlanetSteering`): the Planet controls row switches it in `useLobby`.
+- `planet-steering` (`getSteeringSetting`, `usePlanetSteering`): the Planet controls row switches it in `useLobby` and says "Only on round planets".
 - `sound` (`useAudioEngine`, `useSoundSettings`, `useMusicTrack`, `withVolumeStep`) through its api; volume effects are applied in `useLobby`.
 - `level-file` (`useLevelLibrary` entries, `forget` / `relink`, `LevelImportControl` + picker handle), `level-memory` (`droppedFileHandle`, so dropped files link too), `level` (`LevelThumbnail`), `level-kit` (`CopyLevelPromptButton`, in the "Your level" row; mouse/touch only, the row's controller action stays "open the file picker"), `level` (types), `match` (`MatchSetup`, `applyLevelSettings`) through their `api/` files.
 - `blob-look` (`BlobBadge`) through its api.

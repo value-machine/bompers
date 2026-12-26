@@ -22,7 +22,7 @@ import {
   placePlayer,
   type PlayerState,
 } from "@/features/player/api/playerApi";
-import { downAt } from "@/shared/utils/localDown";
+import { downAt, toBody } from "@/shared/utils/localDown";
 import type { TerrainGrid } from "@/features/arena/api/arenaApi";
 import { createGameState, playersInPlay, stepGame } from "@/features/match/services/gameSim";
 import { spawnsOverGround } from "@/features/match/services/spawnChoice";
@@ -2323,8 +2323,8 @@ describe("a level with planets (planet-gravity)", () => {
   const sources = planets.gravitySources!;
 
   /** One blob standing on planet `index` at `deg` (0 = its right, 90 = below), and its game. */
-  const standOn = (index: number, deg: number, depth = -1) => {
-    const game = createGameState({ level: planets, tunables: DEFAULT_GAME_TUNABLES });
+  const standOn = (index: number, deg: number, { level = planets } = {}) => {
+    const game = createGameState({ level, tunables: DEFAULT_GAME_TUNABLES });
     stepGame(game, [nobody], dt);
     const blob = game.players[0]!;
     const planet = sources[index]!;
@@ -2333,7 +2333,7 @@ describe("a level with planets (planet-gravity)", () => {
       x: planet.x + Math.cos(angle) * out,
       y: planet.y + Math.sin(angle) * out,
     });
-    const at = pointAt(planet.radius - depth);
+    const at = pointAt(planet.radius + 1);
     placePlayer(blob, at, downAt(game.tunables.world, at));
     const step = (steps: number, input: Partial<PlayerInput> = {}): void => {
       for (let i = 0; i < steps; i += 1) stepGame(game, [{ ...nobody, ...input }], dt);
@@ -2361,26 +2361,122 @@ describe("a level with planets (planet-gravity)", () => {
     }
   });
 
-  it("should start toward the screen's side and keep going round when players steer by the screen", () => {
+  /** Steps a game with player 0 steering by the screen; returns what the sim got as left / right. */
+  const byTheScreen = (game: ReturnType<typeof standOn>["game"]) => {
+    const { steer } = createScreenSteering();
+    return (steps: number, input: Partial<PlayerInput>): number => {
+      let along = 0;
+      for (let i = 0; i < steps; i += 1) {
+        const at = { bodies: playersInPlay(game), seconds: game.timeSeconds };
+        const inputs = steer("screen", [{ ...nobody, ...input }], at);
+        along = inputs[0]!.moveX;
+        stepGame(game, inputs, dt);
+      }
+      return along;
+    };
+  };
+
+  it("should go all the way round the way a run started when players steer by the screen", () => {
     for (const index of PLANETS) {
       for (const side of [1, -1]) {
-        const { game, blob, planet, step } = standOn(index, 90);
+        const { game, blob, planet, step, angleNow } = standOn(index, 90);
         step(30);
-        const { steer } = createScreenSteering();
-        const held = [{ ...nobody, moveX: side }];
-        const run = (steps: number): void => {
-          for (let i = 0; i < steps; i += 1) {
-            stepGame(game, steer("screen", held, playersInPlay(game)), dt);
-          }
-        };
-        run(20);
+        const run = byTheScreen(game);
+        run(20, { moveX: side });
         expect(Math.sign(blob.vx)).toBe(side);
-        // Past the planet's side to its top, where the run crosses the screen the other way.
-        const half = (Math.PI * (planet.radius + 14)) / DEFAULT_GAME_TUNABLES.player.runSpeed;
-        run(Math.round(half * 120));
-        expect(blob.down.y).toBeGreaterThan(0.5);
-        expect(Math.sign(blob.vx)).toBe(-side);
+        const lap = (2 * Math.PI * (planet.radius + 14)) / DEFAULT_GAME_TUNABLES.player.runSpeed;
+        let turned = 0;
+        let angle = angleNow();
+        for (let i = 0; i < (lap + 0.5) * 120; i += 1) {
+          run(1, { moveX: side });
+          const next = angleNow();
+          turned += Math.atan2(Math.sin(next - angle), Math.cos(next - angle));
+          angle = next;
+        }
+        // Underneath, the screen's right is counter-clockwise.
+        expect(-turned * side).toBeGreaterThan(Math.PI * 2);
       }
+    }
+  });
+
+  it("should read the screen again when players let go underneath and press the same side", () => {
+    const { game, blob, planet, step } = standOn(0, -90);
+    step(30);
+    const run = byTheScreen(game);
+    const half = (Math.PI * (planet.radius + 14)) / DEFAULT_GAME_TUNABLES.player.runSpeed;
+    run(Math.round(half * 120), { moveX: 1 });
+    expect(blob.down.y).toBeLessThan(-0.5);
+    expect(blob.vx).toBeLessThan(0);
+    run(30, { moveX: 0 });
+    run(30, { moveX: 1 });
+    expect(blob.vx).toBeGreaterThan(0);
+  });
+
+  it("should keep the way round when a held jump by the screen lands on another planet", () => {
+    let crossed = 0;
+    for (const deg of [-90, -60, -30, 0, 30, 60, 90, 120, 150, 180, 210, 240]) {
+      const { game, blob, planet, step } = standOn(0, deg);
+      step(30);
+      const run = byTheScreen(game);
+      const started = run(30, { moveX: 1 });
+      const headUp = blob.down.y > 0;
+      let turnedOver = false;
+      for (let i = 0; i < 120 * 12 && (i < 12 || !blob.grounded); i += 1) {
+        expect(run(1, { moveX: 1, jump: true })).toBe(started);
+        turnedOver ||= blob.down.y > 0 !== headUp;
+      }
+      const center = bodyCenter(blob);
+      const left = Math.hypot(center.x - planet.x, center.y - planet.y) > planet.radius + 60;
+      if (left && turnedOver) crossed += 1;
+    }
+    expect(crossed).toBeGreaterThan(0);
+  });
+
+  it("should kick off a wall that stands on any side of a planet", () => {
+    for (const deg of SIDES) {
+      const planet = sources[0]!;
+      const angle = (deg * Math.PI) / 180;
+      // A post standing straight up on the planet, clockwise of the blob.
+      const at = (height: number, turn: number) => ({
+        x: planet.x + Math.cos(angle + turn) * height,
+        y: planet.y + Math.sin(angle + turn) * height,
+      });
+      const points = [at(180, 0.15), at(500, 0.15), at(500, 0.25), at(180, 0.25)];
+      const post = { shape: { type: "polygon" as const, points }, materialId: "stone" };
+      // Alone: a neighbour's pull tilts the blob up there, and a leaning wall is slid up, not kicked.
+      const level = { ...planets, gravitySources: [planet], terrain: [...planets.terrain, post] };
+      const { blob, step } = standOn(0, deg, { level });
+      step(60);
+      step(20, { moveX: 1, jump: true });
+      for (let i = 0; i < 80 && blob.wallDir === 0; i += 1) step(1, { moveX: 1 });
+      expect(blob.wallDir).toBe(1);
+      step(2, { moveX: 1, jump: true });
+      expect(blob.wallJumpCount).toBe(1);
+      const kick = toBody(blob.down, { x: blob.vx, y: blob.vy });
+      expect(kick.x).toBeLessThan(-300);
+      expect(kick.y).toBeLessThan(-500);
+    }
+  });
+
+  it("should crouch in place and roll along the ground on any side of a planet", () => {
+    for (const deg of SIDES) {
+      const { blob, step, angleNow } = standOn(0, deg);
+      step(60);
+      const before = angleNow();
+      step(30, { crouch: true });
+      expect(blob.crouching).toBe(true);
+      expect(angleNow()).toBeCloseTo(before, 6);
+      // Winds up for `crouchRollDelay`.
+      step(110, { crouch: true, moveX: 1 });
+      expect(blob.rollSource).not.toBeNull();
+      let onGround = 0;
+      for (let i = 0; i < 60; i += 1) {
+        step(1, { crouch: true, moveX: 1 });
+        if (blob.grounded) onGround += 1;
+      }
+      expect(onGround).toBe(60);
+      const next = angleNow();
+      expect(Math.atan2(Math.sin(next - before), Math.cos(next - before))).toBeGreaterThan(0.3);
     }
   });
 

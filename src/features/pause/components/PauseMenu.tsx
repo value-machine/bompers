@@ -8,6 +8,7 @@ import { Button } from "@/components/common/Button";
 import { MUTE_KEY_CODE, VOLUME_STEPS, type SoundSettings } from "@/features/sound/api/soundApi";
 import {
   PLANET_STEERING_LABEL,
+  PLANET_STEERING_NOTE,
   PLANET_STEERING_ROW,
   type PlanetSteering,
 } from "@/features/planet-steering/api/planetSteeringApi";
@@ -157,6 +158,7 @@ export const PauseMenu = ({
           focused={focused === "planetControls"}
         >
           {action("planetControls", PLANET_STEERING_LABEL[planetSteering])}
+          <span className="text-xs text-muted-foreground">{PLANET_STEERING_NOTE}</span>
         </Row>
         <Row row="mainMenu" label="" focused={focused === "mainMenu"}>
           {action("mainMenu", "Main menu")}

@@ -8,5 +8,6 @@ export {
 export {
   getSteeringSetting,
   PLANET_STEERING_LABEL,
+  PLANET_STEERING_NOTE,
   PLANET_STEERING_ROW,
 } from "@/features/planet-steering/services/steeringSetting";

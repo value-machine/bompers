@@ -10,6 +10,9 @@ export const PLANET_STEERING_LABEL: Record<PlanetSteering, string> = {
   screen: "By the screen",
 };
 
+/** Shown next to the value: other levels have no use for it. */
+export const PLANET_STEERING_NOTE = "Only on round planets";
+
 /** The one setting everybody shares: in effect at once and kept across reloads. */
 export interface SteeringSetting {
   current: () => PlanetSteering;

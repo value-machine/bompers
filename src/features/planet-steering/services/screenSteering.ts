@@ -12,7 +12,14 @@ export interface SteeredBody {
 interface HeldRun {
   side: number;
   isFlipped: boolean;
+  /** Since when the stick is let go or slightly on the other side; null while it is held. */
+  slackSince: number | null;
 }
+
+/** This far to the other side is a turn at once (a key always is); less may be a wobble. */
+const FIRM_TURN = 0.5;
+/** A stick let go, or slightly on the other side, for this long has ended its run (seconds). */
+const SLACK_SECONDS = 0.08;
 
 /** On the exact side of a planet neither way is right: the run goes along the ground there. */
 const LEVEL_EDGE = 1e-3;
@@ -25,41 +32,53 @@ export interface ScreenSteering {
   steer: (
     steering: PlanetSteering,
     inputs: PlayerInputs,
-    bodies: readonly SteeredBody[]
+    moment: { bodies: readonly SteeredBody[]; seconds: number }
   ) => PlayerInputs;
 }
 
 /**
  * Translates left / right read from the screen into a body's own left / right. The screen is read
  * when a run starts or changes direction, and that answer holds until the stick is let go, so
- * running over a planet's side never turns a player around. Upright blobs need no translation.
+ * running over a planet's side, or jumping to the next planet, never turns a player around. A
+ * wobble of the stick does not end a run. Upright blobs need no translation.
  */
 export function createScreenSteering(): ScreenSteering {
   const runs = new Map<number, HeldRun>();
 
-  const runOf = (slot: number, side: number, down: LocalDown): HeldRun => {
+  /** The run this slot is on; null when there is none and the stick is at rest. */
+  const runOf = (slot: number, moveX: number, at: { down: LocalDown; seconds: number }) => {
+    const side = Math.sign(moveX);
     const held = runs.get(slot);
-    if (held?.side === side) return held;
-    const run = { side, isFlipped: isHeadDown(down) };
+    if (held?.side === side) {
+      held.slackSince = null;
+      return held;
+    }
+    if (held && Math.abs(moveX) < FIRM_TURN) {
+      held.slackSince ??= at.seconds;
+      if (at.seconds - held.slackSince < SLACK_SECONDS) return held;
+    }
+    runs.delete(slot);
+    if (side === 0) return null;
+    const run: HeldRun = { side, isFlipped: isHeadDown(at.down), slackSince: null };
     runs.set(slot, run);
     return run;
   };
 
   return {
-    steer: (steering, inputs, bodies) => {
+    steer: (steering, inputs, { bodies, seconds }) => {
       if (steering === "ground") {
         runs.clear();
         return inputs;
       }
       return inputs.map((input, slot) => {
-        const side = Math.sign(input.moveX);
         const body = bodies.find((one) => one.slot === slot);
-        // Let go, or waiting to come back: the next run reads the screen anew.
-        if (side === 0 || !body) {
+        // Waiting to come back: the next run reads the screen anew.
+        if (!body) {
           runs.delete(slot);
           return input;
         }
-        return runOf(slot, side, body.down).isFlipped ? { ...input, moveX: -input.moveX } : input;
+        const run = runOf(slot, input.moveX, { down: body.down, seconds });
+        return run?.isFlipped && input.moveX !== 0 ? { ...input, moveX: -input.moveX } : input;
       });
     },
   };

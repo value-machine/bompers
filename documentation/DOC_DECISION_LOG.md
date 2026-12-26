@@ -27,7 +27,7 @@ Gravity with a direction, for levels with several planets. First lap: the ground
 | D13 | close to the ground | closed | a planet's own pull wins on its ground; the others come in over 80 units | loop-build | refines D2: summed all the way down, a neighbour tilted the pull by up to 25 degrees and half of the crater rims could not be walked out of |
 | D14 | where pulls cancel | closed | 5 % of gravity is left, toward a planet | loop-build | a still blob at the weakest spot lands within 2 s |
 | D15 | steering in the air | closed | as strong as the pull there | loop-build | at full strength, holding right could circle for 19 s; now 10 s at most, 4.4 s without steering |
-| D16 | the control setting, built | closed | a "Planet controls" row below the volumes, in the lobby and the pause menu; the match translates the players' left / right before the sim | loop-build | the sim, computers and recorded rounds know no setting. Letting go, coming back after a knockout or switching the setting reads the screen anew; exactly on a planet's side a run goes along the ground |
+| D16 | the control setting, built | closed | a "Planet controls" row below the volumes, in the lobby and the pause menu; the match translates the players' left / right before the sim | loop-build | the sim, computers and recorded rounds know no setting. Letting go, coming back after a knockout or switching the setting reads the screen anew; exactly on a planet's side a run goes along the ground. A stick slack for under 0.08 s, or less than half way over, is a wobble and keeps the run; in the air the run keeps its way round while down turns |
 
 ## duel-restart — claude/duel-restart
 
