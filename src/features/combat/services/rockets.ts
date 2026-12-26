@@ -1,4 +1,5 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
+import { downAt } from "@/shared/utils/localDown";
 import { isSolidAt } from "@/features/arena/api/arenaApi";
 import { hurtBox, hurtCenter, weaponAim, type PlayerState } from "@/features/player/api/playerApi";
 import { helmetPoint, rectContains } from "@/features/combat/services/combatGeometry";
@@ -9,7 +10,8 @@ import type { RocketKind, RocketState } from "@/features/combat/types/combat.typ
 
 /**
  * Rockets (every kind, homing-missiles D1): leave the helmet along the weapon aim (`weaponAim`) at their kind's
- * speed, fly straight (a homing missile first steers, § Homing guidance below), and explode on
+ * speed, fly straight (a homing missile first steers, § Homing guidance below; planets bend the
+ * path, `bendToPull`), and explode on
  * the first contact with terrain, another player or the edge of `ctx.bounds` (the match's kill
  * zone, far outside the level bounds except at the bottom), or at their kind's lifetime. Motion
  * is swept in sub-steps of at most half a terrain cell, so no speed tunnels through a one-cell
@@ -88,6 +90,7 @@ export function stepRockets(ctx: CombatContext, dt: number): void {
   const flying: RocketState[] = [];
   for (const rocket of ctx.combat.rockets) {
     steerHoming(ctx, rocket, dt);
+    bendToPull(ctx, rocket, dt);
     const contact = sweepRocket(ctx, rocket, dt);
     rocket.age += dt;
     const flight = flightTunables(ctx.tunables, rocket.kind);
@@ -108,11 +111,30 @@ export function stepRockets(ctx: CombatContext, dt: number): void {
   ctx.combat.rockets = flying;
 }
 
+/**
+ * Planets bend a rocket's path a little (owner, planet-gravity D4): the pull turns it, its speed
+ * stays its kind's. A missile on a target steers for itself. Without gravity sources it flies
+ * straight.
+ */
+function bendToPull(ctx: CombatContext, rocket: RocketState, dt: number): void {
+  const { world, combat } = ctx.tunables;
+  if (!world.sources?.length || rocket.targetId !== null) return;
+  const down = downAt(world, rocket);
+  const { speed } = flightTunables(ctx.tunables, rocket.kind);
+  const turn = (combat.rocket.planetBend * (down.strength / world.gravity) * dt) / speed;
+  const x = rocket.dirX + down.x * turn;
+  const y = rocket.dirY + down.y * turn;
+  const length = Math.hypot(x, y);
+  rocket.dirX = x / length;
+  rocket.dirY = y / length;
+}
+
 /** Recoil: pushes the shooter opposite the shot; an upward kick leaves the ground. */
 function kickShooter(shooter: PlayerState, aim: Vec2, recoil: number): void {
   shooter.vx -= aim.x * recoil;
   shooter.vy -= aim.y * recoil;
-  if (aim.y > 0) shooter.grounded = false;
+  const { down } = shooter;
+  if (aim.x * down.x + aim.y * down.y > 0) shooter.grounded = false;
 }
 
 /*

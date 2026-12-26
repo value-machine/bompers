@@ -10,11 +10,12 @@ import {
 } from "@/shared/utils/contactShadowLayer";
 import { drawInkHeart } from "@/shared/services/heartRenderer";
 import { inkColor } from "@/shared/utils/debugInk";
-import { isUpright } from "@/shared/utils/localDown";
+import { downAt, isUpright } from "@/shared/utils/localDown";
 import { syncDisplayById } from "@/shared/utils/displaySync";
 import { capCarry, flyOffAlpha, flyOffPose } from "@/shared/utils/flyOff";
 import { DESIGN_SCALE, outlineWidth } from "@/shared/utils/outlineWidth";
-import { surfaceBelow, type TerrainGrid } from "@/features/arena/api/arenaApi";
+import type { TerrainGrid } from "@/features/arena/api/arenaApi";
+import { gapBelow } from "@/features/turned-terrain/api/turnedTerrainApi";
 import { bodyCenter, type PlayerState } from "@/features/player/api/playerApi";
 import type { CombatState, RocketState } from "@/features/combat/types/combat.types";
 
@@ -510,8 +511,9 @@ function syncShadows(view: CombatView, frame: CombatFrame): void {
       x: rocket.x,
       y: rocket.y,
       width: ROCKET_LENGTH,
+      down: downAt(frame.world, rocket),
     })),
-    groundBelow: (span) => surfaceBelow(frame.terrain, span),
+    gapBelow: (from) => gapBelow(frame.terrain, from),
   });
 }
 
@@ -525,6 +527,8 @@ export interface CombatFrame {
   hurt: Pick<GameTunables["feel"]["hurt"], "barPopSeconds" | "chunkSeconds" | "lowHealth">;
   /** Terrain the contact shadows fall on. */
   terrain: TerrainGrid;
+  /** Where down is (`downAt`). */
+  world: GameTunables["world"];
   /** Camera zoom (screen px per world unit) for the outline width clamp. */
   zoom: number;
   /**

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Falling bombs of the survival round (bomb-survival-level): in waves, bombs drop from above the level bounds, fall with the match gravity and go off when they touch terrain or a blob. This feature only moves them and reports detonations; the match turns each detonation into combat's blast (`explode`, no owner, source `bomb`), so craters, pushes, hits and the explosion juice are the rocket's. The lives and the round end are the `survival` feature.
+Falling bombs of the survival round (bomb-survival-level): in waves, bombs drop from above the level bounds, fall toward the down of the place they are at (`fallStep`; around planets, onto one) and go off when they touch terrain or a blob. This feature only moves them and reports detonations; the match turns each detonation into combat's blast (`explode`, no owner, source `bomb`), so craters, pushes, hits and the explosion juice are the rocket's. The lives and the round end are the `survival` feature.
 
 ## Structure
 
@@ -16,7 +16,7 @@ Falling bombs of the survival round (bomb-survival-level): in waves, bombs drop 
 ## Dependencies
 
 - `arena` (`rectHitsSolid`, `surfaceBelow`), `collectibles` (`firstToucher`, the one touch test drops share), `player` (`PlayerState`) through their `api/` files; the touch box is `squareAround` (`@/shared/utils/shapeGeometry`).
-- Shared: `gameTunables` (`bombs`, `world`), `dropMotion` (`fallSpeed`, `tickDropTimer`), `seededRandom` (`nextRandom`), `gamePalette` (`bomb`), `outlineWidth`, `displaySync`.
+- Shared: `gameTunables` (`bombs`, `world`), `dropMotion` (`fallStep`, `tickDropTimer`), `seededRandom` (`nextRandom`), `gamePalette` (`bomb`), `outlineWidth`, `displaySync`.
 - Used by `match` (sim step 3i `stepBombBlasts`, render layer above the crates and under the players).
 
 ## Decisions

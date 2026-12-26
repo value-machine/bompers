@@ -22,7 +22,7 @@ export interface RiderBody {
   y: number;
   width: number;
   height: number;
-  /** Which way its feet point; left out = straight down (crates, balls). */
+  /** Which way its feet point; left out = straight down. */
   down?: Vec2;
 }
 

@@ -73,6 +73,7 @@ const dropCrate = (state: GameState, x: number): void => {
     itemId: "torch",
     x,
     y: 320,
+    down: { x: 0, y: 1, strength: 1400 },
     vy: 0,
     grounded: true,
     ageSeconds: 1,

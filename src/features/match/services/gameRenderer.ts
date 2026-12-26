@@ -538,6 +538,7 @@ function syncRoundLayers(renderer: GameRenderer, state: GameState, frame: LayerF
     bombs: state.bombs?.list ?? [],
     size: state.tunables.bombs.size,
     terrain: state.arena.terrain,
+    world: state.tunables.world,
     zoom,
     timeSeconds: state.timeSeconds,
     reducedMotion: prefersReducedMotion(),
@@ -607,6 +608,7 @@ function syncWorldLayers(renderer: GameRenderer, state: GameState, frame: LayerF
   syncPhysicsObjectsView(renderer.physicsObjects, {
     state: state.physicsObjects,
     terrain: state.arena.terrain,
+    world: state.tunables.world,
     timeSeconds: state.timeSeconds,
     nowMs,
     zoom,
@@ -627,6 +629,7 @@ function syncWorldLayers(renderer: GameRenderer, state: GameState, frame: LayerF
     maxHealth: state.tunables.combat.maxHealth,
     hurt: state.tunables.feel.hurt,
     terrain: state.arena.terrain,
+    world: state.tunables.world,
     zoom,
     knockoutHeads: knockoutHeadPoints(renderer.knockout),
   });

@@ -118,6 +118,13 @@ function roll(object: PhysicsObject, normal: Vec2, step: MotionStep): void {
   object.angle += (along / object.radius) * step.dt;
 }
 
+/** Around planets the air slows a ball a little, or a hard hit could keep it circling one. */
+function slowInSpace(object: PhysicsObject, { tunables, dt }: MotionStep): void {
+  const keep = 1 - tunables.physicsObjects.planetAirDrag * dt;
+  object.vx *= keep;
+  object.vy *= keep;
+}
+
 /** What one step of motion did: the hardest impact (units / s) and whether it ended in solid. */
 export interface MotionResult {
   impact: number;
@@ -134,6 +141,7 @@ export function stepObjectMotion(object: PhysicsObject, step: MotionStep): Motio
   const down = downAt(tunables.world, object);
   object.vx += down.x * down.strength * dt;
   object.vy += down.y * down.strength * dt;
+  if (tunables.world.sources?.length) slowInSpace(object, step);
   capSpeed(object, tunables.physicsObjects.maxSpeed);
   const { impact, ground, free } = moveThrough(object, step);
   // Touching ground this step already says grounded; only otherwise probe just below.

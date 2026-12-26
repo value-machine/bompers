@@ -9,7 +9,10 @@ import {
   type ContactShadowLayer,
 } from "@/shared/utils/contactShadowLayer";
 import type { BallBodySpec } from "@/shared/types/physicsBody.types";
-import { surfaceBelow, type TerrainGrid } from "@/features/arena/api/arenaApi";
+import type { GameTunables } from "@/shared/types/gameTunables.types";
+import { downAt } from "@/shared/utils/localDown";
+import type { TerrainGrid } from "@/features/arena/api/arenaApi";
+import { gapBelow } from "@/features/turned-terrain/api/turnedTerrainApi";
 import type {
   ObjectMoment,
   PhysicsObject,
@@ -50,6 +53,8 @@ export interface PhysicsObjectsView {
 export interface PhysicsObjectsFrame {
   state: PhysicsObjectsState;
   terrain: TerrainGrid;
+  /** Where down is (`downAt`). */
+  world: GameTunables["world"];
   timeSeconds: number;
   nowMs: number;
   zoom: number;
@@ -174,6 +179,13 @@ function drawRings(g: Graphics, frame: PhysicsObjectsFrame): void {
 const isBall = (object: PhysicsObject): object is Ball =>
   object.goneUntil === null && object.body.shape === "ball";
 
+/** The ball's lowest point and the way it falls from there. */
+function lowestPoint(object: PhysicsObject, world: GameTunables["world"]) {
+  const down = downAt(world, object);
+  const { x, y, radius } = object;
+  return { x: x + down.x * radius, y: y + down.y * radius, down };
+}
+
 export function syncPhysicsObjectsView(view: PhysicsObjectsView, frame: PhysicsObjectsFrame): void {
   const inPlay = frame.state.objects.filter(isBall);
   // A ball is a round body beside the blobs: the character width, as blobs and terrain have.
@@ -189,11 +201,10 @@ export function syncPhysicsObjectsView(view: PhysicsObjectsView, frame: PhysicsO
       .filter((object) => !object.grounded)
       .map((object) => ({
         key: object.id,
-        x: object.x,
-        y: object.y + object.radius,
+        ...lowestPoint(object, frame.world),
         width: object.radius * 2,
       })),
-    groundBelow: (span) => surfaceBelow(frame.terrain, span),
+    gapBelow: (from) => gapBelow(frame.terrain, from),
   });
   const g = view.overlay;
   g.clear();

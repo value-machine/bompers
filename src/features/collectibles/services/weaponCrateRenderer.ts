@@ -5,7 +5,9 @@ import { weaponTubeMark } from "@/shared/utils/weaponTube";
 import { WEAPON_CRATE_SHAPE } from "@/shared/utils/weaponCrate";
 import { syncContactShadows, type ContactShadowLayer } from "@/shared/utils/contactShadowLayer";
 import { syncDisplayById } from "@/shared/utils/displaySync";
-import { surfaceBelow, type TerrainGrid } from "@/features/arena/api/arenaApi";
+import { bodyTurn } from "@/shared/utils/localDown";
+import type { TerrainGrid } from "@/features/arena/api/arenaApi";
+import { gapBelow } from "@/features/turned-terrain/api/turnedTerrainApi";
 import type { WeaponCrate } from "@/features/collectibles/types/collectibles.types";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { blendPose, easeOutQuad, popInScale, springBackPose } from "@/shared/utils/easing";
@@ -108,6 +110,7 @@ function drawCrateSprite(look: CrateLook): CrateSprite {
 function placeCrate(sprite: CrateSprite, crate: WeaponCrate, frame: CrateFrame): void {
   const { feel, size } = frame;
   sprite.position.set(crate.x, crate.y);
+  sprite.rotation = bodyTurn(crate.down);
   const stretch = Math.min(1, crate.vy / feel.fallStretch.fullSpeed);
   const pose = crate.grounded
     ? springBackPose(feel.settle, crate.groundedSeconds / feel.settle.seconds)
@@ -137,7 +140,13 @@ export function syncCrateLayers(layers: CrateLayers, frame: CrateFrame): void {
   syncContactShadows(layers.shadows, {
     casters: crates
       .filter((crate) => !crate.grounded)
-      .map((crate) => ({ key: `c${crate.id}`, x: crate.x, y: crate.y, width: size })),
-    groundBelow: (span) => surfaceBelow(frame.terrain, span),
+      .map((crate) => ({
+        key: `c${crate.id}`,
+        x: crate.x,
+        y: crate.y,
+        width: size,
+        down: crate.down,
+      })),
+    gapBelow: (from) => gapBelow(frame.terrain, from),
   });
 }

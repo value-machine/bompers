@@ -263,6 +263,17 @@ const readGravitySources = (items: readonly RoleElement[], log: LevelIssueLog): 
     return [{ x: shape.cx, y: shape.cy, radius: shape.r, pull: readPull(item, log) }];
   });
 
+/** W27: karts only drive where down is down the page, so a level with planets leaves them out. */
+function withoutKarts(objects: LevelObject[], log: LevelIssueLog): LevelObject[] {
+  const kept = objects.filter(({ kind }) => kind !== "kart");
+  const left = objects.length - kept.length;
+  if (left > 0) {
+    const what = left === 1 ? "1 kart" : `${left} karts`;
+    addWarning(log, "W27", `${what} left out: karts can't drive on planets (gravity circles).`);
+  }
+  return kept;
+}
+
 const readCollectibles = (items: readonly RoleElement[], ctx: PointContext): LevelCollectible[] =>
   ofRole(items, "collectible").flatMap((item) => {
     const at = placedPoint(item, ctx);
@@ -328,8 +339,9 @@ function readContent(args: ContentArgs): LevelContent {
   const drops = readDrops(items, ctx);
   const collectibles = readCollectibles(items, ctx);
   const movers = readMovers(args, { items, terrain: terrainRead, spawns, bounds });
-  const { objects } = terrainRead;
   const gravitySources = readGravitySources(items, log);
+  const hasPlanets = gravitySources.length > 0;
+  const objects = hasPlanets ? withoutKarts(terrainRead.objects, log) : terrainRead.objects;
   return {
     terrain,
     spawns,
@@ -338,7 +350,7 @@ function readContent(args: ContentArgs): LevelContent {
     bounds,
     ...(movers.length > 0 && { movers }),
     ...(objects.length > 0 && { objects }),
-    ...(gravitySources.length > 0 && { gravitySources }),
+    ...(hasPlanets && { gravitySources }),
   };
 }
 

@@ -1,5 +1,6 @@
 import type { Rect, Vec2 } from "@/shared/types/gameGeometry.types";
 import type { RoundBodySpec } from "@/shared/types/physicsBody.types";
+import { downAt } from "@/shared/utils/localDown";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { boxShapeVersion, type TerrainGrid } from "@/features/arena/api/arenaApi";
 import type { FireState } from "@/features/fire/api/fireApi";
@@ -250,12 +251,13 @@ function moveAll(
     else settle(object, { terrain, dt });
     const strength = bounceStrength(impact, tunables);
     if (strength === null || now - lastBounceAt(state, object) < BOUNCE_GAP_SECONDS) continue;
+    const down = downAt(tunables.world, object);
     addMoment(state, object, {
       kind: "bounce",
       soundId: object.body.bounceSound,
       strength,
       atSeconds: now,
-      at: { x: object.x, y: object.y + object.radius },
+      at: { x: object.x + down.x * object.radius, y: object.y + down.y * object.radius },
     });
   }
   return stuck;

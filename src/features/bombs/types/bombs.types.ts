@@ -3,7 +3,7 @@ export interface Bomb {
   id: number;
   x: number;
   y: number;
-  /** Fall speed, units / s (down is positive). */
+  /** Fall speed, units / s, toward the down of the place it is at. */
   vy: number;
   /** Sim time it appeared (render: the fuse spark phase). */
   spawnedAt: number;

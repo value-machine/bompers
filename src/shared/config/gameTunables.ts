@@ -65,6 +65,7 @@ export const DEFAULT_GAME_TUNABLES: GameTunables = {
     intervalSeconds: 6,
     maxActive: 2,
     dropHeight: 600,
+    planetDropHeight: 200,
     size: 22,
     diveRefill: { respawnSeconds: 2.5, size: 30 },
     health: { respawnSeconds: 12, size: 30, heal: 1 },
@@ -148,6 +149,7 @@ export const DEFAULT_GAME_TUNABLES: GameTunables = {
     bounceSoundMinSpeed: 120,
     bounceSoundFullSpeed: 700,
     frozenDrag: 0.05,
+    planetAirDrag: 0.3,
     maxSpeed: 1600,
     divePush: 500,
   },
@@ -281,6 +283,8 @@ export const DEFAULT_GAME_TUNABLES: GameTunables = {
       fireCooldown: 0.4,
       muzzleOffset: 6,
       maxLifetime: 4,
+      // The number the owner played (planet-gravity D4): the path bends, the speed stays.
+      planetBend: 1150,
       // A kick opposite the aim on every shot: a hop when firing down, a push back when firing
       // level (strongest in the air; ground decel soaks most of it).
       recoil: 200,

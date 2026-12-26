@@ -46,7 +46,7 @@ const orbWishes = (view: BotView): Wish[] =>
     ? []
     : view.collectibles.orbs.map((orb) => ({
         key: `orb:${orb.id}`,
-        at: { x: orb.x, y: orb.restY },
+        at: orb.rest,
         touch: true,
         worth: WORTH.orb,
       }));

@@ -845,6 +845,17 @@ describe("parseLevelFile — gravity sources (planet-gravity)", () => {
     expect(def.gravitySources?.[0]?.pull).toBe(1);
   });
 
+  it("should leave karts out and say so when the level has planets", () => {
+    const kart =
+      '<rect data-role="object" data-kind="kart" x="428" y="338" width="64" height="32" /></svg>';
+    const text = readRepoFile("public/level-kit/v2/planet-test-level.html");
+    const { level: def, warnings } = okLevel(parseLevelFile(text.replace("</svg>", kart)));
+    expect(warnings).toEqual([
+      { code: "W27", message: "1 kart left out: karts can't drive on planets (gravity circles)." },
+    ]);
+    expect(def.objects?.map(({ kind }) => kind)).toEqual(["ball", "ball"]);
+  });
+
   it("should leave out a source without a radius and say so when r is missing", () => {
     const text = readRepoFile("public/level-kit/v2/planet-test-level.html").replace(
       '<circle data-role="gravity" cx="460" cy="570" r="200"',

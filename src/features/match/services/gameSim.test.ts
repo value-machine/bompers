@@ -1,5 +1,11 @@
 import { createScreenSteering } from "@/features/planet-steering/api/planetSteeringApi";
 import type { PlayerInput } from "@/shared/types/gameInput.types";
+import { createBombsState, stepBombs } from "@/features/bombs/api/bombsApi";
+import {
+  createCollectiblesState,
+  stepWeaponCrates,
+} from "@/features/collectibles/api/collectiblesApi";
+import { stepPhysicsObjects } from "@/features/physics-objects/api/physicsObjectsApi";
 import { clearCrater } from "@/features/arena/api/arenaApi";
 import { EMPTY_PLAYER_INPUT } from "@/shared/utils/gameInputMapping";
 import { matchMusicOf } from "@/features/match/services/matchSound";
@@ -2547,6 +2553,154 @@ describe("a level with planets (planet-gravity)", () => {
     expect(downAt(game.tunables.world, { x: 800, y: 460 }).strength).toBeLessThan(100);
     step(120 * 3);
     expect(blob.grounded).toBe(true);
+  });
+
+  /** The planet a point is nearest to, and how far above its surface it is. */
+  const nearestTo = (at: { x: number; y: number }) => {
+    const gaps = sources.map((s) => Math.hypot(at.x - s.x, at.y - s.y) - s.radius);
+    const gap = Math.min(...gaps);
+    return { index: gaps.indexOf(gap), gap };
+  };
+  /** A fresh game whose players stay out of the way of what falls. */
+  const emptySky = () => {
+    const game = createGameState({ level: planets, tunables: DEFAULT_GAME_TUNABLES });
+    stepGame(game, [nobody], dt);
+    game.players.length = 0;
+    return game;
+  };
+
+  it("should land every crate standing on a planet, wherever it is dropped", () => {
+    const landedOn = new Set<number>();
+    for (let x = 40; x < 1600; x += 120) {
+      for (let y = 40; y < 1000; y += 120) {
+        if (nearestTo({ x, y }).gap < 40) continue;
+        const { arena, killZone, tunables } = emptySky();
+        const { crates } = createCollectiblesState(tunables);
+        crates.dropTimer = 0;
+        const step = { crates, drops: [{ at: { x, y } }], players: [], terrain: arena.terrain };
+        for (let i = 0; i < 240; i += 1) {
+          stepWeaponCrates({ ...step, bounds: killZone, tunables, dt, bursts: [] });
+        }
+        const crate = crates.list[0]!;
+        expect(crate.grounded).toBe(true);
+        const { index, gap } = nearestTo(crate);
+        landedOn.add(index);
+        expect(Math.abs(gap)).toBeLessThan(3);
+        const { x: cx, y: cy, radius } = sources[index]!;
+        const inward = ((cx - crate.x) * crate.down.x + (cy - crate.y) * crate.down.y) / radius;
+        expect(inward).toBeGreaterThan(0.99);
+      }
+    }
+    expect(landedOn.size).toBe(3);
+  });
+
+  it("should let a crate fall on when its ground is blasted away, and hand it to who touches it", () => {
+    const { game, blob, step } = standOn(0, 90);
+    const { crates } = game.collectibles;
+    const at = { x: 460, y: 570 + 260 };
+    crates.dropTimer = 1e6;
+    const down = downAt(game.tunables.world, at);
+    const falling = { id: 50, itemId: "torch" as const, ...at, down, vy: 0, grounded: false };
+    crates.list = [{ ...falling, ageSeconds: 0, groundedSeconds: 0 }];
+    placePlayer(blob, { x: 460, y: 369 }, { x: 0, y: 1, strength: 1400 });
+    step(60);
+    const crate = crates.list[0]!;
+    expect(crate.grounded).toBe(true);
+    const height = crate.y;
+    clearCrater(game.arena.terrain, { x: 460, y: 770, reach: 46, shape: "round" });
+    step(60);
+    expect(crate.grounded).toBe(true);
+    expect(crate.y).toBeLessThan(height - 20);
+    placePlayer(blob, { x: crate.x, y: crate.y }, crate.down);
+    step(2);
+    expect(crates.list).toEqual([]);
+    expect(game.combat.fighters.get(blob.id)?.weapon?.itemId).toBe("torch");
+  });
+
+  it("should drop every point orb from outside the planet straight onto its point", () => {
+    const game = emptySky();
+    const points = planets.collectibles.map(({ at }) => at);
+    const reached = new Set<string>();
+    for (let i = 0; i < 120 * 60; i += 1) {
+      stepGame(game, [], dt);
+      // Each orb that reached its point makes room for the next.
+      game.collectibles.orbs = game.collectibles.orbs.filter((orb) => {
+        if (orb.restSeconds > 0) reached.add(`${orb.x},${orb.y}`);
+        return orb.restSeconds === 0;
+      });
+    }
+    expect([...reached].sort()).toEqual(points.map(({ x, y }) => `${x},${y}`).sort());
+  });
+
+  const stepObjects = (game: ReturnType<typeof emptySky>): void => {
+    const { arena, tunables, killZone, fire, ice, blobFire } = game;
+    stepPhysicsObjects(game.physicsObjects, {
+      ...{ terrain: arena.terrain, tunables, killZone, fire, ice, blobFire, dt },
+      ...{ players: [], blasts: [], isDiving: () => false, now: game.timeSeconds },
+    });
+  };
+
+  it("should bring a hard-hit ball to rest on a planet instead of circling it", () => {
+    const game = emptySky();
+    const proto = game.physicsObjects.objects[0]!;
+    for (let k = 0; k < 24; k += 1) {
+      const planet = sources[k % 3]!;
+      const [out, way] = [k * 2.399, k * 1.13];
+      const height = planet.radius + 40 + (k % 5) * 30;
+      const ball = {
+        ...proto,
+        x: planet.x + Math.cos(out) * height,
+        y: planet.y + Math.sin(out) * height,
+        vx: Math.cos(way) * 1300,
+        vy: Math.sin(way) * 1300,
+      };
+      game.physicsObjects.objects = [ball];
+      let onGround = 0;
+      for (let i = 0; i < 120 * 20 && onGround < 60; i += 1) {
+        stepObjects(game);
+        onGround = ball.grounded ? onGround + 1 : 0;
+      }
+      expect(onGround).toBe(60);
+      expect(game.physicsObjects.moments.some(({ kind }) => kind === "pop")).toBe(false);
+    }
+  });
+
+  it("should bend a rocket toward a planet at its own speed, and end every rocket", () => {
+    const { game, blob, step } = standOn(0, -90);
+    const armed = () => {
+      game.combat.fighters.get(blob.id)!.weapon = { itemId: "rocket-launcher", ammo: 6 };
+    };
+    armed();
+    step(1, { aimX: 1, fire: true });
+    const [rocket] = game.combat.rockets;
+    const from = { x: rocket!.x, y: rocket!.y };
+    step(12);
+    // Shot level over the top: it dips toward the planet, a little.
+    expect(rocket!.dirY).toBeGreaterThan(0.05);
+    expect(rocket!.dirY).toBeLessThan(0.3);
+    const flown = Math.hypot(rocket!.x - from.x, rocket!.y - from.y);
+    expect(flown).toBeGreaterThan(DEFAULT_GAME_TUNABLES.combat.rocket.speed * 12 * dt * 0.99);
+    for (let i = 0; i < 24; i += 1) {
+      armed();
+      step(1, { aimX: Math.cos(i), aimY: Math.sin(i), fire: true });
+      step(60);
+    }
+    step(120 * (DEFAULT_GAME_TUNABLES.combat.rocket.maxLifetime + 0.1));
+    expect(game.combat.rockets).toEqual([]);
+  });
+
+  it("should set every falling bomb off on a planet when a planet level is a survival round", () => {
+    const { arena, killZone, tunables } = emptySky();
+    const bombs = createBombsState(5);
+    let gone = 0;
+    for (let i = 0; i < 120 * 30; i += 1) {
+      const step = { bombs, bounds: planets.bounds, killZone, terrain: arena.terrain, players: [] };
+      const went = stepBombs({ ...step, tunables, timeSeconds: i * dt, dt });
+      for (const { at } of went) expect(nearestTo(at).gap).toBeLessThan(25);
+      gone += went.length;
+    }
+    expect(gone).toBeGreaterThan(5);
+    expect(bombs.nextId - 1 - gone).toBe(bombs.list.length);
   });
 
   it("should hit a rival beside you on the round ground when headbutting on any side of a planet", () => {

@@ -239,6 +239,7 @@ The importer produces **errors** (level rejected, readable message naming the el
 | W24 | `data-theme` names no theme the game knows. | The default theme (`meadow`). |
 | W25 | `data-mode` names no round rule the game knows. | `versus`. |
 | W26 | `data-pull` is not a number above 0. | `1`. |
+| W27 | A `kart` object on a level with `gravity` circles. | Kart left out: karts can't drive on planets. |
 
 The preview kit runs a subset of these checks in the browser and lists them under the legend.
 
@@ -320,7 +321,11 @@ A `<circle data-role="gravity" cx cy r data-pull>` pulls bodies toward its centr
 - **Down is each body's own:** a blob stands, runs, jumps, slides and crouches toward the sum of the pulls where it is. Right on the stick is clockwise along the ground (owner, D1). Aim stays a direction on the screen.
 - **Kill zone:** the bottom of `bounds` is free space too, like the sides and top; the kill lines lie far out on all four sides.
 - **Spawns** may lie on any side of a planet; a spawn counts as over ground when something solid lies along its own down.
-- **What follows the pull:** blobs (rolling, headbutting and knocked out too), balls. Weapon crates, point orbs, bombs, rockets and debris still move down the page or straight; they follow in a later lap. Until then leave crates (`data-weapons="none"`) and `point-orb`s out of a planet level. Karts are not made for planets.
+- **What follows the pull:** blobs (rolling, headbutting and knocked out too), balls, weapon crates, point orbs and bombs. Goo, loose helmets and debris still fall down the page; they follow in a later lap.
+- **Drops** (crates, bombs) keep no sideways speed: they fall straight toward the down of the place they are at, so they always come down on a planet, never circle and never hang between two. A crate lands on the planet that pulls hardest where its `drop` point is; give every planet a drop point 100–250 above its surface. Point orbs come in from 200 out along their point's own down and stop on it.
+- **Balls** fly freely and are slowed a little (`physicsObjects.planetAirDrag`), so even the hardest hit ends on the ground.
+- **Rockets** keep their speed and bend toward the pull (owner, D4; `combat.rocket.planetBend`); a homing missile on a target steers for itself. Every rocket still ends after its lifetime.
+- **Karts** are left out with W27: they only drive where down is down the page.
 - **Computers** cannot be picked with such a level.
 - **Engine mapping:** `LevelDefinition.gravitySources[]` = `{ x, y, radius, pull }`; the match puts them into `tunables.world.sources`, and `downAt` (`src/shared/utils/localDown.ts`) is the one reader.
 

@@ -2,7 +2,10 @@ import { Container, Graphics } from "pixi.js";
 import { GAME_PALETTE } from "@/shared/config/gamePalette";
 import { syncDisplayById } from "@/shared/utils/displaySync";
 import { outlineWidth } from "@/shared/utils/outlineWidth";
-import { surfaceBelow, type TerrainGrid } from "@/features/arena/api/arenaApi";
+import type { GameTunables } from "@/shared/types/gameTunables.types";
+import { bodyTurn, downAt, fromBody } from "@/shared/utils/localDown";
+import type { TerrainGrid } from "@/features/arena/api/arenaApi";
+import { gapBelow } from "@/features/turned-terrain/api/turnedTerrainApi";
 import type { Bomb } from "@/features/bombs/types/bombs.types";
 
 /**
@@ -23,6 +26,8 @@ export interface BombsFrame {
   /** Bomb touch box, world units (`bombs.size`). */
   size: number;
   terrain: TerrainGrid;
+  /** Where down is (`downAt`). */
+  world: GameTunables["world"];
   zoom: number;
   timeSeconds: number;
   reducedMotion: boolean;
@@ -71,6 +76,7 @@ function drawBomb(size: number, width: number): BombSprite {
 
 function placeBomb(sprite: BombSprite, bomb: Bomb, frame: BombsFrame): void {
   sprite.position.set(bomb.x, bomb.y);
+  sprite.rotation = bodyTurn(downAt(frame.world, bomb));
   const hot = !frame.reducedMotion && Math.floor(frame.timeSeconds * SPARK_HZ) % 2 === 0;
   sprite.spark.tint = hot ? GAME_PALETTE.bomb.sparkHot : GAME_PALETTE.bomb.spark;
 }
@@ -78,23 +84,23 @@ function placeBomb(sprite: BombSprite, bomb: Bomb, frame: BombsFrame): void {
 /** One dashed ellipse on the ground below a bomb, shrinking as the bomb gets close. */
 function drawRing(rings: Graphics, bomb: Bomb, frame: BombsFrame & { width: number }): void {
   const half = frame.size / 2;
-  const ground = surfaceBelow(frame.terrain, {
-    x: bomb.x - 1,
-    y: bomb.y + half,
-    w: 2,
-    range: RING_FAR * 4,
-  });
-  if (ground === null) return;
-  const near = 1 - Math.min(1, (ground - bomb.y - half) / RING_FAR);
+  const down = downAt(frame.world, bomb);
+  const at = { x: bomb.x + down.x * half, y: bomb.y + down.y * half };
+  const gap = gapBelow(frame.terrain, { at, down, width: 2, range: RING_FAR * 4 });
+  if (gap === null) return;
+  const near = 1 - Math.min(1, gap / RING_FAR);
   const rx = half + (half * RING_WIDE - half) * (1 - near) + half * 0.4;
   const ry = rx * RING_FLATTEN;
+  /** A point of the ring at `turn`, lying along the ground. */
+  const rim = (turn: number): [number, number] => {
+    const v = fromBody(down, { x: rx * Math.cos(turn), y: gap + ry * Math.sin(turn) });
+    return [at.x + v.x, at.y + v.y];
+  };
   for (let i = 0; i < RING_DASHES; i += 1) {
     const from = (i / RING_DASHES) * Math.PI * 2;
     const to = from + (Math.PI / RING_DASHES) * 1.1;
-    rings.moveTo(bomb.x + rx * Math.cos(from), ground + ry * Math.sin(from));
-    for (let a = from; a <= to; a += 0.08) {
-      rings.lineTo(bomb.x + rx * Math.cos(a), ground + ry * Math.sin(a));
-    }
+    rings.moveTo(...rim(from));
+    for (let a = from; a <= to; a += 0.08) rings.lineTo(...rim(a));
   }
   rings.stroke({ width: frame.width * 1.5, color: GAME_PALETTE.bomb.ring, cap: "round" });
 }

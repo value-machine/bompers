@@ -101,6 +101,8 @@ export interface GameTunables {
     maxActive: number;
     /** An orb appears this far above its point and falls onto it, world units. */
     dropHeight: number;
+    /** The same near planets: shorter, so an orb does not start inside the next planet. */
+    planetDropHeight: number;
     /** Touch box (square), world units. */
     size: number;
     /**
@@ -259,6 +261,8 @@ export interface GameTunables {
     bounceSoundFullSpeed: number;
     /** Rolling speed lost per second while frozen (sliding like ice), as a fraction. */
     frozenDrag: number;
+    /** Air drag on a ball around planets, share of its speed per second (none elsewhere). */
+    planetAirDrag: number;
     /** Speed cap, units / s, so a stack of pushes cannot fling a ball through the map. */
     maxSpeed: number;
     /** Extra push (units / s) a ball takes from a diving blob, on top of the bump. */
@@ -475,7 +479,7 @@ export interface GameTunables {
     /** Damage multiplier while the victim crouches, rounded down (0.5: 2 → 1, 1 → 0). */
     crouchDamageScale: number;
     rocket: {
-      /** Flight speed, units / s (straight line, no gravity). */
+      /** Flight speed, units / s (a straight line; planets bend it, `planetBend`). */
       speed: number;
       /** Collision radius, world units. */
       radius: number;
@@ -487,6 +491,8 @@ export interface GameTunables {
       muzzleOffset: number;
       /** Seconds before a rocket that hit nothing explodes in the air. */
       maxLifetime: number;
+      /** How hard a full pull turns a flying rocket, units / s² (planet-gravity D4). */
+      planetBend: number;
       /** Velocity change on the shooter per shot, opposite the aim, units / s. */
       recoil: number;
       /** Blast power of its explosion, 0–100 (`combat.blast` turns it into push, reach, crater). */

@@ -5,6 +5,7 @@ import { starPoints } from "@/shared/utils/shapeGeometry";
 import { createContactShadowLayer } from "@/shared/utils/contactShadowLayer";
 import { syncDisplayById } from "@/shared/utils/displaySync";
 import { easeOutQuad, popInScale, springBackPose } from "@/shared/utils/easing";
+import { bodyTurn } from "@/shared/utils/localDown";
 import { outlineWidth, type OutlineWidth } from "@/shared/utils/outlineWidth";
 import type { TerrainGrid } from "@/features/arena/api/arenaApi";
 import {
@@ -72,7 +73,9 @@ function placeOrb(sprite: Container, orb: PointOrb, feel: PickupFeel): void {
   const pose = springBackPose(feel.settle, orb.restSeconds / feel.settle.seconds);
   const bobSeconds = Math.max(0, orb.restSeconds - feel.settle.seconds);
   const phase = ((bobSeconds * 1000) / BOB.periodMs) * Math.PI * 2;
-  sprite.position.set(orb.x, orb.y + Math.sin(phase) * BOB.amplitude);
+  const bob = Math.sin(phase) * BOB.amplitude;
+  sprite.position.set(orb.x + orb.down.x * bob, orb.y + orb.down.y * bob);
+  sprite.rotation = bodyTurn(orb.down);
   const pop = popInScale(orb.ageSeconds / feel.popInSeconds);
   sprite.scale.set(pose.sx * pop, pose.sy * pop);
 }
@@ -176,8 +179,9 @@ function placePieces(bits: readonly Graphics[], t: number, size: number): void {
 function placeBurst(sprite: BurstSprite, burst: PickupBurst, args: BurstFrame): void {
   const { itemId, ageSeconds } = burst;
   // A crate's burst comes out of its middle (crates stand on their bottom-centre).
-  const crate = itemId !== "point-orb";
-  sprite.position.set(burst.x, burst.y - (crate ? args.crateSize / 2 : 0));
+  const up = itemId === "point-orb" ? 0 : args.crateSize / 2;
+  sprite.position.set(burst.x - burst.down.x * up, burst.y - burst.down.y * up);
+  sprite.rotation = bodyTurn(burst.down);
   placeRing(sprite.ring, ageSeconds / args.feel.ringSeconds);
   if (itemId === "point-orb")
     placeSparks(sprite.bits, ageSeconds / args.feel.sparkSeconds, args.orbSize);
