@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { isInJuiceWindow } from "@/shared/config/gameJuice";
 import { DEFAULT_GAME_TUNABLES as GAME_TUNABLES } from "@/shared/config/gameTunables";
+import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import { weaponTubeBounds, weaponTubeParts } from "@/shared/utils/weaponTube";
+import { bodyDistanceAt, buildTerrainFromLevel } from "@/features/arena/api/arenaApi";
+import { createFireState, ignite, stepFire } from "@/features/fire/services/fireSim";
+import { roundGroundFlames } from "@/features/fire/services/fireRenderer";
 import {
   FLAME_LOOK,
   clusterFlames,
@@ -212,5 +216,76 @@ describe("pilot flame", () => {
       expect(dx * aim.x + dy * aim.y).toBeGreaterThan(FLAME_LOOK.spray.nozzleReach);
       expect(reach - FLAME_LOOK.pilot.width).toBeGreaterThan(rim);
     }
+  });
+});
+
+/* Flames around planets (planet-gravity D30). */
+const planet = { x: 400, y: 400, radius: 120, pull: 1 };
+const roundTunables = {
+  ...GAME_TUNABLES,
+  world: { ...GAME_TUNABLES.world, sources: [planet] },
+};
+
+/** A cardboard planet, all of its rim lit at once. */
+function burningPlanet() {
+  const terrain = buildTerrainFromLevel({
+    formatVersion: 1,
+    meta: { levelId: "round-fire", title: "Round fire" },
+    settings: { cellSize: 4, gravity: 1 },
+    worldSize: { w: 800, h: 800 },
+    terrain: [
+      {
+        shape: { type: "circle", cx: planet.x, cy: planet.y, r: planet.radius },
+        materialId: "cardboard",
+      },
+    ],
+    spawns: [{ x: 400, y: 260 }],
+    drops: [],
+    collectibles: [],
+    bounds: { x: 0, y: 0, w: 800, h: 800 },
+  });
+  const fire = createFireState(terrain);
+  for (let turn = 0; turn < 360; turn += 1) {
+    const angle = (turn * Math.PI) / 180;
+    const out = planet.radius - 5;
+    const cx = Math.floor((planet.x + Math.cos(angle) * out) / 4);
+    const cy = Math.floor((planet.y + Math.sin(angle) * out) / 4);
+    ignite(fire, terrain, { body: 0, index: cy * terrain.widthCells + cx, time: 0 });
+  }
+  for (let t = 1 / 60; t <= 0.5; t += 1 / 60)
+    stepFire(fire, terrain, { now: t, tunables: roundTunables });
+  const flames = roundGroundFlames({
+    fire: fire.grounds[0]!,
+    body: 0,
+    frame: { terrain, world: roundTunables.world, nowMs: 500, timeSeconds: 0.5, burnSeconds: 7.5 },
+  });
+  return { terrain, flames };
+}
+
+const outOf = ({ x, y }: Vec2): number => Math.hypot(x - planet.x, y - planet.y);
+
+describe("flames on round ground", () => {
+  const { terrain, flames } = burningPlanet();
+
+  it("should root every flame at the surface and point it away from the planet", () => {
+    expect(flames.length).toBeGreaterThan(40);
+    for (const flame of flames) {
+      expect(Math.abs(bodyDistanceAt(terrain, 0, flame))).toBeLessThan(9);
+      // The tip is the point farthest out, about the flame's height above its root.
+      const points = tonguePoints(flame);
+      const outs = points.flatMap((x, i) => (i % 2 ? [] : [outOf({ x, y: points[i + 1]! })]));
+      expect(Math.max(...outs) - outOf(flame)).toBeGreaterThan(flame.height * 0.9);
+    }
+  });
+
+  it("should leave no gap and no heap in the ring of flames when a fire goes all the way round", () => {
+    const angles = flames
+      .map(({ x, y }) => Math.atan2(y - planet.y, x - planet.x))
+      .sort((a, b) => a - b);
+    const gaps = angles.map(
+      (angle, i) => ((angles[i + 1] ?? angles[0]! + 2 * Math.PI) - angle) * planet.radius
+    );
+    expect(Math.max(...gaps)).toBeLessThan(32);
+    expect(gaps.filter((gap) => gap < 2).length).toBeLessThan(4);
   });
 });

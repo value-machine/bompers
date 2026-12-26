@@ -1,7 +1,7 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
-import type { GravitySource, LocalDown } from "@/shared/types/localDown.types";
-import { downAt } from "@/shared/utils/localDown";
+import type { LocalDown } from "@/shared/types/localDown.types";
+import { downAt, nearestPlanet, planetsOf } from "@/shared/utils/localDown";
 
 /**
  * What a bot knows of a level with planets: which way it would fall anywhere, whose ground it is
@@ -99,19 +99,6 @@ export function pullAt(world: World, at: Vec2): LocalDown {
   ] as const;
   // Between corners that pull opposite ways there is nothing to go by.
   return between(pulls, corners, { u: u - column, v: v - row }) ?? downAt(world, at);
-}
-
-export const planetsOf = ({ sources }: World): readonly GravitySource[] =>
-  (sources ?? []).filter(({ isDrain }) => !isDrain);
-
-/** The planet whose ground is nearest, as an index into `planetsOf`. */
-export function nearestPlanet(planets: readonly GravitySource[], at: Vec2): number {
-  let best = { index: -1, gap: Infinity };
-  planets.forEach(({ x, y, radius }, index) => {
-    const gap = Math.hypot(at.x - x, at.y - y) - radius;
-    if (gap < best.gap) best = { index, gap };
-  });
-  return best.index;
 }
 
 /** Distance from the edge of the nearest drain's hole; Infinity without one. */

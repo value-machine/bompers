@@ -1,6 +1,9 @@
 import { Container, Graphics } from "pixi.js";
 import { GAME_PALETTE } from "@/shared/config/gamePalette";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
+import type { GameTunables } from "@/shared/types/gameTunables.types";
+import { downAt, isUpright, toBody } from "@/shared/utils/localDown";
+import { drawTurned } from "@/shared/utils/turnedDrawing";
 import { inkColor } from "@/shared/utils/debugInk";
 import { outlineWidth } from "@/shared/utils/outlineWidth";
 import {
@@ -37,6 +40,13 @@ import {
   type SprayFlame,
   type Tongue,
 } from "@/features/fire/services/flameShapes";
+import {
+  VIEW_STRIDE,
+  flameSlices,
+  hasRoundGround,
+  standInWorld,
+  type StandingView,
+} from "@/features/fire/services/roundFlames";
 import type { FireState, GroundFire } from "@/features/fire/types/fire.types";
 
 /**
@@ -57,6 +67,8 @@ import type { FireState, GroundFire } from "@/features/fire/types/fire.types";
  * burning blocks face up, where they are rooted, which way they rise) and only then mapped into
  * the part's layer, so they rise world-up on a turned part as on the ground. Smoke is in world
  * coordinates for all.
+ * Around planets the flames stand on their own piece of ground (`roundFlames`), and smoke, sprays
+ * and the idle flame rise away from the down where they are.
  * All render only: nothing here feeds back into the sim.
  */
 export interface FireView {
@@ -105,17 +117,23 @@ interface TorchMemo {
   lastSeenAt: number;
   head: Vec2;
   radius: number;
+  /** Where it left the torch, and which way was down there. */
+  origin: Vec2;
+  down: Vec2;
 }
 
 interface SmokePuff {
   x: number;
   y: number;
+  down: Vec2;
   bornAt: number;
 }
 
 export interface FireFrame {
   fire: FireState;
   terrain: TerrainGrid;
+  /** Where down is (`downAt`): flames and smoke rise away from it. */
+  world: GameTunables["world"];
   /** Render clock, ms (flicker only). */
   nowMs: number;
   /** Players in play (idle torch flames) and sim time. */
@@ -221,6 +239,37 @@ export interface BodyFlames {
   world: TerrainGrid;
   body: number;
   timeSeconds: number;
+  /** Around planets: the burning samples of one slice, and how somebody standing there sees them. */
+  slice?: { samples: readonly number[]; view: StandingView };
+}
+
+/** The samples to group, and the blocks per row of the view they are grouped in. */
+const groupedFrom = ({ fire, world, slice }: BodyFlames) =>
+  slice
+    ? { samples: slice.samples, stride: VIEW_STRIDE }
+    : { samples: burningSamples(fire), stride: world.widthCells };
+
+/** Seconds since a sample caught. */
+const ageOf = ({ fire, timeSeconds }: BodyFlames, index: number): number =>
+  Math.max(0, timeSeconds - (fire.igniteAt[index] ?? timeSeconds));
+
+/** A sample's centre in that view: in the world, or in the slice's own. */
+function placeInView({ world, body, slice }: BodyFlames, own: TerrainGrid, index: number): Vec2 {
+  const at = bodyWorldPoint(world, body, sampleCentre(own, index));
+  return slice ? slice.view.toView(at) : at;
+}
+
+/** The body's distance at a point of the view its flames are grouped in. */
+const distanceIn = ({ world, body, slice }: BodyFlames, at: Vec2): number =>
+  bodyDistanceAt(world, body, slice ? slice.view.toWorld(at) : at);
+
+/** The body's edge right above a point of that view (`bodyEdgeAbove`). */
+function edgeAbove(on: BodyFlames, at: Vec2): number | null {
+  if (!on.slice) return bodyEdgeAbove(on.world, on.body, at);
+  const { cellSize } = on.world;
+  const own = distanceIn(on, at);
+  const over = distanceIn(on, { x: at.x, y: at.y - cellSize });
+  return over > 0 || own <= 0 ? null : at.y - (cellSize * own) / (own - over);
 }
 
 /**
@@ -229,11 +278,11 @@ export interface BodyFlames {
  * crater rim); the block's middle when the body covers both.
  */
 function flameRootY(on: BodyFlames, at: { x: number; by: number }): number {
-  const { world, body } = on;
+  const { world } = on;
   const size = world.cellSize * 2;
   for (const row of [0.5, 1.5]) {
     const y = at.by * size + row * world.cellSize;
-    const edge = bodyEdgeAbove(world, body, { x: at.x, y });
+    const edge = edgeAbove(on, { x: at.x, y });
     if (edge !== null) return edge + FLAME_LOOK.cluster.flameRoot * size;
   }
   return (at.by + 0.5) * size;
@@ -245,26 +294,27 @@ function flameRootY(on: BodyFlames, at: { x: number; by: number }): number {
  * blocks facing world-up carry the flames, as on the ground (fire-on-rotating-parts).
  */
 export function flameBlocks(on: BodyFlames): Map<number, FlameBlock> {
-  const { fire, world, body } = on;
+  const { world, body } = on;
   const own = bodyGrids(world)[body];
   const blocks = new Map<number, FlameBlock>();
   if (!own) return blocks;
   const size = world.cellSize * 2;
-  for (const index of burningSamples(fire)) {
+  const { samples, stride } = groupedFrom(on);
+  for (const index of samples) {
     if (!isSolid(own, index)) continue;
-    const at = bodyWorldPoint(world, body, sampleCentre(own, index));
+    const at = placeInView(on, own, index);
     const bx = Math.floor(at.x / size);
     const by = Math.floor(at.y / size);
-    const key = by * world.widthCells + bx;
+    const key = by * stride + bx;
     if (bx < 0 || by < 0 || blocks.has(key)) continue;
-    const above = { x: at.x, y: by * size - world.cellSize / 2 };
     blocks.set(key, {
       bx,
       by,
       x: (bx + 0.5) * size,
       y: flameRootY(on, { x: at.x, by }),
-      age: Math.max(0, on.timeSeconds - (fire.igniteAt[index] ?? on.timeSeconds)),
-      open: by === 0 || bodyDistanceAt(world, body, above) <= 0,
+      age: ageOf(on, index),
+      // The sample above the block is air.
+      open: by === 0 || distanceIn(on, { x: at.x, y: by * size - world.cellSize / 2 }) <= 0,
       key,
     });
   }
@@ -320,8 +370,9 @@ export function easeFlames(
 
 /** A tongue shrunk toward its base: the amber and pale hearts inside the ember flame. */
 const heart = (tongue: Tongue, k: number): Tongue => ({
-  x: tongue.x,
-  y: tongue.y + 0.4,
+  x: tongue.x + (tongue.down?.x ?? 0) * 0.4,
+  y: tongue.y + (tongue.down?.y ?? 1) * 0.4,
+  down: tongue.down,
   width: tongue.width * k,
   height: tongue.height * k,
   sway: tongue.sway * k,
@@ -361,8 +412,31 @@ function circles(g: Graphics, list: readonly Circle[], look: { grow?: number; sc
   return list.length > 0;
 }
 
+/** What the flames of a body around planets are placed from. */
+interface RoundFire extends Pick<GroundDraw, "fire" | "body"> {
+  frame: Pick<FireFrame, "terrain" | "world" | "nowMs" | "timeSeconds" | "burnSeconds">;
+}
+
+/** A body's flames around planets, slice by slice; a moving part's are not eased there. */
+export function roundGroundFlames({ fire, frame, body }: RoundFire): ClusterFlame[] {
+  const { terrain, world, timeSeconds, burnSeconds } = frame;
+  const own = bodyGrids(terrain)[body]!;
+  const look = {
+    ...{ size: terrain.cellSize * 2, stride: VIEW_STRIDE },
+    ...{ timeSeconds: frame.nowMs / 1000, burnSeconds },
+  };
+  const placeOfSample = (index: number): Vec2 =>
+    bodyWorldPoint(terrain, body, sampleCentre(own, index));
+  return flameSlices(world, burningSamples(fire), placeOfSample).flatMap((slice) => {
+    const blocks = flameBlocks({ fire, world: terrain, body, timeSeconds, slice });
+    return clusterFlames(blocks, look).flatMap((flame) => standInWorld(flame, slice, world) ?? []);
+  });
+}
+
 /** A body's flames this frame: clustered on its world top edge, eased on a moving part. */
-function groundFlames({ view, fire, frame, body }: GroundDraw): ClusterFlame[] {
+function groundFlames(draw: GroundDraw): ClusterFlame[] {
+  const { view, fire, frame, body } = draw;
+  if (hasRoundGround(frame.world)) return roundGroundFlames(draw);
   const world = frame.terrain;
   const size = world.cellSize * 2;
   const blocks = flameBlocks({ fire, world, body, timeSeconds: frame.timeSeconds });
@@ -405,7 +479,7 @@ function trackBurnOuts(puffs: SmokePuff[], draw: GroundDraw): void {
       if (puffs.length >= MAX_PUFFS) break;
       // Smoke is in world coordinates: a part's puff starts where the part was and rises.
       const at = bodyWorldPoint(frame.terrain, body, sampleCentre(terrain, index));
-      puffs.push({ ...at, bornAt: frame.timeSeconds });
+      puffs.push({ ...at, down: downAt(frame.world, at), bornAt: frame.timeSeconds });
     }
   }
   view.dueCount = due.length;
@@ -422,7 +496,7 @@ function drawSmoke(view: FireView, frame: FireFrame): void {
   });
   for (const puff of view.puffs) {
     const k = (frame.timeSeconds - puff.bornAt) / FLAME_LOOK.smokeSeconds;
-    g.circle(puff.x, puff.y - 14 * k, 2.2 + 3.3 * k)
+    g.circle(puff.x - puff.down.x * 14 * k, puff.y - puff.down.y * 14 * k, 2.2 + 3.3 * k)
       .fill({ color: GAME_PALETTE.smoke, alpha: 0.62 * (1 - 0.5 * k) })
       .stroke({ width: 0.8, color: INK, alpha: 0.3 * (1 - k) });
   }
@@ -459,6 +533,20 @@ function drawSprayFlame(g: Graphics, flame: SprayFlame, ink: number): void {
   g.poly(core.neck).fill(COLORS.core);
 }
 
+/** A spray as its holder sees it, their feet down: it lifts and sheds flames upward. */
+function seenUpright<Spray extends { origin: Vec2; ends: readonly Vec2[] }>(
+  spray: Spray,
+  down: Vec2
+): Spray {
+  if (isUpright(down)) return spray;
+  const { origin } = spray;
+  const ends = spray.ends.map((end) => {
+    const by = toBody(down, { x: end.x - origin.x, y: end.y - origin.y });
+    return { x: origin.x + by.x, y: origin.y + by.y };
+  });
+  return { ...spray, ends };
+}
+
 /** Draws the live sprays and remembers each one's start and head. Returns the spraying slots. */
 function drawSprays(view: FireView, frame: FireFrame, ink: number): Set<number> {
   const { growSeconds } = FLAME_LOOK.spray;
@@ -468,7 +556,9 @@ function drawSprays(view: FireView, frame: FireFrame, ink: number): Set<number> 
     const known = view.torches.get(spray.slot);
     const fresh = !known || frame.timeSeconds - known.lastSeenAt > SPRAY_GAP_SECONDS;
     const startedAt = fresh ? frame.timeSeconds : known.startedAt;
-    const flame = sprayFlame(spray, {
+    const { origin } = spray;
+    const down = downAt(frame.world, origin);
+    const flame = sprayFlame(seenUpright(spray, down), {
       timeSeconds: frame.nowMs / 1000,
       // Starts a fifth grown, so the first frame already shows a flame.
       grow: 0.2 + (0.8 * (frame.timeSeconds - startedAt)) / growSeconds,
@@ -479,8 +569,10 @@ function drawSprays(view: FireView, frame: FireFrame, ink: number): Set<number> 
       lastSeenAt: frame.timeSeconds,
       head: flame.head,
       radius: flame.headRadius,
+      origin,
+      down,
     });
-    drawSprayFlame(view.sprays, flame, ink);
+    drawTurned(view.sprays, { pivot: origin, down }, () => drawSprayFlame(view.sprays, flame, ink));
   }
   return spraying;
 }
@@ -496,9 +588,11 @@ function drawReleases(view: FireView, frame: FireFrame, look: { ink: number; on:
       continue;
     }
     const puff = releasePuff(memo, k);
-    if (circles(g, puff, { grow: look.ink })) g.fill(INK);
-    if (circles(g, puff, {})) g.fill(COLORS.outer);
-    if (circles(g, puff.slice(0, 1), { scale: 0.55 })) g.fill(COLORS.mid);
+    drawTurned(g, { pivot: memo.origin, down: memo.down }, () => {
+      if (circles(g, puff, { grow: look.ink })) g.fill(INK);
+      if (circles(g, puff, {})) g.fill(COLORS.outer);
+      if (circles(g, puff.slice(0, 1), { scale: 0.55 })) g.fill(COLORS.mid);
+    });
   }
 }
 
@@ -509,10 +603,12 @@ function drawPilots(view: FireView, frame: FireFrame, look: { ink: number; on: S
     if (!frame.torchHolderIds.has(player.id) || look.on.has(player.slot)) continue;
     const nozzle = pilotBase(helmetPoint(player), weaponAim(player));
     const flame = pilotTongue(nozzle, { timeSeconds: frame.nowMs / 1000, seed: player.slot });
-    g.poly(tonguePoints(flame, look.ink)).fill(INK);
-    g.poly(tonguePoints(flame)).fill(COLORS.outer);
-    g.poly(tonguePoints(heart(flame, 0.58))).fill(COLORS.mid);
-    g.circle(nozzle.x, nozzle.y + 0.3, 0.8).fill(COLORS.core);
+    drawTurned(g, { pivot: nozzle, down: player.down }, () => {
+      g.poly(tonguePoints(flame, look.ink)).fill(INK);
+      g.poly(tonguePoints(flame)).fill(COLORS.outer);
+      g.poly(tonguePoints(heart(flame, 0.58))).fill(COLORS.mid);
+      g.circle(nozzle.x, nozzle.y + 0.3, 0.8).fill(COLORS.core);
+    });
   }
 }
 

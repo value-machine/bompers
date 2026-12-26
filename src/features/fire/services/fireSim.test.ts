@@ -435,6 +435,7 @@ function burningPart() {
   const frame: FireFrame = {
     fire,
     terrain,
+    world: VIEW_TUNABLES.world,
     nowMs: 1000,
     players: [],
     timeSeconds: 1,

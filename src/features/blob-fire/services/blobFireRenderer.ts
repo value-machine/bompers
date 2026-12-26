@@ -1,8 +1,9 @@
-import { Graphics, Matrix } from "pixi.js";
+import { Graphics } from "pixi.js";
 import { GAME_PALETTE } from "@/shared/config/gamePalette";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
-import { bodyTurn, downAt, isUpright, toBody } from "@/shared/utils/localDown";
+import { downAt, isUpright, toBody } from "@/shared/utils/localDown";
+import { drawTurned } from "@/shared/utils/turnedDrawing";
 import { helmetPoint } from "@/features/combat/api/combatApi";
 import { PANIC_PUPIL_SCALE, type BlobPoseOverlay } from "@/features/blob-look/api/blobLookApi";
 import { bodyCenter, type PlayerState } from "@/features/player/api/playerApi";
@@ -55,19 +56,6 @@ export interface BlobFireFrame {
   timeSeconds: number;
   /** How long a moment shows (`fire.blob.momentSeconds`). */
   momentSeconds: number;
-}
-
-/** Draws upright what belongs to a place whose down is `down`, turned about that place. */
-function drawTurned(g: Graphics, at: { pivot: Vec2; down: Vec2 }, draw: () => void): void {
-  const { pivot, down } = at;
-  if (isUpright(down)) {
-    draw();
-    return;
-  }
-  const turned = new Matrix().translate(-pivot.x, -pivot.y).rotate(bodyTurn(down));
-  g.setTransform(turned.translate(pivot.x, pivot.y));
-  draw();
-  g.resetTransform();
 }
 
 /** The player standing upright on the same middle: what `drawTurned` turns back. */

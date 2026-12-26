@@ -1,7 +1,7 @@
 import type { Rect, Vec2 } from "@/shared/types/gameGeometry.types";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { unposePoint } from "@/shared/utils/levelMotion";
-import { fromBody, isUpright, toBody } from "@/shared/utils/localDown";
+import { fromBody, isUpright, nearestPlanet, planetsOf, toBody } from "@/shared/utils/localDown";
 import {
   boxShapeVersion,
   isSolidAt,
@@ -10,12 +10,7 @@ import {
   type SampleBox,
   type TerrainGrid,
 } from "@/features/arena/api/arenaApi";
-import {
-  UPRIGHT,
-  hasPlanets,
-  nearestPlanet,
-  planetsOf,
-} from "@/features/way-finding/services/planetGround";
+import { UPRIGHT, hasPlanets } from "@/features/way-finding/services/planetGround";
 import type {
   Footing,
   Forecast,
