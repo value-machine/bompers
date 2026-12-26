@@ -43,3 +43,4 @@ Seams for later work:
 - **Outline like the blobs (owner, ball-outline lap):** the ball's silhouette is the shared `inkStroke` (`src/shared/utils/outlineWidth.ts`) at the `character` width, the same width, ink, joins and zoom scaling as blobs and terrain (it was the thinner `prop` width).
 - **D9 — sleeping (agent, CI timing on #145):** a ball resting on the ground almost still for 0.25 s stops simulating its motion (`restSeconds`, `sleepShape`); it wakes when it has speed again (bump, blast, dive), when a moving part moved it (`wakeObject`, called from the match's ride step) or when the terrain shape around it changed (`boxShapeVersion`).
 - **Down is asked, not assumed (planet-gravity):** a ball falls and looks for ground along `downAt` (`src/shared/utils/localDown.ts`) at its centre.
+- What holds a blob up on a ball, and whether it can give way, is judged against the blob's own down (planet-gravity).

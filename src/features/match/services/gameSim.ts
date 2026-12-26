@@ -26,6 +26,8 @@ import {
   type LevelDefinition,
   type LevelSettings,
 } from "@/features/level/api/levelApi";
+import { downAt } from "@/shared/utils/localDown";
+import { hasGroundAlong } from "@/features/turned-terrain/api/turnedTerrainApi";
 import { hashSeed } from "@/shared/utils/seededRandom";
 import { createBombsState, stepBombs, type BombsState } from "@/features/bombs/api/bombsApi";
 import {
@@ -303,11 +305,19 @@ export interface CreateGameStateArgs {
   opensReady?: boolean;
 }
 
-/** Per-level settings on top of the engine tunables (gravity is a multiplier). */
-export function applyLevelSettings(tunables: GameTunables, settings: LevelSettings): GameTunables {
+/** Per-level settings and gravity sources on top of the engine tunables (gravity is a multiplier). */
+export function applyLevelSettings(
+  tunables: GameTunables,
+  settings: LevelSettings,
+  sources?: LevelDefinition["gravitySources"]
+): GameTunables {
   return {
     ...tunables,
-    world: { ...tunables.world, gravity: tunables.world.gravity * settings.gravity },
+    world: {
+      ...tunables.world,
+      gravity: tunables.world.gravity * settings.gravity,
+      ...(sources?.length && { sources }),
+    },
     match: {
       ...tunables.match,
       durationSeconds: settings.matchDurationS ?? tunables.match.durationSeconds,
@@ -324,7 +334,8 @@ export function createGameState({
   opensReady = false,
 }: CreateGameStateArgs): GameState {
   const normalized = normalizeLevelDefinition(level);
-  const matchTunables = applyLevelSettings(tunables, normalized.level.settings);
+  const { settings, gravitySources } = normalized.level;
+  const matchTunables = applyLevelSettings(tunables, settings, gravitySources);
   const arena = createArenaState(normalized.level);
   const physicsObjects = createPhysicsObjectsState(normalized.level);
   const karts = createKartsState(normalized.level, physicsObjects);
@@ -383,7 +394,8 @@ export const secondsSinceGo = ({ round, timeSeconds }: GameState): number =>
 
 /** Puts a player back on its own spawn, standing still, without a knockout (round-flow D9). */
 const returnToSpawn = (state: GameState, player: PlayerState): void => {
-  placePlayer(player, spawnPointFor(state, player.slot));
+  const at = spawnPointFor(state, player.slot);
+  placePlayer(player, at, downAt(state.tunables.world, at));
   resetDive(state.dive, player);
 };
 
@@ -412,8 +424,11 @@ function keepPlayersSafe(state: GameState): void {
 }
 
 /** Terrain anywhere under the player, however high it jumps, down to where falling is lethal. */
-function hasGroundBelow({ arena, killZone }: GameState, player: PlayerState): boolean {
-  const { x, y, width } = player;
+function hasGroundBelow({ arena, killZone, tunables }: GameState, player: PlayerState): boolean {
+  const { x, y, width, down } = player;
+  if (tunables.world.sources?.length) {
+    return hasGroundAlong(arena.terrain, { from: { x, y }, down, range: killZone.h });
+  }
   const range = killZone.y + killZone.h - y;
   return surfaceBelow(arena.terrain, { x: x - width / 2, y, w: width, range }) !== null;
 }
@@ -862,6 +877,7 @@ const openSpawns = (state: GameState): readonly Vec2[] =>
   spawnsOverGround(uncoveredSpawns(state), {
     terrain: state.arena.terrain,
     bounds: state.arena.level.bounds,
+    world: state.tunables.world,
   });
 
 /**
@@ -872,9 +888,10 @@ function uncoveredSpawns(state: GameState): readonly Vec2[] {
   const { level, terrain } = state.arena;
   if (terrain.movers.length === 0) return level.spawns;
   const { width, height } = state.tunables.player;
-  const open = level.spawns.filter(
-    (spawn) => moversDistanceAt(terrain, { x: spawn.x, y: spawn.y - height / 2 }) <= -width / 2
-  );
+  const open = level.spawns.filter(({ x, y }) => {
+    const down = downAt(state.tunables.world, { x, y });
+    return moversDistanceAt(terrain, bodyCenter({ x, y, height, down })) <= -width / 2;
+  });
   return open.length > 0 ? open : level.spawns;
 }
 

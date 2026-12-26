@@ -1,3 +1,4 @@
+import { EMPTY_PLAYER_INPUT } from "@/shared/utils/gameInputMapping";
 import { matchMusicOf } from "@/features/match/services/matchSound";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -2283,5 +2284,28 @@ describe("gameSim — Ready, GO! (round-flow D1, D9, D10)", () => {
     const state = newGame();
     stepFor(state, 0.1);
     expect(state.round.remainingSeconds).toBeLessThan(state.tunables.match.durationSeconds);
+  });
+});
+
+describe("a level with planets (planet-gravity)", () => {
+  const result = parseLevelFile(readFileSync("public/level-kit/v2/planet-test-level.html", "utf8"));
+  if (!result.ok) throw new Error("planet-test-level does not import");
+  const { level: planets } = result;
+
+  it("should land every player on its planet, feet toward it, when the round starts", () => {
+    const game = createGameState({ level: planets, tunables: DEFAULT_GAME_TUNABLES });
+    const nobody = { ...EMPTY_PLAYER_INPUT, connected: true };
+    for (let i = 0; i < 120; i += 1) stepGame(game, [nobody, nobody, nobody, nobody], dt);
+    expect(game.players.map((player) => player.grounded)).toEqual([true, true, true, true]);
+    expect(game.combat.events.filter((event) => event.type === "playerEliminated")).toEqual([]);
+    // Player 2 stands on the big planet's left side, player 4 on the small one's right.
+    expect(game.players[1]!.down.x).toBeGreaterThan(0.9);
+    expect(game.players[3]!.down.x).toBeLessThan(-0.7);
+  });
+
+  it("should leave the bottom of the level open when a blob jumps off a planet's underside", () => {
+    const game = createGameState({ level: planets, tunables: DEFAULT_GAME_TUNABLES });
+    const { bounds } = planets;
+    expect(game.killZone.y + game.killZone.h).toBeGreaterThan(bounds.y + bounds.h + 500);
   });
 });

@@ -22,7 +22,11 @@ export interface RiderBody {
   y: number;
   width: number;
   height: number;
+  /** Which way its feet point; left out = straight down (crates, balls). */
+  down?: Vec2;
 }
+
+const STRAIGHT_DOWN: Vec2 = { x: 0, y: 1 };
 
 /** A part this close under the feet (world units) carries the body. */
 const CARRY_CONTACT = 2;
@@ -45,7 +49,10 @@ export function moverDisplacement(mover: MoverBody, p: Vec2): Vec2 {
   return { x: now.x - p.x, y: now.y - p.y };
 }
 
-const centerOf = (body: RiderBody): Vec2 => ({ x: body.x, y: body.y - body.height / 2 });
+const centerOf = ({ x, y, height, down = STRAIGHT_DOWN }: RiderBody): Vec2 => ({
+  x: x - down.x * (height / 2),
+  y: y - down.y * (height / 2),
+});
 
 function shift(body: RiderBody, by: Vec2): void {
   body.x += by.x;
@@ -65,7 +72,8 @@ function moverNormal(mover: MoverBody, p: Vec2): Vec2 {
 
 /** The part the body stood on last step and how far it carried the body; null when none. */
 function carry(terrain: TerrainGrid, body: RiderBody): { mover: MoverBody; by: Vec2 } | null {
-  const feet = { x: body.x, y: body.y + 1 };
+  const { down = STRAIGHT_DOWN } = body;
+  const feet = { x: body.x + down.x, y: body.y + down.y };
   const under = terrain.movers.find(
     (mover) => moverDistanceAt(mover, feet, mover.prevPose) > -CARRY_CONTACT
   );

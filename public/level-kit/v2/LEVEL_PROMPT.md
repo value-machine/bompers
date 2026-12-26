@@ -66,6 +66,7 @@ Root attributes:
 |---|---|---|---|
 | `bounds` | `<rect>` | exactly 1 | The play area, inside the viewBox. Falling below its **bottom** edge eliminates a player. The **side and top edges are open**: the kill lines there lie far beyond the bounds, so players can be launched out and fly back. Suggested `fill="none" stroke="#d24b3a"`. |
 | `terrain` | rect, polygon, circle | ≥ 1 | Ground. `data-material` = behaviour (default `stone`), `data-color` = looks (optional, default = the material's colour). Optional `data-effect`, `data-sound`, `data-label`, `id`. Later shapes paint over earlier ones where they overlap. |
+| `gravity` | `<circle>` | ≥ 0 | Pulls everyone toward its centre: makes the round `terrain` it lies on a planet (§ Planets). `data-pull` = strength (optional, default `1`). `fill="none" stroke="#8fd6ff"`. |
 | `object` | `<rect>` | ≥ 0 | A ready-made object built inside the rect (§ 3 Objects): `data-kind` (`tree`, `ball`, `kart`), optional `data-variant`, `data-seed`. A terrain object is solid ground made of catalog materials; a physics object (a ball, a kart) moves. `fill="#5f8f3e"`. |
 | `spawn` | `<circle>` | ≥ 4 | Player start (the centre counts, `r="14"`). Inside bounds, never inside terrain, centre ~`24` above a solid surface, not over a pit. `fill="#3f8f5f"`. |
 | `drop` | `<circle>` | ≥ 1 | Weapon crates fall from here (`r="12"`); place high up. The game picks each crate's weapon. `fill="#c94f7c"`. |
@@ -132,6 +133,26 @@ Place ready-made objects with one `<rect data-role="object">` each. There are tw
 <rect data-role="object" data-kind="kart" data-variant="go-kart" x="1080" y="576" width="64" height="32" fill="#5f8f3e" />
 ```
 
+### Planets (optional)
+
+Only for a level with round planets to run around and jump between. Leave `gravity` out of every other level.
+
+- With at least one `gravity` circle, nothing falls down the page any more: every player is pulled toward the `gravity` circles, all of them together, the near ones most. Players stand, run and jump on every side of a planet, upside down underneath.
+- Give each planet a `gravity` circle with the same `cx`, `cy` and `r` as its `terrain` circle. The pull is full at `r` and fades with distance. `data-pull` multiplies it (`0.5` = weak, high jumps).
+- Planet radius `80`–`260`. Under about `65` a jump can leave the planet for good. Two to five planets.
+- Gaps between planet surfaces `150`–`400`: a jump aimed at the next planet crosses in one to two seconds. Wider gaps still work but the flight gets long: the pull fades with height, so jumps go much higher than on flat ground (§ 5).
+- A breakable `earth` crust with a smaller `stone` circle on the same centre (about `0.45` × `r`), listed after it, gives a planet that craters but never disappears. The pull stays when the ground is blasted away.
+- Put spawns ~`24` outside a planet's edge on any side, not only on top. Keep planets at least `150` inside `bounds`; no edge eliminates a player close by on such a level, the bottom included.
+- Weapon crates and point orbs still fall straight down the page: put each `drop` above a planet, and each `point-orb` just above a planet's top.
+- Computer players don't play levels with planets yet.
+
+```svg
+<circle data-role="gravity" cx="460" cy="570" r="200" fill="none" stroke="#8fd6ff" />
+<circle data-role="terrain" data-material="earth" cx="460" cy="570" r="200" fill="#c4673f" />
+<circle data-role="terrain" data-material="stone" cx="460" cy="570" r="90" fill="#5a3f7a" />
+<circle data-role="spawn" cx="460" cy="346" r="14" fill="#3f8f5f" />
+```
+
 ## 4. Valid catalog IDs (v2)
 
 Reference content **by ID only**; IDs are lowercase-kebab. Unknown IDs fall back to the default with a warning.
@@ -183,6 +204,7 @@ With another gravity multiplier `k`, heights and jump gaps scale by about `1 / k
 8. Every shape has a `fill`; every route in the map request is reachable with the metrics in § 5.
 9. Each `<g data-motion>` holds only terrain (and objects) and follows the moving-part rules in § 3.
 10. Each `object` rect (optional) has a `data-kind` from § 3 Objects, its bottom edge on a surface, and comes after that ground.
+11. Only a planet level has `gravity` circles, each on the same centre and radius as its planet's `terrain` circle (§ Planets).
 
 Smallest valid level (shape reference only; build the map from § 7):
 

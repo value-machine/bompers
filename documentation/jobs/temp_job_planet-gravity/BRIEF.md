@@ -33,3 +33,11 @@ M — wide but mechanical.
 Numbers the owner played (options page): pull of a planet at distance h from its centre = `(R' / h) ^ 1.3`, at most the level's gravity in total, with R' = radius + 14 and h never under R'; the drain counts as R' 75 and swallows within 30. Rockets keep their speed and turn with 1150 units / s² × the pull. Level 1600 × 1000: planets at (460, 570) r 200, (1030, 330) r 130, (1190, 790) r 105, drain at (815, 850).
 
 Still +y in the blob's own code, for lap 2: the axis-separated moves and wall / ceiling checks in `playerController.ts`, the boxes, `restingY`, `wallBeside` and `groundBelow` in `playerBody.ts`, the riding feet point in `movers`.
+
+## Lap 2 as built
+
+Success check: on every side of a planet a blob stands still without creeping, runs all the way round without leaving the ground, and jumps between planets; existing levels stay equal to main.
+
+Measured on the planet test level (72 places per planet): standing 5 s, creep 0, never off the ground, though down tilts up to 25 degrees from the surface near a neighbour. A jump without steering lands after 1.8 to 2.0 s on average, 4.9 s at most; running on in the air 2.7 to 3.6 s, 9.6 s at most. The options page gives 1.9 to 2.0 s and 1.9 to 2.9 s (its drain catches the longest). A jump on a lone planet of radius 160 rises almost 1000 units; under radius ~62 it never comes back.
+
+Left for the next laps: rockets, crates, orbs, bombs and debris still go straight or down the page (fourth lap); flames on blobs and the key bubbles sit above the blob on the screen; karts.

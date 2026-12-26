@@ -51,3 +51,4 @@ Seams for later work:
 - The backdrop (sky, sun, parallax hills and clouds) moved out to the `backdrop` feature (mover-materials lap 4 preparation, 2026-11-18): it is a screen-space picture with no tie to the terrain grid, a second domain concept that had this feature's `services` layer at its file budget.
 - **Physics objects (physics-objects lap):** `FIELD_BAND_SAMPLES` is on the public seam: a round body wider than the field band (a big ball) reads the field with probe circles on its shell, and the moving-part ride gets a band-sized circle at its bottom.
 - `surfaceBelow` is the one scan for the ground under a span: shadows, spawns and the player's body use it (planet-gravity).
+- `settleOn` is the settle for any overlap test, so a turned view of the terrain (`turned-terrain`) settles like the terrain itself (planet-gravity).

@@ -49,3 +49,4 @@ Seams for later work:
 - The level thumbnail lives here, beside the model it draws, not in `level-file` or `lobby`: any feature that lists levels can show it (level-file-handle lap; owner picked the thumbnail strip, 2026-11-18). It reuses the game palette (`gamePalette.ts`), so its colours follow DESIGN_LANGUAGE § 1.
 - The level's backdrop theme is a setting, `settings.themeId` (`data-theme`, IDs from `backdrop-themes`); the normaliser drops an unknown ID so the default applies, and the thumbnail draws the theme's sky, disc and far band colour (level-themes D1).
 - The round rule is a setting, `settings.roundRule` (`RoundRule`: `versus` | `survival`, `data-mode`); unset = versus (owner, v0.45.0, bomb-survival-level D2).
+- `gravitySources` (planet-gravity D2): points that pull bodies; with any, gravity no longer points straight down. Read only through `downAt`.

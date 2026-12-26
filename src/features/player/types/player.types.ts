@@ -22,7 +22,7 @@ export interface PlayerState {
    */
   crouchHeight: number;
   grounded: boolean;
-  /** Last horizontal direction moved: -1 left, 1 right. */
+  /** Last direction moved along the ground: -1 the body's left, 1 its right. */
   facing: -1 | 1;
   /**
    * Aim direction as a unit vector (y down). Falls back to (facing, 0) when there is no aim
@@ -48,7 +48,7 @@ export interface PlayerState {
    * down from here instead of steering it to run speed. 0 = no carry.
    */
   airCarrySpeed: number;
-  /** Wall touching the body this step while airborne: -1 left, 1 right, 0 none. */
+  /** Wall touching the body this step while airborne: -1 its left, 1 its right, 0 none. */
   wallDir: -1 | 0 | 1;
   /** Side of the last wall touched, and seconds left in which a wall-jump off it still counts. */
   lastWallDir: -1 | 1;
@@ -67,7 +67,7 @@ export interface PlayerState {
   /** A buffered jump does not fire while set. */
   jumpLocked: boolean;
   /**
-   * Terrain hit on this step, per axis: direction of the blocked move (-1 / 1, 0 = none) and the
+   * Terrain hit on this step, per axis of the body's own frame (`toBody`): direction of the blocked move (-1 / 1, 0 = none) and the
    * speed it had before the controller zeroed it. Lets ability systems bounce or stun.
    */
   terrainHitX: -1 | 0 | 1;

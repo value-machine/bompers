@@ -1,8 +1,9 @@
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
+import { toBody } from "@/shared/utils/localDown";
 import { blastHitPushAt } from "@/shared/utils/blastPower";
 import type { TerrainGrid } from "@/features/arena/api/arenaApi";
-import { bodyCenter, moveAxis, type PlayerState } from "@/features/player/api/playerApi";
+import { bodyCenter, moveBody, type PlayerState } from "@/features/player/api/playerApi";
 import { moveObjectSafely } from "@/features/physics-objects/services/objectMotion";
 import type {
   ObjectBlobContact,
@@ -56,7 +57,7 @@ function bumpVelocities(
   if (closing <= 0) return false;
   const bounce = closing < tunables.bodyCollision.restingSpeed ? 0 : object.body.restitution;
   // A blob standing on ground with the object pressing down on it cannot give way.
-  const blobBlocked = player.grounded && normal.y < -0.5;
+  const blobBlocked = player.grounded && toBody(player.down, normal).y < -0.5;
   const blobShare = blobBlocked ? 0 : 1;
   const impulse = ((1 + bounce) * closing) / (blobShare + 1 / object.body.mass);
   const blobChange = Math.min(impulse * blobShare, tunables.bodyCollision.maxImpulse);
@@ -78,8 +79,7 @@ function separate(
   const left = overlap - moved;
   if (left <= 1e-3) return;
   const contact = { terrain, slope: ctx.tunables.player.slope };
-  moveAxis(player, { axis: "x", delta: -normal.x * left }, contact);
-  moveAxis(player, { axis: "y", delta: -normal.y * left }, contact);
+  moveBody(player, { x: -normal.x * left, y: -normal.y * left }, contact);
 }
 
 /** After the bump: the blob is on its way off the object. */
@@ -98,7 +98,7 @@ function underBetween(a: Vec2, b: Vec2): number {
 }
 
 /**
- * The blob rests on the objects it touches and is not leaving (`normals` point toward them): one
+ * The blob rests on the objects it touches and is not leaving (`normals` point toward them, in the blob's own frame): one
  * is under it, or two hold it from both sides, though neither alone is under it enough.
  */
 const restsOn = (normals: readonly Vec2[]): boolean =>
@@ -144,7 +144,8 @@ export function bumpObjectsAndBlobs(args: BlobBumpArgs): ObjectBlobContact[] {
       const touch = bumpPair(object, player, args);
       if (!touch) continue;
       contacts.push(touch.contact);
-      if (!touch.leaving) support.set(player, [...(support.get(player) ?? []), touch.normal]);
+      if (!touch.leaving)
+        support.set(player, [...(support.get(player) ?? []), toBody(player.down, touch.normal)]);
     }
   }
   // Standing for a jump and nothing more: `grounded` stays terrain's word. Second copy (code-style

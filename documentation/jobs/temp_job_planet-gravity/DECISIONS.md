@@ -10,3 +10,7 @@
 | D6 | first planet level | closed | one big planet and two smaller ones | owner (options page) | |
 | D7 | the control setting | closed | one setting shared by everyone, next to the menu options, at once in effect and kept; a small lap of its own after walking on planets | orchestrator | |
 | D8 | groundwork first | closed | one place answers "which way is down here, and how strong" (`downAt`), every body asks it; proven by replays equal to main | orchestrator | 28 rounds of up to 60 s on 14 levels, scripted and with bots: every step equal |
+| D9 | how a blob plays on a planet | closed | the same controller, run in the blob's own upright frame: terrain and velocity are turned about its centre | loop-plan | rejected: a second controller for planets, or a special case per move. Existing levels: 28 rounds equal to main at every step |
+| D10 | level syntax | closed | a `gravity` circle on the planet's own circle, with `data-pull` | loop-plan | a separate element, so the pull outlives the ground. Any source replaces straight-down gravity |
+| D11 | the bottom of a planet level | closed | free space, like the sides and top, until the drain (D5) comes | loop-build | nobody can fall out yet |
+| D12 | computers on planet levels | closed | cannot be picked together, until they find their way around planets | loop-build | the existing people-only rule |

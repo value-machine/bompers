@@ -11,7 +11,7 @@ import {
 import type { Rect } from "@/shared/types/gameGeometry.types";
 import type { LevelDefinition } from "@/features/level/api/levelApi";
 import { createPlayer, stepPlayers } from "@/features/player/services/playerController";
-import { hurtBox, hurtHeight, playerBody } from "@/features/player/services/playerBody";
+import { bodyCenter, hurtBox, hurtHeight, playerBody } from "@/features/player/services/playerBody";
 import type { PlayerState } from "@/features/player/types/player.types";
 import { startRoll } from "@/features/player/services/roll";
 
@@ -961,5 +961,101 @@ describe("hurt box (crouch-sink D4)", () => {
     expect(playerBody(player).h).toBe(player.height);
     player.crouching = false;
     expect(hurtHeight(player)).toBe(player.height);
+  });
+});
+
+/** One round planet with its gravity: every side of it must play like flat ground. */
+const PLANET = { x: 400, y: 400, radius: 160, pull: 1 };
+const planetLevel: LevelDefinition = {
+  ...level,
+  worldSize: { w: 800, h: 800 },
+  settings: { cellSize: 4, gravity: 1 },
+  terrain: [
+    {
+      shape: { type: "circle", cx: PLANET.x, cy: PLANET.y, r: PLANET.radius },
+      materialId: "stone",
+    },
+  ],
+  bounds: { x: 0, y: 0, w: 800, h: 800 },
+};
+
+describe("on a planet (planet-gravity)", () => {
+  const tunables: GameTunables = {
+    ...DEFAULT_GAME_TUNABLES,
+    world: { ...DEFAULT_GAME_TUNABLES.world, sources: [PLANET] },
+  };
+  const terrain = buildTerrainFromLevel(planetLevel);
+  const SIDES = [-90, -45, 0, 45, 90, 135, 180, 225];
+
+  /** A blob dropped a little above the surface at `deg` (0 = the planet's right, 90 = below). */
+  const standAt = (deg: number) => {
+    const angle = (deg * Math.PI) / 180;
+    const out = PLANET.radius + 6;
+    const at = { x: PLANET.x + Math.cos(angle) * out, y: PLANET.y + Math.sin(angle) * out };
+    const player = createPlayer(0, at, tunables);
+    const step = (seconds: number, input: Partial<PlayerInput> = {}): void => {
+      const inputs = [{ ...EMPTY_PLAYER_INPUT, connected: true, ...input }];
+      for (let i = 0; i < seconds * 120; i += 1) {
+        stepPlayers({ players: [player], inputs, terrain, tunables, dt: 1 / 120 });
+      }
+    };
+    step(0.5);
+    return { player, step };
+  };
+  const placeOf = (player: PlayerState) => {
+    const center = bodyCenter(player);
+    const dx = center.x - PLANET.x;
+    const dy = center.y - PLANET.y;
+    return { angle: Math.atan2(dy, dx), height: Math.hypot(dx, dy) - PLANET.radius };
+  };
+
+  it("should stand still without creeping when nobody presses anything, on every side", () => {
+    for (const deg of SIDES) {
+      const { player, step } = standAt(deg);
+      const before = placeOf(player);
+      step(2);
+      expect(player.grounded).toBe(true);
+      expect(placeOf(player).angle).toBeCloseTo(before.angle, 6);
+      expect(player.landCount).toBe(1);
+    }
+  });
+
+  it("should run clockwise all the way round without leaving the ground when right is held", () => {
+    const { player, step } = standAt(-90);
+    let turned = 0;
+    let angle = placeOf(player).angle;
+    for (let i = 0; i < 120 * 4; i += 1) {
+      step(1 / 120, { moveX: 1 });
+      const next = placeOf(player).angle;
+      turned += Math.atan2(Math.sin(next - angle), Math.cos(next - angle));
+      angle = next;
+      expect(player.grounded).toBe(true);
+    }
+    expect(turned).toBeGreaterThan(Math.PI * 2);
+  });
+
+  it("should jump equally high away from the planet on every side", () => {
+    const heights = SIDES.map((deg) => {
+      const { player, step } = standAt(deg);
+      let top = 0;
+      for (let i = 0; i < 120 * 8; i += 1) {
+        step(1 / 120, { jump: true });
+        top = Math.max(top, placeOf(player).height);
+      }
+      expect(player.grounded).toBe(true);
+      return top;
+    });
+    // Far more than on flat ground (250): the pull fades with height.
+    expect(Math.min(...heights)).toBeGreaterThan(500);
+    expect(Math.max(...heights) / Math.min(...heights)).toBeLessThan(1.01);
+  });
+
+  it("should aim along the screen when a direction is held, and along the ground when none is", () => {
+    const { player, step } = standAt(90);
+    step(0.1, { aimX: 1 });
+    expect(player.aimX).toBe(1);
+    step(0.1, { moveX: 1 });
+    // Underneath, clockwise is left on the screen.
+    expect(player.aimX).toBeCloseTo(-1);
   });
 });

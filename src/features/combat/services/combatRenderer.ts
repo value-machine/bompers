@@ -1,3 +1,4 @@
+import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import { Container, Graphics } from "pixi.js";
 import { GAME_PALETTE } from "@/shared/config/gamePalette";
 import type { GameTunables } from "@/shared/config/gameTunables";
@@ -9,6 +10,7 @@ import {
 } from "@/shared/utils/contactShadowLayer";
 import { drawInkHeart } from "@/shared/services/heartRenderer";
 import { inkColor } from "@/shared/utils/debugInk";
+import { isUpright } from "@/shared/utils/localDown";
 import { syncDisplayById } from "@/shared/utils/displaySync";
 import { capCarry, flyOffAlpha, flyOffPose } from "@/shared/utils/flyOff";
 import { DESIGN_SCALE, outlineWidth } from "@/shared/utils/outlineWidth";
@@ -266,6 +268,21 @@ const barZoomScale = (zoom: number): number =>
 export const healthRowTop = (player: Pick<PlayerState, "y" | "height">, zoom: number): number =>
   player.y - player.height - PIP.lift - PIP.h * barZoomScale(zoom);
 
+/**
+ * Where a blob's heart row goes (its top centre): over the head, and always level on the screen,
+ * also when the blob hangs under a planet or stands on its side.
+ */
+function healthRowAt(player: PlayerState, look: { zoom: number; max: number }): Vec2 {
+  const { down } = player;
+  if (isUpright(down)) return { x: player.x, y: healthRowTop(player, look.zoom) };
+  const scale = barZoomScale(look.zoom);
+  const h = PIP.h * scale;
+  const w = (look.max * PIP.w + (look.max - 1) * PIP.gap) * scale;
+  const center = bodyCenter(player);
+  const away = player.height / 2 + PIP.lift + (Math.abs(down.y) * h + Math.abs(down.x) * w) / 2;
+  return { x: center.x - down.x * away, y: center.y - down.y * away - h / 2 };
+}
+
 /** Redraws a bar when its health or outline step changed; a loss or a heal starts the pop. */
 function redrawBar(bar: HealthBar, look: PipsLook & { key: string; timeSeconds: number }): void {
   if (bar.shown === look.key) return;
@@ -414,7 +431,7 @@ function syncPlayerExtras(view: CombatView, frame: CombatFrame): void {
     const key = `${health}:${maxHealth}:${outline.step}`;
     redrawBar(bar, { health, slot, max: maxHealth, outline: outline.width, key, timeSeconds });
     Object.assign(bar, { slot, grow, outline: outline.width }).pips.visible = true;
-    bar.pips.position.set(player.x, healthRowTop(player, frame.zoom));
+    bar.pips.position.copyFrom(healthRowAt(player, { zoom: frame.zoom, max: maxHealth }));
     const pop = barPopScale((timeSeconds - bar.poppedAt) / frame.hurt.barPopSeconds);
     bar.pips.scale.set(pop * grow);
   }

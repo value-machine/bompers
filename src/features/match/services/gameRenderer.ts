@@ -1,3 +1,4 @@
+import { bodyTurn, toBody } from "@/shared/utils/localDown";
 import { Container, Graphics, type Application } from "pixi.js";
 import { GAME_PALETTE } from "@/shared/config/gamePalette";
 import {
@@ -389,7 +390,8 @@ const blobOverlays = (
   frame: { inPlay: readonly PlayerState[]; nowMs: number; hits: FeelState["hits"] }
 ): Map<string, BlobPoseOverlay> => {
   const overlays = burningBlobPoses(state.blobFire, { players: frame.inPlay, nowMs: frame.nowMs });
-  for (const [id, pose] of diveBlobPoses(state.dive, state.tunables)) overlays.set(id, pose);
+  for (const [id, pose] of diveBlobPoses(state.dive, state.tunables, frame.inPlay))
+    overlays.set(id, pose);
   // A frozen blob holds still in its block, whatever else it was doing.
   const frozen = frozenBlobPoses(state.ice, {
     players: frame.inPlay,
@@ -398,7 +400,7 @@ const blobOverlays = (
   for (const [id, pose] of frozen) overlays.set(id, pose);
   for (const player of frame.inPlay) {
     if (player.squeeze && !overlays.has(player.id))
-      overlays.set(player.id, squeezePose(player.squeeze));
+      overlays.set(player.id, squeezePose(player.squeeze, player.down));
   }
   addHurtPoses(overlays, { hits: frame.hits, nowMs: frame.nowMs, hurt: state.tunables.feel.hurt });
   return overlays;
@@ -412,10 +414,14 @@ const SQUEEZE_STRETCH_MAX = 1.6;
  * along it, axis-aligned so the eyes stay upright; it springs back when the squeeze ends. The
  * eyes keep their size (the player renderer) and show the burning blob's panic (owner, squish-eyes).
  */
-function squeezePose(squeeze: NonNullable<PlayerState["squeeze"]>): BlobPoseOverlay {
+function squeezePose(
+  squeeze: NonNullable<PlayerState["squeeze"]>,
+  down: PlayerState["down"]
+): BlobPoseOverlay {
   const along = Math.min(SQUEEZE_STRETCH_MAX, 1 / squeeze.scale);
   const across = squeeze.scale;
-  return Math.abs(squeeze.nx) >= Math.abs(squeeze.ny)
+  const normal = toBody(down, { x: squeeze.nx, y: squeeze.ny });
+  return Math.abs(normal.x) >= Math.abs(normal.y)
     ? { rotation: 0, sx: across, sy: along, pupilScale: PANIC_PUPIL_SCALE }
     : { rotation: 0, sx: along, sy: across, pupilScale: PANIC_PUPIL_SCALE };
 }
@@ -497,7 +503,7 @@ function addKnockoutBlob(
   if (body.pancake) {
     // Crushed flat by a moving part (owner, moving-parts B3): thin across the squeeze.
     blobs.overlays.set(id, {
-      rotation: Math.atan2(body.pancake.ny, body.pancake.nx),
+      rotation: Math.atan2(body.pancake.ny, body.pancake.nx) - bodyTurn(body.player.down),
       sx: CRUSH_PANCAKE.across,
       sy: CRUSH_PANCAKE.along,
       pupilScale: CRUSH_PANCAKE.pupilScale,

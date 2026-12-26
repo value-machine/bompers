@@ -1,3 +1,4 @@
+import type { GravitySource } from "@/shared/types/localDown.types";
 import type { CraterShape } from "@/shared/types/craterShape.types";
 import type { WeaponItemId } from "@/shared/types/weaponItems.types";
 
@@ -16,6 +17,8 @@ export interface GameTunables {
     gravity: number;
     /** Terminal fall speed, world units / s. */
     maxFallSpeed: number;
+    /** The level's gravity sources; with any, they pull instead of straight down (planet-gravity). */
+    sources?: readonly GravitySource[];
   };
   /** Round rules (GDD § 5, § 7). */
   match: {

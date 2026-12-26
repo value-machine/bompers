@@ -78,16 +78,25 @@ export function settleCircle(
       center: { x: circle.center.x, y: circle.center.y + dy },
       radius: circle.radius,
     });
+  return settleOn(probe, circle.center.y, reach);
+}
+
+/** `settleCircle` for any overlap test: `probe(dy)` says whether the circle hits moved by `dy`. */
+export function settleOn(
+  probe: (dy: number) => boolean,
+  centerY: number,
+  reach: { rise: number; drop: number }
+): CircleSettle {
   if (probe(0)) {
     if (probe(-reach.rise)) return { kind: "blocked" };
     return {
       kind: "ground",
-      centerY: circle.center.y + contactOffset(probe, { free: -reach.rise, hit: 0 }),
+      centerY: centerY + contactOffset(probe, { free: -reach.rise, hit: 0 }),
     };
   }
   if (!probe(reach.drop)) return { kind: "air" };
   return {
     kind: "ground",
-    centerY: circle.center.y + contactOffset(probe, { free: 0, hit: reach.drop }),
+    centerY: centerY + contactOffset(probe, { free: 0, hit: reach.drop }),
   };
 }

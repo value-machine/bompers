@@ -2,6 +2,7 @@ import { Container, Graphics } from "pixi.js";
 import { GAME_PALETTE } from "@/shared/config/gamePalette";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import type { BlobPoseOverlay } from "@/features/blob-look/api/blobLookApi";
+import type { PlayerState } from "@/features/player/api/playerApi";
 import type { DiveState, RecentHit } from "@/features/dive/types/dive.types";
 import { RECENT_HIT_SECONDS } from "@/features/dive/services/diveSim";
 import { diveBlobPose } from "@/features/dive/services/divePose";
@@ -32,11 +33,13 @@ export const createDiveView = (): DiveView => ({
 /** Pose overlays by player id for `syncPlayersView`. */
 export function diveBlobPoses(
   dive: DiveState,
-  tunables: GameTunables
+  tunables: GameTunables,
+  players: readonly PlayerState[]
 ): Map<string, BlobPoseOverlay> {
   const poses = new Map<string, BlobPoseOverlay>();
+  const downs = new Map(players.map((player) => [player.id, player.down]));
   for (const [id, motion] of Object.entries(dive.motions)) {
-    const pose = diveBlobPose(motion, tunables.dive);
+    const pose = diveBlobPose(motion, tunables.dive, downs.get(id));
     if (pose) poses.set(id, pose);
   }
   return poses;

@@ -1,3 +1,6 @@
+import type { GameTunables } from "@/shared/types/gameTunables.types";
+import { downAt } from "@/shared/utils/localDown";
+import { hasGroundAlong } from "@/features/turned-terrain/api/turnedTerrainApi";
 import type { Rect, Vec2 } from "@/shared/types/gameGeometry.types";
 import { EMPTY_CELL, surfaceBelow, type TerrainGrid } from "@/features/arena/api/arenaApi";
 
@@ -37,6 +40,8 @@ export function chooseSpawnIndex({ spawns, opponents, slot }: ChooseSpawnArgs): 
 export interface SpawnGround {
   terrain: TerrainGrid;
   bounds: Rect;
+  /** The match's gravity: around planets, below is toward them. Left out = straight down. */
+  world?: GameTunables["world"];
 }
 
 /**
@@ -71,6 +76,14 @@ function sidewaysToTerrain({ terrain, bounds }: SpawnGround, spawn: Vec2): numbe
  * of them when no ground is left (fair-credit-respawns D4, D5).
  */
 export function spawnsOverGround(spawns: readonly Vec2[], ground: SpawnGround): readonly Vec2[] {
+  const { terrain, bounds, world } = ground;
+  if (world?.sources?.length) {
+    const range = Math.hypot(bounds.w, bounds.h);
+    const held = spawns.filter((from) =>
+      hasGroundAlong(terrain, { from, down: downAt(world, from), range })
+    );
+    return held.length > 0 ? held : spawns;
+  }
   const safe = spawns.filter((spawn) => isOverGround(ground, spawn));
   if (safe.length > 0) return safe;
   const ways = spawns.map((spawn) => sidewaysToTerrain(ground, spawn));

@@ -1,4 +1,5 @@
 import type { Rect, Vec2 } from "@/shared/types/gameGeometry.types";
+import type { GravitySource } from "@/shared/types/localDown.types";
 import { shapeContains } from "@/shared/utils/shapeGeometry";
 import {
   LEVEL_FORMAT_VERSION,
@@ -20,6 +21,7 @@ import {
   readTerrainRefs,
 } from "@/features/level-file/services/levelFileElements";
 import {
+  parsePlainNumber,
   readPoint,
   readRect,
   fallbackSpawns,
@@ -244,6 +246,23 @@ function readDrops(items: readonly RoleElement[], ctx: PointContext): LevelDrop[
   return drops;
 }
 
+/** Pull of a gravity source; W26: not a number above 0 → 1. */
+function readPull(item: RoleElement, log: LevelIssueLog): number {
+  const raw = item.el.getAttribute("data-pull");
+  const pull = raw === null ? 1 : parsePlainNumber(raw);
+  if (pull !== null && pull > 0) return pull;
+  addWarning(log, "W26", `${item.name}: data-pull="${raw}" must be a number above 0; using 1.`);
+  return 1;
+}
+
+/** Gravity sources (planet-gravity): the circle is the planet's own, its centre is what pulls. */
+const readGravitySources = (items: readonly RoleElement[], log: LevelIssueLog): GravitySource[] =>
+  ofRole(items, "gravity").flatMap((item) => {
+    const shape = readShape(item, log);
+    if (shape?.type !== "circle") return [];
+    return [{ x: shape.cx, y: shape.cy, radius: shape.r, pull: readPull(item, log) }];
+  });
+
 const readCollectibles = (items: readonly RoleElement[], ctx: PointContext): LevelCollectible[] =>
   ofRole(items, "collectible").flatMap((item) => {
     const at = placedPoint(item, ctx);
@@ -252,7 +271,14 @@ const readCollectibles = (items: readonly RoleElement[], ctx: PointContext): Lev
 
 type LevelContent = Pick<
   LevelDefinition,
-  "terrain" | "spawns" | "drops" | "collectibles" | "bounds" | "movers" | "objects"
+  | "terrain"
+  | "spawns"
+  | "drops"
+  | "collectibles"
+  | "bounds"
+  | "movers"
+  | "objects"
+  | "gravitySources"
 >;
 
 interface ContentArgs {
@@ -303,6 +329,7 @@ function readContent(args: ContentArgs): LevelContent {
   const collectibles = readCollectibles(items, ctx);
   const movers = readMovers(args, { items, terrain: terrainRead, spawns, bounds });
   const { objects } = terrainRead;
+  const gravitySources = readGravitySources(items, log);
   return {
     terrain,
     spawns,
@@ -311,6 +338,7 @@ function readContent(args: ContentArgs): LevelContent {
     bounds,
     ...(movers.length > 0 && { movers }),
     ...(objects.length > 0 && { objects }),
+    ...(gravitySources.length > 0 && { gravitySources }),
   };
 }
 

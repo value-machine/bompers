@@ -1,6 +1,7 @@
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { PlayerInputs } from "@/shared/types/gameInput.types";
+import { fromBody, toBody } from "@/shared/utils/localDown";
 import {
   endRoll,
   isRolling,
@@ -128,10 +129,11 @@ export function resetDive(dive: DiveState, player: PlayerState): void {
 
 /**
  * Unit dive direction: the player's aim snapped to 16 ways. A jump dive with no aim input goes
- * straight up, a bashing double jump (double-jump-bash D17); a fire dive keeps the facing fallback.
+ * straight up from its ground, a bashing double jump (double-jump-bash D17); a fire dive keeps the facing fallback.
  */
 function diveDirection(player: PlayerState, trigger: DiveTrigger): Vec2 {
-  if (trigger === "jump" && !player.aimHeld) return { x: 0, y: -1 };
+  // `0 -`: no -0 on flat ground.
+  if (trigger === "jump" && !player.aimHeld) return { x: 0 - player.down.x, y: -player.down.y };
   const angle = Math.round(Math.atan2(player.aimY, player.aimX) / AIM_STEP) * AIM_STEP;
   return { x: Math.cos(angle), y: Math.sin(angle) };
 }
@@ -185,7 +187,8 @@ function startWindup(motion: DiveMotion, player: PlayerState, start: DiveStart):
   motion.charged = false;
   motion.fireBuffer = 0;
   motion.bonked = false;
-  if (Math.abs(direction.x) > 0.1) player.facing = direction.x > 0 ? 1 : -1;
+  const sideways = toBody(player.down, direction).x;
+  if (Math.abs(sideways) > 0.1) player.facing = sideways > 0 ? 1 : -1;
   player.vx *= d.windupSpeedScale;
   player.vy *= d.windupSpeedScale;
   enterPhase(motion, "windup", d.windupSeconds);
@@ -196,6 +199,13 @@ function launch(motion: DiveMotion, player: PlayerState, d: DiveTunables): void 
   player.vy = motion.dirY * motion.launchSpeed;
   player.grounded = false;
   enterPhase(motion, "travel", d.travelSeconds);
+}
+
+/** Sets a velocity given in the body's own frame (+y toward its feet). */
+function setBodyVelocity(player: PlayerState, v: Vec2): void {
+  const world = fromBody(player.down, v);
+  player.vx = world.x;
+  player.vy = world.y;
 }
 
 // ── Travel ───────────────────────────────────────────────────────────────────
@@ -244,15 +254,19 @@ function endOnTerrain(motion: DiveMotion, player: PlayerState, args: StepDivesAr
   const d = args.tunables.dive;
   const hit = terrainHit(player, d.minTerrainHitSpeed);
   if (!hit) return false;
-  const other = hit.axis === "x" ? player.vy : player.vx;
+  // Terrain hits are told in the body's own frame.
+  const v = toBody(player.down, { x: player.vx, y: player.vy });
+  const other = hit.axis === "x" ? v.y : v.x;
   const headOn = hit.speed / Math.hypot(hit.speed, other) >= d.bonkMinAlignment;
   if (!headOn) {
     if (!rollOnIfHeld(motion, player, args)) endDive(motion, d);
     return true;
   }
   const rebound = -hit.direction * hit.speed * d.bonkRebound;
-  player.vx = hit.axis === "x" ? rebound : other * BONK_SLIDE_KEEP;
-  player.vy = hit.axis === "y" ? rebound : other * BONK_SLIDE_KEEP;
+  setBodyVelocity(player, {
+    x: hit.axis === "x" ? rebound : other * BONK_SLIDE_KEEP,
+    y: hit.axis === "y" ? rebound : other * BONK_SLIDE_KEEP,
+  });
   endDive(motion, d, d.bonkStunSeconds);
   return true;
 }
@@ -484,9 +498,10 @@ function strikesIn(contact: BodyContact, args: StepDivesArgs): Strike[] {
 }
 
 /** The ricochet: whatever speed the collision left the attacker, it pops straight up. */
-function ricochet(strike: Strike, d: DiveTunables): void {
-  strike.attacker.vy = -d.attackerPop;
-  strike.attacker.grounded = false;
+function ricochet({ attacker }: Strike, d: DiveTunables): void {
+  const { x } = toBody(attacker.down, { x: attacker.vx, y: attacker.vy });
+  setBodyVelocity(attacker, { x, y: -d.attackerPop });
+  attacker.grounded = false;
 }
 
 /**

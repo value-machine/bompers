@@ -1,3 +1,5 @@
+import type { Vec2 } from "@/shared/types/gameGeometry.types";
+import { toBody } from "@/shared/utils/localDown";
 import type { GameTunables } from "@/shared/config/gameTunables";
 import { kickCameraShake, type CameraShake } from "@/features/camera/api/cameraApi";
 import type { CombatEvent } from "@/features/combat/api/combatApi";
@@ -18,6 +20,8 @@ export interface FeelBody {
   x: number;
   rollBounceCount: number;
   lastRollBounceSpeed: number;
+  /** Which way its feet point; left out = straight down. */
+  down?: Vec2;
 }
 
 export interface PlayerHitFeel {
@@ -99,7 +103,9 @@ function noteHit(state: FeelState, event: HitEvent, frame: FeelFrame): void {
   kickHitScreen(state, { hard, frame });
   const victim = frame.bodies.find((body) => body.slot === event.victimSlot);
   if (!victim) return;
-  const dirX = Math.sign(victim.x - event.x);
+  // The helmet rocks to the victim's own side, whichever way it stands.
+  const away = { x: victim.x - event.x, y: 0 };
+  const dirX = Math.sign(victim.down ? toBody(victim.down, away).x : away.x);
   const existing = state.hits.get(victim.id);
   if (existing) {
     existing.startMs = nowMs;

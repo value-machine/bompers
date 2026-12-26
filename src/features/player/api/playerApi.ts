@@ -3,6 +3,7 @@ export type { PlayerState } from "@/features/player/types/player.types";
 export {
   createPlayer,
   moveAxis,
+  moveBody,
   placePlayer,
   stepPlayers,
   type ContactArgs,
@@ -14,6 +15,7 @@ export {
   hurtBox,
   hurtCenter,
   hurtHeight,
+  inBodyFrame,
   playerBody,
 } from "@/features/player/services/playerBody";
 export {

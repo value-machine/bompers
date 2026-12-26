@@ -1,3 +1,4 @@
+import { toBody } from "@/shared/utils/localDown";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import type { PlayerInputs } from "@/shared/types/gameInput.types";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
@@ -291,7 +292,8 @@ export function panicInputs(
     const player = players.find((candidate) => candidate.slot === slot);
     const blob = player ? blobFire.blobs.get(player.id) : undefined;
     if (!player || !blob) return input;
-    const away = player.x === blob.fromX ? -player.facing : Math.sign(player.x - blob.fromX);
+    const along = toBody(player.down, { x: player.x - blob.fromX, y: 0 }).x;
+    const away = along === 0 ? -player.facing : Math.sign(along);
     return { ...input, moveX: away };
   });
 }

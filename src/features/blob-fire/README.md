@@ -6,12 +6,12 @@ Blobs on fire (owner rules blast-power D7, fire-burn D1–D10; split out of `fir
 
 ## Structure
 
-| Layer    | Path                           | Purpose |
-| -------- | ------------------------------ | ------- |
-| Types    | `types/blobFire.types.ts`      | `BlobFireState` (slice of `GameState`: burning `blobs`, `blobGraceUntil`, recent `blobMoments`, `caughtCounts` / `dousedCounts` for sound), `BurningBlob`, `BlobFireMoment` |
-| Services | `services/burningBlobs.ts`     | `catchFire`, `douseBlob`, `isBurning`, `stepBurningBlobs(blobFire, { fire, terrain, players, contacts, isDiving, now, tunables })` → this step's `BurnDown`s (sim step 3d), `panicInputs(fire, players, inputs)` (the flee, before step 2)                                                                                                    |
-| Services | `services/blobFireRenderer.ts` | `burningBlobPoses` (drawn panic hop + pinprick pupils, blob-look's `PANIC_PUPIL_SCALE`, as blob pose overlays) and `drawBlobFire` (helmet flames, sweat, the moment effects)                                                                                                                                                                           |
-| API      | `api/blobFireApi.ts`           | Public seam |
+| Layer    | Path                           | Purpose                                                                                                                                                                                                                                    |
+| -------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Types    | `types/blobFire.types.ts`      | `BlobFireState` (slice of `GameState`: burning `blobs`, `blobGraceUntil`, recent `blobMoments`, `caughtCounts` / `dousedCounts` for sound), `BurningBlob`, `BlobFireMoment`                                                                |
+| Services | `services/burningBlobs.ts`     | `catchFire`, `douseBlob`, `isBurning`, `stepBurningBlobs(blobFire, { fire, terrain, players, contacts, isDiving, now, tunables })` → this step's `BurnDown`s (sim step 3d), `panicInputs(fire, players, inputs)` (the flee, before step 2) |
+| Services | `services/blobFireRenderer.ts` | `burningBlobPoses` (drawn panic hop + pinprick pupils, blob-look's `PANIC_PUPIL_SCALE`, as blob pose overlays) and `drawBlobFire` (helmet flames, sweat, the moment effects)                                                               |
+| API      | `api/blobFireApi.ts`           | Public seam                                                                                                                                                                                                                                |
 
 Tests: `services/burningBlobs.test.ts` (catch from burning cardboard and not out of reach, catch from a burning moving part, a chunk at 1 s and at 2 s, the second skipped while crouching, no tick after ice, ice steam, dive blow-off, bump passes and not straight back, leaving play, flee with no input, own input kept, no-op when nothing burns).
 
@@ -38,3 +38,4 @@ Tests: `services/burningBlobs.test.ts` (catch from burning cardboard and not out
 - Burn damage (owner fire-burn D10, superseding D5's single chunk): two chunks over the 2 s burn, only one when crouching at the end.
 - Burn rules (fire-burn D4–D6, D8): a bump passes the fire; each tick is a `burn` hit not halved by crouch; catching reach is the body radius plus one sample; 0.5 s grace after going out.
 - **Burning ground for other round bodies (physics-objects lap):** the search for a burning sample near a body is `burningGroundNear(fire, terrain, { world, reach, now })` on the public seam, returning where it burns and who lit it, so the burn is credited to that player (fair-credit-respawns D1); blobs (`catchFromTerrain`) and physics objects (a ball catches from burning ground) both use it. `catchFire` also lets a burning ball light a blob it touches (owner Q3: blobs only, never the ground).
+- A burning blob on a planet panics along its own ground (planet-gravity); flames still rise up the screen.
