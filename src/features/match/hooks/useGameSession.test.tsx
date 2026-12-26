@@ -24,7 +24,7 @@ vi.mock("@/features/match/services/gameSim", () => ({
   createGameState: vi.fn(() => ({
     round: { phase: "playing", endedAt: null, winners: [] },
     timeSeconds: 0,
-    tunables: { match: { restartLockSeconds: 1 } },
+    tunables: { match: { restartLockSeconds: 1 }, world: {} },
     levelWarnings: [],
     players: [{ slot: 0 }, { slot: 1 }],
     survival: null,

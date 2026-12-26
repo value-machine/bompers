@@ -1,3 +1,4 @@
+import type { RollButton } from "@/shared/types/gameInput.types";
 import type { StreamHold } from "@/shared/types/stream.types";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { LocalDown } from "@/shared/types/localDown.types";
@@ -161,5 +162,5 @@ export interface PlayerState {
  */
 export type RollSource = "hit" | "dash" | "crouch";
 
-/** The button that keeps a dash or crouch roll going (the one that started its dive, or crouch). */
-export type RollHoldButton = "fire" | "jump" | "crouch";
+/** The button that keeps a dash or crouch roll going. */
+export type RollHoldButton = RollButton;

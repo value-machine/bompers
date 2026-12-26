@@ -12,7 +12,7 @@ const DEFAULT_SOUND_SETTINGS: SoundSettings = {
   musicEnabled: true,
 };
 
-const PREFERENCES = { sound: DEFAULT_SOUND_SETTINGS, planetSteering: "ground" } as const;
+const PREFERENCES = { sound: DEFAULT_SOUND_SETTINGS, planetSteering: "stick" } as const;
 
 const context = {
   playableLevelIds: ["a"],
@@ -121,6 +121,6 @@ describe("lobbyView", () => {
     });
     expect(view.musicVolume).toBe("6");
     expect(view.sfxVolume).toBe("10");
-    expect(view.planetControls).toBe("Along the ground");
+    expect(view.planetControls).toBe("Where you push");
   });
 });

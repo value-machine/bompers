@@ -619,7 +619,9 @@ function applyGravity(player: PlayerState, input: PlayerInput, args: BodyStepArg
   // On the ground the slope rule carries gravity's share (D8); the ground holds the rest.
   if (player.grounded) return;
   const { world, player: p } = args.tunables;
-  const gravity = player.down.strength * player.gravityScale;
+  // Pushed toward the planet it comes down a little faster; pushed away it falls as ever.
+  const hurry = 1 + Math.max(0, input.moveY ?? 0) * p.fallFaster;
+  const gravity = player.down.strength * player.gravityScale * hurry;
   player.vy = fallSpeed(player.vy, { gravity, maxFallSpeed: world.maxFallSpeed }, args.dt);
   const pushingIntoWall = player.wallDir !== 0 && Math.sign(input.moveX) === player.wallDir;
   if (pushingIntoWall && !player.grounded) player.vy = Math.min(player.vy, p.wallSlideSpeed);

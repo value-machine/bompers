@@ -104,7 +104,8 @@ export function carryBlob(
   const share = grabShare(flow.grip, world, dt);
   const target = flow.velocity.x + input.moveX * world.stream.swimSpeed;
   player.vx += (target - player.vx) * share;
-  player.vy += (flow.velocity.y - player.vy) * share;
+  const targetY = flow.velocity.y + (input.moveY ?? 0) * world.stream.swimSpeed;
+  player.vy += (targetY - player.vy) * share;
   player.vy += player.down.strength * player.gravityScale * (1 - flow.grip) * dt;
   player.jumpRising = false;
   player.airCarrySpeed = 0;
