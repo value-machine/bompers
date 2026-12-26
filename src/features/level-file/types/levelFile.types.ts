@@ -29,7 +29,8 @@ export type LevelWarningCode =
   | "W22"
   | "W23"
   | "W24"
-  | "W25";
+  | "W25"
+  | "W26";
 
 export interface LevelIssue {
   /** Spec rule; absent for engine notes the spec has no number for. */
@@ -47,7 +48,14 @@ export interface LevelImportReport {
 }
 
 /** Every `data-role` value the current format knows. */
-export type LevelRole = "terrain" | "object" | "spawn" | "drop" | "collectible" | "bounds";
+export type LevelRole =
+  | "terrain"
+  | "gravity"
+  | "object"
+  | "spawn"
+  | "drop"
+  | "collectible"
+  | "bounds";
 
 /** A role element that passed the structural checks (W1–W3), with its readable name. */
 export interface RoleElement {

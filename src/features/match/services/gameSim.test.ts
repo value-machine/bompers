@@ -1,3 +1,6 @@
+import type { PlayerInput } from "@/shared/types/gameInput.types";
+import { clearCrater } from "@/features/arena/api/arenaApi";
+import { EMPTY_PLAYER_INPUT } from "@/shared/utils/gameInputMapping";
 import { matchMusicOf } from "@/features/match/services/matchSound";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -11,7 +14,14 @@ import { catchFire } from "@/features/blob-fire/api/blobFireApi";
 import { ignite } from "@/features/fire/api/fireApi";
 import { chillBlob, isFrozen, isIced } from "@/features/ice/api/iceApi";
 import { parseLevelFile } from "@/features/level-file/api/levelFileApi";
-import { escapeSolid, hurtHeight, type PlayerState } from "@/features/player/api/playerApi";
+import {
+  bodyCenter,
+  escapeSolid,
+  hurtHeight,
+  placePlayer,
+  type PlayerState,
+} from "@/features/player/api/playerApi";
+import { downAt } from "@/shared/utils/localDown";
 import type { TerrainGrid } from "@/features/arena/api/arenaApi";
 import { createGameState, playersInPlay, stepGame } from "@/features/match/services/gameSim";
 import { spawnsOverGround } from "@/features/match/services/spawnChoice";
@@ -2283,5 +2293,167 @@ describe("gameSim — Ready, GO! (round-flow D1, D9, D10)", () => {
     const state = newGame();
     stepFor(state, 0.1);
     expect(state.round.remainingSeconds).toBeLessThan(state.tunables.match.durationSeconds);
+  });
+});
+
+describe("a level with planets (planet-gravity)", () => {
+  const result = parseLevelFile(readFileSync("public/level-kit/v2/planet-test-level.html", "utf8"));
+  if (!result.ok) throw new Error("planet-test-level does not import");
+  const { level: planets } = result;
+
+  it("should land every player on its planet, feet toward it, when the round starts", () => {
+    const game = createGameState({ level: planets, tunables: DEFAULT_GAME_TUNABLES });
+    const nobody = { ...EMPTY_PLAYER_INPUT, connected: true };
+    for (let i = 0; i < 120; i += 1) stepGame(game, [nobody, nobody, nobody, nobody], dt);
+    expect(game.players.map((player) => player.grounded)).toEqual([true, true, true, true]);
+    expect(game.combat.events.filter((event) => event.type === "playerEliminated")).toEqual([]);
+    // Player 2 stands on the big planet's left side, player 4 on the small one's right.
+    expect(game.players[1]!.down.x).toBeGreaterThan(0.9);
+    expect(game.players[3]!.down.x).toBeLessThan(-0.7);
+  });
+
+  it("should leave the bottom of the level open when a blob jumps off a planet's underside", () => {
+    const game = createGameState({ level: planets, tunables: DEFAULT_GAME_TUNABLES });
+    const { bounds } = planets;
+    expect(game.killZone.y + game.killZone.h).toBeGreaterThan(bounds.y + bounds.h + 500);
+  });
+
+  const nobody = { ...EMPTY_PLAYER_INPUT, connected: true };
+  const sources = planets.gravitySources!;
+
+  /** One blob standing on planet `index` at `deg` (0 = its right, 90 = below), and its game. */
+  const standOn = (index: number, deg: number, depth = -1) => {
+    const game = createGameState({ level: planets, tunables: DEFAULT_GAME_TUNABLES });
+    stepGame(game, [nobody], dt);
+    const blob = game.players[0]!;
+    const planet = sources[index]!;
+    const angle = (deg * Math.PI) / 180;
+    const pointAt = (out: number) => ({
+      x: planet.x + Math.cos(angle) * out,
+      y: planet.y + Math.sin(angle) * out,
+    });
+    const at = pointAt(planet.radius - depth);
+    placePlayer(blob, at, downAt(game.tunables.world, at));
+    const step = (steps: number, input: Partial<PlayerInput> = {}): void => {
+      for (let i = 0; i < steps; i += 1) stepGame(game, [{ ...nobody, ...input }], dt);
+    };
+    const angleNow = (): number => {
+      const center = bodyCenter(blob);
+      return Math.atan2(center.y - planet.y, center.x - planet.x);
+    };
+    return { game, blob, planet, edge: pointAt(planet.radius), step, angleNow };
+  };
+  const SIDES = [-90, 0, 90, 180];
+  const PLANETS = [0, 1, 2];
+
+  it("should stand still without creeping when a neighbour pulls too", () => {
+    for (const index of PLANETS) {
+      for (const deg of SIDES) {
+        const { blob, step, angleNow } = standOn(index, deg);
+        step(30);
+        const before = angleNow();
+        step(120);
+        expect(blob.grounded).toBe(true);
+        expect(angleNow()).toBeCloseTo(before, 6);
+        expect(Math.abs(blob.groundAngle)).toBeLessThan(0.1);
+      }
+    }
+  });
+
+  it("should run all the way round every planet both ways without leaving the ground", () => {
+    for (const index of PLANETS) {
+      for (const moveX of [1, -1]) {
+        const { blob, planet, step, angleNow } = standOn(index, -90);
+        step(30);
+        const laps = (2 * Math.PI * (planet.radius + 14)) / DEFAULT_GAME_TUNABLES.player.runSpeed;
+        let turned = 0;
+        let angle = angleNow();
+        for (let i = 0; i < (laps + 0.5) * 120; i += 1) {
+          step(1, { moveX });
+          expect(blob.grounded).toBe(true);
+          const next = angleNow();
+          turned += Math.atan2(Math.sin(next - angle), Math.cos(next - angle));
+          angle = next;
+        }
+        expect(turned * moveX).toBeGreaterThan(Math.PI * 2);
+      }
+    }
+  });
+
+  it("should walk out of a crater on every side of every planet, without a jump", () => {
+    for (const index of PLANETS) {
+      for (const deg of SIDES) {
+        for (const moveX of [1, -1]) {
+          const { game, blob, edge, step } = standOn(index, deg);
+          clearCrater(game.arena.terrain, { ...edge, reach: 46, shape: "round" });
+          step(60);
+          const inside = Math.hypot(bodyCenter(blob).x - edge.x, bodyCenter(blob).y - edge.y);
+          expect(inside).toBeLessThan(46);
+          step(120, { moveX });
+          const out = Math.hypot(bodyCenter(blob).x - edge.x, bodyCenter(blob).y - edge.y);
+          expect(out).toBeGreaterThan(60);
+        }
+      }
+    }
+  });
+
+  it("should land every jump, also when running on in the air", () => {
+    const landedOn = new Set<number>();
+    for (const index of PLANETS) {
+      for (const deg of [-90, -30, 30, 90, 150, 210]) {
+        for (const moveX of [0, 1]) {
+          const { blob, step } = standOn(index, deg);
+          step(30, { moveX });
+          step(12, { moveX, jump: true });
+          let steps = 0;
+          while (!blob.grounded && steps < 120 * 12) {
+            step(1, { moveX, jump: true });
+            steps += 1;
+          }
+          expect(blob.grounded).toBe(true);
+          const center = bodyCenter(blob);
+          const gaps = sources.map((s) => Math.hypot(center.x - s.x, center.y - s.y) - s.radius);
+          landedOn.add(gaps.indexOf(Math.min(...gaps)));
+        }
+      }
+    }
+    expect(landedOn.size).toBe(3);
+  });
+
+  it("should drift to a planet when a blob is still where the pulls cancel", () => {
+    const { game, blob, step } = standOn(0, -90);
+    // The weakest pull of the level, between the three planets.
+    placePlayer(blob, { x: 800, y: 474 });
+    expect(downAt(game.tunables.world, { x: 800, y: 460 }).strength).toBeLessThan(100);
+    step(120 * 3);
+    expect(blob.grounded).toBe(true);
+  });
+
+  it("should hit a rival beside you on the round ground when headbutting on any side of a planet", () => {
+    const planet = planets.gravitySources![0]!;
+    for (const deg of [-90, 0, 90, 180]) {
+      const game = createGameState({ level: planets, tunables: DEFAULT_GAME_TUNABLES });
+      stepGame(game, [nobody, nobody], dt);
+      const [attacker, victim] = game.players as [PlayerState, PlayerState];
+      const standAt = (player: PlayerState, angle: number): void => {
+        const out = planet.radius + 1;
+        const at = {
+          x: planet.x + Math.cos(angle) * out,
+          y: planet.y + Math.sin(angle) * out,
+        };
+        placePlayer(player, at, downAt(game.tunables.world, at));
+      };
+      const angle = (deg * Math.PI) / 180;
+      standAt(attacker, angle);
+      standAt(victim, angle + 0.42);
+      // Until the spawn protection is over.
+      for (let i = 0; i < 400; i += 1) stepGame(game, [nobody, nobody], dt);
+      const health = () => game.combat.fighters.get(victim.id)!.health;
+      const before = health();
+      const aim = { aimX: victim.x - attacker.x, aimY: victim.y - attacker.y };
+      for (let i = 0; i < 60; i += 1)
+        stepGame(game, [{ ...nobody, ...aim, fire: i < 4 }, nobody], dt);
+      expect(health()).toBe(before - 1);
+    }
   });
 });

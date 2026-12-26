@@ -93,6 +93,7 @@ Every game-relevant shape carries `data-role`. Elements without it are decoratio
 | `data-role` | Shape | Count | Meaning | Reference attributes |
 |---|---|---|---|---|
 | `terrain` | rect, polygon, circle | ≥ 1 | Solid ground. Its material decides whether explosions clear its cells and how it plays (e.g. ice is slippery). | `data-material` (default `defaults.material`), `data-color` (default: the material's `defaultColor`), `data-effect`, `data-sound`, `data-behavior` |
+| `gravity` | circle | ≥ 0 | A gravity source (§ 12): pulls bodies toward its centre, full at its radius. With any, gravity no longer points down the page. | `data-pull` (number > 0, default `1`) |
 | `object` | rect | ≥ 0 | A ready-made object (a tree, a ball, …) placed in the rect; it stands on the rect's bottom centre and fills its height; the width is clamped to the variant's width range (width ÷ height), the height to the kind's range. Two classes (owner, level-objects "object classes"). A **terrain object** (tree) is built from catalog materials (level-objects lap 1): its parts are ordinary terrain pieces at the element's place in document order (later shapes paint over earlier ones), so they collide, crater, burn and freeze like terrain; inside a `<g data-motion>` they move with the part. A **physics object** (ball, physics-objects lap) is one moving body, not terrain: the rect is a square whose side is the ball's diameter; it falls, bounces, rolls, rides moving parts and is pushed by blobs, blasts and headbutts; fire and frost take it whole (a burning ball lights blobs it touches, never the ground; a frozen one slides until a hit breaks the ice or it thaws after the blob freeze time); it is never cut, and it gives way to players, so it never traps one; leaving the kill zone, burning through or getting stuck pops it and it comes back at its rect after 3 s. It ignores `transform` and `<g data-motion>` (it only rides parts it lands on). A **kart** (kart lap) is a physics object players drive: its rect is twice as wide as tall (64 × 32 default; height 32–48), two wheels at the bottom and a springy open chassis above; a blob touching it presses down to get in and again to get out (put beside it, never inside a wall), left and right drive, jump hops and the driver keeps its weapon; blobs push it, stand on it and blast it; driven into a blob faster than `karts.hitSpeed` it knocks off one chunk (never its own driver); it burns and freezes whole (a burning kart puts its driver out) and pops like a ball, the driver put out first. Kinds, variants and ranges come from the object registry in the game code (`src/features/level-objects`), listed in the table below and in `catalog.json` `object`. Thin parts are at least 8 units (two samples at the default `data-cell-size` 4); a coarser cell size can lose twigs. | `data-kind` (required), `data-variant` (optional; `transform="rotate(a cx cy)"` optional, § 5; omitted = a seeded pick, unknown = the kind's default), `data-seed` (optional whole number; default: hash of the level id and the element's `id`, else its object ordinal (separate namespaces)) |
 | `spawn` | circle | ≥ 2 (≥ 4 recommended) | Player spawn point. Of the ones that still have ground below, the game picks the one farthest from active opponents (GDD § 6). | `data-behavior` |
 | `drop` | circle | ≥ 1 | Where weapon crates fall from (GDD § 3–4). A spawn point only: which weapon falls is the match's weapons setting (root `data-weapons`, § 3). | `data-behavior` |
@@ -237,6 +238,7 @@ The importer produces **errors** (level rejected, readable message naming the el
 | W23 | An `object` corrected: unknown `data-variant`, height outside the kind's range or width outside the variant's range, `data-seed` not a whole number. | The kind's default variant; the size clamped on the same bottom centre; the default seed. |
 | W24 | `data-theme` names no theme the game knows. | The default theme (`meadow`). |
 | W25 | `data-mode` names no round rule the game knows. | `versus`. |
+| W26 | `data-pull` is not a number above 0. | `1`. |
 
 The preview kit runs a subset of these checks in the browser and lists them under the legend.
 
@@ -257,13 +259,14 @@ Served from the game's own site under `/level-kit/v2/`:
 | File | Purpose |
 |---|---|
 | `preview.css` | Role colours (overrides the file's own fills for a consistent look; terrain stroke dashed = breakable, white = ice), panel layout. |
-| `preview.js` | Legend with counts, metadata, point labels, terrain-grid overlay (toggle), soft validation; reads `catalog.json` next to itself to flag unknown IDs and paint terrain in its `data-color`. No dependencies. |
+| `preview.js` | A **Download this level** link when the page is opened from the web (then pick the file with **Load level** in the lobby), legend with counts, metadata, point labels, terrain-grid overlay (toggle), soft validation; reads `catalog.json` next to itself to flag unknown IDs and paint terrain in its `data-color`. No dependencies. |
 | `catalog.json` | Current catalog IDs per kind (colours with their `fill` / `lip` hex) and the defaults. |
 | `AUTHORING.md` | The agent one-pager. |
 | `LEVEL_PROMPT.md` | The copyable AI prompt (the lobby's "Copy AI prompt" copies the same text), generated whole from the format, catalog and game tunables by `pnpm level-kit:sync`. |
 | `example-level.html` | A complete level using relative kit links (works served or opened from the repo). |
 | `fire-test-level.html` | A level for testing fire: two big cardboard slabs, thin cardboard platforms and small blocks on a stone floor, with a torch in every drop (owner, fire-clusters, 2026-11-17). Import it in the lobby. |
 | `orbit-test-level.html` | A spinning planet with five trees that carry their own `rotate(a 900 680)` (a fixture of the rotate syntax, not authoring advice) and spawns above the trees' reach (level-orbit lap). Import it in the lobby; it loads with no warnings. |
+| `planet-test-level.html` | One big planet and two smaller ones with gravity sources (planet-gravity): run all the way round, jump between them. No weapon crates (`data-weapons="none"`), since they do not fall toward planets yet. Import it in the lobby; it loads with no warnings. |
 | `crusher-test-level.html` | A level for testing moving parts: a block that slides into a wall and thuds at each end (stand in the gap to be crushed), a block that stops 20 short of a post (stand in the gap to be squeezed and survive), a spinning bar to ride, and a fast lift to jump off, each a short walk from a spawn (orchestrator, moving-parts lap B-2). Import it in the lobby. |
 | `forgiving-test-level.html` | A deliberately odd but playable level (forgiving-import): version `2.0`, no viewBox, no bounds, one spawn, no drops, a block in `px` and a two-point polygon. It loads with W16, W17, W21 ×2, W18, W6 and W20; the lobby's **Copy report** copies them. |
 
@@ -303,4 +306,26 @@ A `<g data-motion="…">` turns the `terrain` shapes inside it into **one moving
   <rect data-role="terrain" x="1000" y="240" width="16" height="200" fill="#5a3f7a" />
   <rect data-role="terrain" x="960" y="440" width="96" height="24" fill="#5a3f7a" />
 </g>
+```
+
+## 12. Gravity sources (planets)
+
+A `<circle data-role="gravity" cx cy r data-pull>` pulls bodies toward its centre (additive, no version bump, § 8; an older game warns W1 and plays the level with ordinary gravity). Decisions: planet-gravity D1–D6.
+
+- **Any source replaces straight-down gravity** for the whole level. Without one, nothing changes.
+- **All pull together** (owner, D2). At distance `h` from the centre a source pulls `data-pull × (s / max(h, s))^1.3` times the match's gravity, with `s = r + 14` (a blob's centre standing on the surface). The pulls add up as vectors; the sum is never stronger than the strongest source's `data-pull`.
+- **Close to its ground a planet pulls alone:** the others come in over the first 80 units above the surface. So everyone stands straight on their planet, and a neighbour never turns a crater's rim into an overhang.
+- **Nobody hangs in the air:** where the pulls cancel, 5 % of the match's gravity is left. These numbers are tunables (`world.planets`).
+- **The circle is the planet's own:** same centre and radius as its `terrain` circle. The source is a separate element, so it keeps pulling when the ground is blasted away.
+- **Down is each body's own:** a blob stands, runs, jumps, slides and crouches toward the sum of the pulls where it is. Right on the stick is clockwise along the ground (owner, D1). Aim stays a direction on the screen.
+- **Kill zone:** the bottom of `bounds` is free space too, like the sides and top; the kill lines lie far out on all four sides.
+- **Spawns** may lie on any side of a planet; a spawn counts as over ground when something solid lies along its own down.
+- **What follows the pull:** blobs (rolling, headbutting and knocked out too), balls. Weapon crates, point orbs, bombs, rockets and debris still move down the page or straight; they follow in a later lap. Until then leave crates (`data-weapons="none"`) and `point-orb`s out of a planet level. Karts are not made for planets.
+- **Computers** cannot be picked with such a level.
+- **Engine mapping:** `LevelDefinition.gravitySources[]` = `{ x, y, radius, pull }`; the match puts them into `tunables.world.sources`, and `downAt` (`src/shared/utils/localDown.ts`) is the one reader.
+
+```html
+<circle data-role="gravity" cx="460" cy="570" r="200" fill="none" stroke="#8fd6ff" />
+<circle data-role="terrain" data-material="earth" cx="460" cy="570" r="200" fill="#c4673f" />
+<circle data-role="terrain" data-material="stone" cx="460" cy="570" r="90" fill="#5a3f7a" />
 ```

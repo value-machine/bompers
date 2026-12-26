@@ -3,15 +3,18 @@ import type { PlayerInput, PlayerInputs } from "@/shared/types/gameInput.types";
 import { EMPTY_PLAYER_INPUT } from "@/shared/utils/gameInputMapping";
 import { fallSpeed } from "@/shared/utils/dropMotion";
 import type { Vec2 } from "@/shared/types/gameGeometry.types";
-import { downAt } from "@/shared/utils/localDown";
+import { downAt, toBody } from "@/shared/utils/localDown";
 import type { TerrainGrid } from "@/features/arena/api/arenaApi";
+import type { Ground } from "@/features/turned-terrain/api/turnedTerrainApi";
 import {
   bodyCenter,
   bodyHitsSolid,
   gripUnderFeet,
   groundBelow,
   groundNormal,
+  inBodyFrame,
   restingY,
+  turnBody,
   wallBeside,
 } from "@/features/player/services/playerBody";
 import type { PlayerState } from "@/features/player/types/player.types";
@@ -40,6 +43,9 @@ export interface StepPlayersArgs {
   /** Fixed step, seconds. */
   dt: number;
 }
+
+/** A step in the body's own frame: the terrain may be turned to its down. */
+type BodyStepArgs = Omit<StepPlayersArgs, "terrain"> & { terrain: Ground };
 
 type PlayerTunables = GameTunables["player"];
 
@@ -108,8 +114,9 @@ export function createPlayer(slot: number, at: Vec2, tunables: GameTunables): Pl
   };
 }
 
-/** Puts a player back at `at` with zero velocity and no pending jump state (respawn). */
-export function placePlayer(player: PlayerState, at: Vec2): void {
+/** Puts a player back at `at`, standing on `down`, with zero velocity and no pending jump state (respawn). */
+export function placePlayer(player: PlayerState, at: Vec2, down = player.down): void {
+  player.down = down;
   player.x = at.x;
   player.y = at.y;
   player.vx = 0;
@@ -148,7 +155,7 @@ const CONTACT_HALVINGS = 14;
 const CONTACT_GRID = 64;
 
 /** Backs off from a hit to the free position closest to contact (bisection), on one axis. */
-function backOff(player: PlayerState, move: { axis: Axis; from: number }, terrain: TerrainGrid) {
+function backOff(player: PlayerState, move: { axis: Axis; from: number }, terrain: Ground) {
   const { axis } = move;
   let free = move.from;
   let hit = player[axis];
@@ -195,7 +202,7 @@ function slideDownSteep(player: PlayerState, dy: number, args: ContactArgs): boo
 
 /** What a terrain contact move needs: the grid and the slope limits (to slide up slopes). */
 export interface ContactArgs {
-  terrain: TerrainGrid;
+  terrain: Ground;
   slope: PlayerTunables["slope"];
 }
 
@@ -237,12 +244,13 @@ function slidesAlong(
 // ── Input ────────────────────────────────────────────────────────────────────
 
 /** Unit aim vector from input; (facing, 0) when the stick / keys give no direction. */
-function updateAim(player: PlayerState, input: PlayerInput): void {
+function updateAim(player: PlayerState, input: PlayerInput, down: Vec2): void {
   const length = Math.hypot(input.aimX, input.aimY);
   player.aimHeld = length >= 1e-6;
   if (!player.aimHeld) {
-    player.aimX = player.facing;
-    player.aimY = 0;
+    // Along the body's right or left (`+ 0` turns -0 into 0 on flat ground).
+    player.aimX = player.facing * down.y + 0;
+    player.aimY = -player.facing * down.x + 0;
     return;
   }
   player.aimX = input.aimX / length;
@@ -281,7 +289,7 @@ const TIMER_EPSILON = 1e-9;
  * resets it: no crouch (ground, roll and abilities are in `crouching`), no direction, a flip, fire.
  * `facing` is still last step's, so a flip shows as a direction against it.
  */
-function updateCrouchRoll(player: PlayerState, input: PlayerInput, args: StepPlayersArgs): void {
+function updateCrouchRoll(player: PlayerState, input: PlayerInput, args: BodyStepArgs): void {
   const direction = Math.sign(input.moveX);
   if (!player.crouching || direction === 0 || input.fire) {
     player.crouchRollSeconds = 0;
@@ -295,7 +303,7 @@ function updateCrouchRoll(player: PlayerState, input: PlayerInput, args: StepPla
 }
 
 /** Rolls along the ground toward `direction` from at least `roll.crouchStartSpeed` (R2, R5). */
-function startCrouchRoll(player: PlayerState, direction: number, args: StepPlayersArgs): void {
+function startCrouchRoll(player: PlayerState, direction: number, args: BodyStepArgs): void {
   const frame = groundFrame(player, args.terrain);
   const along = groundSpeed(player, frame) * direction;
   const speed = Math.max(along, args.tunables.roll.crouchStartSpeed) * direction;
@@ -311,18 +319,26 @@ function startCrouchRoll(player: PlayerState, direction: number, args: StepPlaye
 const approach = (value: number, target: number, maxDelta: number): number =>
   value < target ? Math.min(value + maxDelta, target) : Math.max(value - maxDelta, target);
 
-/** Air acceleration toward `target`: turn boost when reversing, else air accel or decel. */
-function airRate(player: PlayerState, target: number, p: PlayerTunables): number {
+/**
+ * Air acceleration toward `target`: turn boost when reversing, else air accel or decel. Steering is
+ * as strong as the pull (`pullShare`, 1 without planets): full power far from any ground would
+ * feed an endless flight round a planet (planet-gravity).
+ */
+function airRate(
+  player: PlayerState,
+  target: number,
+  { p, pullShare }: { p: PlayerTunables; pullShare: number }
+): number {
   const reversing = target !== 0 && player.vx !== 0 && Math.sign(target) !== Math.sign(player.vx);
-  if (reversing) return p.turnAccel;
-  return target === 0 ? p.airDecel : p.airAccel;
+  if (target === 0) return p.airDecel;
+  return (reversing ? p.turnAccel : p.airAccel) * pullShare;
 }
 
 /**
  * Steers toward the input speed: along the ground while grounded (slope target), else vx in
  * the air. During a wall-jump lock the launch momentum is kept.
  */
-function applyHorizontal(player: PlayerState, input: PlayerInput, args: StepPlayersArgs): void {
+function applyHorizontal(player: PlayerState, input: PlayerInput, args: BodyStepArgs): void {
   // steerScale 0 (an ability owns the motion): velocity and facing are left alone.
   if (player.steerScale <= 0) return;
   if (input.moveX !== 0) player.facing = input.moveX > 0 ? 1 : -1;
@@ -349,7 +365,7 @@ function applyHorizontal(player: PlayerState, input: PlayerInput, args: StepPlay
 function steerAir(
   player: PlayerState,
   input: PlayerInput,
-  ctx: { args: StepPlayersArgs; scale: number }
+  ctx: { args: BodyStepArgs; scale: number }
 ) {
   const { player: p, roll } = ctx.args.tunables;
   const speed = Math.abs(player.vx);
@@ -364,7 +380,9 @@ function steerAir(
   player.airCarrySpeed = 0;
   // A crouching blob turns but does not walk: it brakes to a stop.
   const target = player.crouching ? 0 : input.moveX * p.runSpeed;
-  player.vx = approach(player.vx, target, airRate(player, target, p) * ctx.scale * ctx.args.dt);
+  const pullShare = player.down.strength / ctx.args.tunables.world.gravity;
+  const rate = airRate(player, target, { p, pullShare });
+  player.vx = approach(player.vx, target, rate * ctx.scale * ctx.args.dt);
 }
 
 // ── Ground (slope walking) ───────────────────────────────────────────────────
@@ -375,7 +393,7 @@ interface GroundFrame {
   tangent: Vec2;
 }
 
-function groundFrame(player: PlayerState, terrain: TerrainGrid): GroundFrame {
+function groundFrame(player: PlayerState, terrain: Ground): GroundFrame {
   const normal = groundNormal(player, terrain);
   return { normal, tangent: { x: -normal.y, y: normal.x } };
 }
@@ -388,7 +406,7 @@ const groundSpeed = (player: PlayerState, frame: GroundFrame): number =>
 const FLAT_SLOPE_SIN = Math.sin((5 * Math.PI) / 180);
 
 /** A lip (D3): the body fits `lipRise` higher and a little further on. */
-function lipIsFree(player: PlayerState, dir: number, args: StepPlayersArgs): boolean {
+function lipIsFree(player: PlayerState, dir: number, args: BodyStepArgs): boolean {
   const { x, y } = player;
   player.x += dir * 2;
   player.y -= args.tunables.player.slope.lipRise;
@@ -402,7 +420,7 @@ function lipIsFree(player: PlayerState, dir: number, args: StepPlayersArgs): boo
 function slopeTarget(
   player: PlayerState,
   input: PlayerInput,
-  ctx: { args: StepPlayersArgs; frame: GroundFrame }
+  ctx: { args: BodyStepArgs; frame: GroundFrame }
 ): number {
   const p = ctx.args.tunables.player;
   if (player.crouching || input.moveX === 0) return 0;
@@ -438,7 +456,7 @@ function groundRate(
 function steerOnGround(
   player: PlayerState,
   input: PlayerInput,
-  ctx: { args: StepPlayersArgs; scale: number }
+  ctx: { args: BodyStepArgs; scale: number }
 ): void {
   const { args } = ctx;
   const frame = groundFrame(player, args.terrain);
@@ -457,7 +475,7 @@ function steerOnGround(
 // ── Roll (ball physics) ──────────────────────────────────────────────────────
 
 /** Input steering of a roll: pushes toward run speed, never brakes a faster roll. */
-function rollSteer(speed: number, input: PlayerInput, ctx: { args: StepPlayersArgs; dt: number }) {
+function rollSteer(speed: number, input: PlayerInput, ctx: { args: BodyStepArgs; dt: number }) {
   const { roll, player: p } = ctx.args.tunables;
   if (input.moveX === 0 || speed * Math.sign(input.moveX) >= p.runSpeed) return speed;
   return speed + input.moveX * roll.steerAccel * ctx.dt;
@@ -468,7 +486,7 @@ function rollSteer(speed: number, input: PlayerInput, ctx: { args: StepPlayersAr
  * (down a hill it speeds up), rolling friction slows it (× the ground's grip, so ice keeps it
  * going) and the input only nudges it; in the air it flies, nudged the same way.
  */
-function steerRoll(player: PlayerState, input: PlayerInput, args: StepPlayersArgs): void {
+function steerRoll(player: PlayerState, input: PlayerInput, args: BodyStepArgs): void {
   const { roll } = args.tunables;
   const lockScale = isRollLocked(player) ? roll.lockSteerScale : 1;
   const steer = { args, dt: args.dt * player.steerScale * lockScale };
@@ -515,7 +533,7 @@ function launch(player: PlayerState, kick: Vec2, tunables: GameTunables): void {
  * (jump buffer), not an air press: what the blob covers in the buffer time with gravity, plus
  * one step because `groundBelowY` is from the previous step (double-jump-bash D2, A3).
  */
-function isLandingNear(player: PlayerState, args: StepPlayersArgs): boolean {
+function isLandingNear(player: PlayerState, args: BodyStepArgs): boolean {
   if (player.groundBelowY === null) return false;
   const t = args.tunables.player.jumpBufferTime;
   const gravity = player.down.strength * player.gravityScale;
@@ -529,7 +547,7 @@ function isLandingNear(player: PlayerState, args: StepPlayersArgs): boolean {
  * press: counted once (the dive reads it), while the buffer stays, so a wall or landing jump
  * still fires if the dive does not start (double-jump-bash D2, D3, A4).
  */
-function countAirPress(player: PlayerState, args: StepPlayersArgs): void {
+function countAirPress(player: PlayerState, args: BodyStepArgs): void {
   if (player.jumpPressCounted || isLandingNear(player, args)) return;
   player.jumpPressCounted = true;
   player.airJumpPressCount += 1;
@@ -552,7 +570,7 @@ function wallJump(player: PlayerState, tunables: GameTunables): void {
  * tilted from straight up at most as far as a wall-jump launches (so the steepest slopes jump
  * like a wall). Flat ground (under 5°) and a coyote jump, with no ground left, go straight up.
  */
-function jumpDirection(player: PlayerState, args: StepPlayersArgs): Vec2 {
+function jumpDirection(player: PlayerState, args: BodyStepArgs): Vec2 {
   if (!player.grounded) return { x: 0, y: -1 };
   const p = args.tunables.player;
   const { normal } = groundFrame(player, args.terrain);
@@ -563,7 +581,7 @@ function jumpDirection(player: PlayerState, args: StepPlayersArgs): Vec2 {
 }
 
 /** Fires a buffered jump off the ground (or within coyote time), else off a wall. */
-function applyJump(player: PlayerState, args: StepPlayersArgs): void {
+function applyJump(player: PlayerState, args: BodyStepArgs): void {
   const p = args.tunables.player;
   if (player.jumpBufferTimer <= 0 || player.jumpLocked || isRollLocked(player)) return;
   if (player.grounded || player.coyoteTimer > 0) {
@@ -582,7 +600,7 @@ function applyJump(player: PlayerState, args: StepPlayersArgs): void {
 // ── Motion ───────────────────────────────────────────────────────────────────
 
 /** Gravity, capped by terminal speed — or by wall-slide speed when pushing into a wall. */
-function applyGravity(player: PlayerState, input: PlayerInput, args: StepPlayersArgs): void {
+function applyGravity(player: PlayerState, input: PlayerInput, args: BodyStepArgs): void {
   // On the ground the slope rule carries gravity's share (D8); the ground holds the rest.
   if (player.grounded) return;
   const { world, player: p } = args.tunables;
@@ -609,7 +627,7 @@ function reportTerrainHit(
   player.terrainHitSpeedY = hit.y ? Math.abs(hit.speedY) : 0;
 }
 
-const contactArgs = (args: StepPlayersArgs): ContactArgs => ({
+const contactArgs = (args: BodyStepArgs): ContactArgs => ({
   terrain: args.terrain,
   slope: args.tunables.player.slope,
 });
@@ -622,7 +640,7 @@ const contactArgs = (args: StepPlayersArgs): ContactArgs => ({
 function launchesOff(
   player: PlayerState,
   turn: { from: Vec2; dir: number; speed: number; distance: number },
-  args: StepPlayersArgs
+  args: BodyStepArgs
 ): boolean {
   // Still climbing (over a crater rim): the feet stay down.
   if (turn.from.y * turn.dir < 0) return false;
@@ -641,11 +659,7 @@ function launchesOff(
 type GroundStep = "moved" | "air" | "wall" | "lip" | "rest";
 
 /** Walks against a wall: the farthest fraction of `dx` the body still rests at (bisection). */
-function walkToWall(
-  player: PlayerState,
-  step: { dx: number; reach: number },
-  terrain: TerrainGrid
-) {
+function walkToWall(player: PlayerState, step: { dx: number; reach: number }, terrain: Ground) {
   const startX = player.x;
   let fits = 0;
   let blocked = 1;
@@ -674,7 +688,7 @@ function walkToWall(
 function stepOnto(
   player: PlayerState,
   step: { y: number | "air"; dx: number; speed: number; tangent: Vec2; along: number },
-  args: StepPlayersArgs
+  args: BodyStepArgs
 ): "moved" | "air" {
   const startY = player.y;
   player.x += step.dx;
@@ -692,7 +706,7 @@ function stepOnto(
 function groundStep(
   player: PlayerState,
   step: { dx: number; speed: number },
-  args: StepPlayersArgs
+  args: BodyStepArgs
 ): GroundStep {
   const { terrain } = args;
   const tangent = groundFrame(player, terrain).tangent;
@@ -712,7 +726,7 @@ function groundStep(
 function walkGround(
   player: PlayerState,
   walk: { dx: number; speed: number },
-  args: StepPlayersArgs
+  args: BodyStepArgs
 ): GroundStep {
   const steps = Math.max(1, Math.ceil(Math.abs(walk.dx) / (args.terrain.cellSize / 2)));
   for (let i = 0; i < steps; i += 1) {
@@ -723,7 +737,7 @@ function walkGround(
 }
 
 /** Pulls the body up a lip (D3): straight up, then against the wall it climbs. */
-function pullOverLip(player: PlayerState, speed: number, args: StepPlayersArgs): boolean {
+function pullOverLip(player: PlayerState, speed: number, args: BodyStepArgs): boolean {
   const startY = player.y;
   player.y -= speed * args.dt;
   if (bodyHitsSolid(player, args.terrain)) {
@@ -743,7 +757,7 @@ function pullOverLip(player: PlayerState, speed: number, args: StepPlayersArgs):
 function groundOutcome(
   player: PlayerState,
   ctx: { frame: GroundFrame; speed: number },
-  args: StepPlayersArgs
+  args: BodyStepArgs
 ): GroundStep {
   const { frame, speed } = ctx;
   const { slope } = args.tunables.player;
@@ -762,7 +776,7 @@ function groundOutcome(
 }
 
 /** Grounded motion: walk along the contour, pull over a lip, stop at a wall or leave the ground. */
-function moveOnGround(player: PlayerState, args: StepPlayersArgs): void {
+function moveOnGround(player: PlayerState, args: BodyStepArgs): void {
   const frame = groundFrame(player, args.terrain);
   const speed = groundSpeed(player, frame);
   const outcome = groundOutcome(player, { frame, speed }, args);
@@ -783,7 +797,7 @@ function moveOnGround(player: PlayerState, args: StepPlayersArgs): void {
 }
 
 /** Axis-separated movement in the air; counts a landing on the step the feet touch down. */
-function moveInAir(player: PlayerState, args: StepPlayersArgs): void {
+function moveInAir(player: PlayerState, args: BodyStepArgs): void {
   const contact = contactArgs(args);
   const speedX = player.vx;
   const hitX = moveAxis(player, { axis: "x", delta: player.vx * args.dt }, contact);
@@ -810,7 +824,7 @@ const LANDING_MIN_AIR_SECONDS = 0.05;
  * Keeps the velocity along the ground (the part into it is absorbed) and, after enough air time,
  * counts the landing.
  */
-function land(player: PlayerState, impactSpeed: number, terrain: TerrainGrid): void {
+function land(player: PlayerState, impactSpeed: number, terrain: Ground): void {
   if (player.airSeconds >= LANDING_MIN_AIR_SECONDS) {
     player.landCount += 1;
     player.lastLandingSpeed = impactSpeed;
@@ -838,7 +852,7 @@ const LEAVE_GROUND_SPEED = 1;
  * again on the next step, so the ground's own velocity pointed out of it and hopped the blob off
  * the floor once a slide cycle, with a landing sound (owner report, landing-sound-mover).
  */
-function leaveGroundIfPushedOff(player: PlayerState, terrain: TerrainGrid): void {
+function leaveGroundIfPushedOff(player: PlayerState, terrain: Ground): void {
   if (!player.grounded) return;
   const { normal } = groundFrame(player, terrain);
   const pushX = player.vx - player.groundVelocity.x;
@@ -849,7 +863,7 @@ function leaveGroundIfPushedOff(player: PlayerState, terrain: TerrainGrid): void
 }
 
 /** On the ground while velocity doesn't point out of it; else in the air. */
-function applyMotion(player: PlayerState, args: StepPlayersArgs): void {
+function applyMotion(player: PlayerState, args: BodyStepArgs): void {
   leaveGroundIfPushedOff(player, args.terrain);
   if (player.grounded) moveOnGround(player, args);
   else moveInAir(player, args);
@@ -858,7 +872,7 @@ function applyMotion(player: PlayerState, args: StepPlayersArgs): void {
 // ── Contact probes ───────────────────────────────────────────────────────────
 
 /** Refreshes contacts and counts the coyote / buffer / lock timers down. */
-function updateContacts(player: PlayerState, args: StepPlayersArgs): void {
+function updateContacts(player: PlayerState, args: BodyStepArgs): void {
   const { terrain, tunables, dt } = args;
   const p = tunables.player;
   player.wallDir = wallBeside(player, terrain);
@@ -874,21 +888,49 @@ function updateContacts(player: PlayerState, args: StepPlayersArgs): void {
   tickRoll(player, tunables, dt);
 }
 
+/**
+ * One player's step in its own upright frame (`inBodyFrame`). `down` is its down in the world: aim
+ * is a direction on the screen, whichever way the body stands (planet-gravity).
+ */
+function stepBody(
+  player: PlayerState,
+  input: PlayerInput,
+  args: BodyStepArgs & { down: Vec2 }
+): void {
+  readJumpButton(player, input, args.tunables.player);
+  releaseRoll(player, input);
+  updateCrouch(player, input);
+  updateCrouchRoll(player, input, args);
+  applyHorizontal(player, input, args);
+  updateAim(player, input, args.down);
+  applyJump(player, args);
+  applyGravity(player, input, args);
+  applyMotion(player, args);
+  updateContacts(player, args);
+}
+
 /** Advances every player one fixed step. Mutates the players in place. */
 export function stepPlayers(args: StepPlayersArgs): void {
-  const p = args.tunables.player;
   for (const player of args.players) {
     const input = args.inputs[player.slot] ?? EMPTY_PLAYER_INPUT;
-    player.down = downAt(args.tunables.world, bodyCenter(player));
-    readJumpButton(player, input, p);
-    releaseRoll(player, input);
-    updateCrouch(player, input);
-    updateCrouchRoll(player, input, args);
-    applyHorizontal(player, input, args);
-    updateAim(player, input);
-    applyJump(player, args);
-    applyGravity(player, input, args);
-    applyMotion(player, args);
-    updateContacts(player, args);
+    turnBody(player, downAt(args.tunables.world, bodyCenter(player)));
+    const { down } = player;
+    inBodyFrame(player, args.terrain, (terrain) =>
+      stepBody(player, input, { ...args, terrain, down })
+    );
   }
+}
+
+/** Moves the body by a world offset, stopping at terrain (a bump or push from outside). */
+export function moveBody(
+  player: PlayerState,
+  by: Vec2,
+  args: { terrain: TerrainGrid; slope: PlayerTunables["slope"] }
+): void {
+  const { x, y } = toBody(player.down, by);
+  inBodyFrame(player, args.terrain, (terrain) => {
+    const contact = { terrain, slope: args.slope };
+    moveAxis(player, { axis: "x", delta: x }, contact);
+    moveAxis(player, { axis: "y", delta: y }, contact);
+  });
 }

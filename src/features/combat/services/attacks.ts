@@ -1,5 +1,6 @@
 import type { PlayerInputs } from "@/shared/types/gameInput.types";
 import type { SprayWeaponItemId } from "@/shared/types/weaponItems.types";
+import { fromBody, toBody } from "@/shared/utils/localDown";
 import { resolveBeamClashes } from "@/shared/utils/beamClash";
 import { terrainBodies } from "@/features/arena/api/arenaApi";
 import { weaponAim, type PlayerState } from "@/features/player/api/playerApi";
@@ -105,8 +106,14 @@ function sprayRecoil(step: Omit<SprayStep, "reach">): void {
   const aimLength = Math.hypot(aim.x, aim.y);
   const kick = Math.min(thrust * step.dt, fighter.sprayRecoilLeft);
   if (aimLength === 0 || kick <= 0) return;
-  const dx = pushUpTo(shooter.vx, (-aim.x / aimLength) * kick, limits.maxSideSpeed);
-  const dy = (-aim.y / aimLength) * kick;
+  // Sideways and up are the shooter's own, whichever way it stands.
+  const { down } = shooter;
+  const side = toBody(down, { x: shooter.vx, y: shooter.vy }).x;
+  const push = toBody(down, { x: (-aim.x / aimLength) * kick, y: (-aim.y / aimLength) * kick });
+  const { x: dx, y: dy } = fromBody(down, {
+    ...push,
+    x: pushUpTo(side, push.x, limits.maxSideSpeed),
+  });
   shooter.vx += dx;
   shooter.vy += dy;
   fighter.sprayRecoilLeft -= Math.hypot(dx, dy);

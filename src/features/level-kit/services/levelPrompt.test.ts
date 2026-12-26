@@ -75,4 +75,20 @@ describe("buildLevelPrompt", () => {
     expect(result.level.movers).toHaveLength(2);
     expect(result.warnings.filter((w) => w.code !== undefined)).toEqual([]);
   });
+
+  it("should teach planets with a snippet that imports without warnings", () => {
+    const snippet = /### Planets[\s\S]*?```svg\n([\s\S]*?)```/.exec(prompt)?.[1] ?? "";
+    expect(snippet).toContain('data-role="gravity"');
+    const around = [
+      '<rect data-role="bounds" width="1000" height="1000"/>',
+      '<circle data-role="drop" cx="460" cy="60" r="12"/>',
+      ...[236, 684].map((cx) => `<circle data-role="spawn" cx="${cx}" cy="570" r="14"/>`),
+      '<circle data-role="spawn" cx="460" cy="794" r="14"/>',
+    ].join("");
+    const root = `<svg data-level-format="${LEVEL_FORMAT_VERSION}" viewBox="0 0 1000 1000" data-title="Planet">`;
+    const result = parseLevelFile(`${root}${snippet}${around}</svg>`);
+    if (!result.ok) throw new Error("the planet snippet does not import");
+    expect(result.warnings).toEqual([]);
+    expect(result.level.gravitySources).toHaveLength(1);
+  });
 });

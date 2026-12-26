@@ -1,6 +1,7 @@
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import type { PlayerInputs } from "@/shared/types/gameInput.types";
 import type { Rect, Vec2 } from "@/shared/types/gameGeometry.types";
+import { downAt } from "@/shared/utils/localDown";
 import { maxBlastPush } from "@/shared/utils/blastPower";
 import {
   benchFighter,
@@ -132,7 +133,8 @@ export function killZoneOf(bounds: Rect, tunables: GameTunables): Rect {
     x: bounds.x - margin,
     y: bounds.y - margin,
     w: bounds.w + margin * 2,
-    h: bounds.h + margin,
+    // Around planets nothing falls to the bottom: it is free space like the other sides.
+    h: bounds.h + (tunables.world.sources?.length ? margin * 2 : margin),
   };
 }
 
@@ -175,7 +177,8 @@ function respawn(args: StepMatchRulesArgs, player: PlayerState): void {
   // never where the player fell out.
   const { bounds } = args;
   const centre = { x: bounds.x + bounds.w / 2, y: bounds.y + bounds.h / 2 };
-  placePlayer(player, spawns[index] ?? centre);
+  const at = spawns[index] ?? centre;
+  placePlayer(player, at, downAt(tunables.world, at));
   respawnFighter(combat, player, tunables);
   // A fresh start: `placePlayer` ended any roll; the dive forgets its phase and cooldown.
   resetDive(args.dive, player);

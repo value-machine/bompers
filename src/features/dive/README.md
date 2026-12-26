@@ -57,3 +57,4 @@ The headbutt (GDD § 3 "Ongewapende aanval", the "bomp"): fire (unarmed) or a mi
 - The back-out and quad eases come from `shared/utils/easing.ts` (pickup-juice D5: four copies of the back-out ease extracted).
 - A landed dive hit that took nothing (crouched) draws no impact pop; the effects layer marks it with the blocked ring (owner, hurt-feedback D1, 2026-11-20).
 - Hit reach measures between `bodyCenter`s, and the aim magnet leads a target with that blob's own `down.strength` (planet-gravity).
+- **On planets (planet-gravity):** an aimless jump headbutt goes away from the blob's own ground, the pop after a hit too, and the pose is read in the blob's frame. Aim stays a direction on the screen. A headbutt from the ground that points up to 30° into a round planet goes along its surface, so a rival beside you can be hit.

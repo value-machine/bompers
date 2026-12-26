@@ -1,4 +1,5 @@
 import type { Rect, Shape2D, Vec2 } from "@/shared/types/gameGeometry.types";
+import type { GravitySource } from "@/shared/types/localDown.types";
 import type { LevelMotion } from "@/shared/types/levelMotion.types";
 
 /**
@@ -123,6 +124,8 @@ export interface LevelDefinition {
   movers?: readonly LevelMover[];
   /** Placed objects; absent or empty = none. Their pieces are already in `terrain`. */
   objects?: readonly LevelObject[];
+  /** Points that pull bodies toward them (planets). With any, gravity no longer points straight down. */
+  gravitySources?: readonly GravitySource[];
   /** The in-bounds area; leaving it eliminates a player. */
   bounds: Rect;
 }

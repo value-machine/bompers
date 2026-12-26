@@ -13,6 +13,7 @@
   var DEFAULT_CELL = 4;
   var ROLES = [
     { role: 'terrain', label: 'Terrain', point: false },
+    { role: 'gravity', label: 'Gravity (pulls toward its centre)', point: false },
     { role: 'object', label: 'Object (the game builds it in the box)', point: false },
     { role: 'spawn', label: 'Spawn', point: true },
     { role: 'drop', label: 'Drop point', point: true },
@@ -414,6 +415,11 @@
       mlabel.appendChild(motion);
       mlabel.appendChild(document.createTextNode('Motion'));
       controls.appendChild(mlabel);
+    }
+    // Served from the web: one tap saves the file, to pick in the lobby's "Load level".
+    if (/^https?:$/.test(location.protocol)) {
+      var page = location.pathname.split('/').pop().replace(/\.html$/, '') || 'level';
+      controls.appendChild(el('a', { class: 'lk-download', href: location.pathname, download: page + '.html' }, 'Download this level'));
     }
     panel.appendChild(controls);
 

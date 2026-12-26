@@ -31,12 +31,14 @@ export {
   type ClearedLook,
   type Crater,
   gridDistanceAt,
+  groundFrictionAt,
   groundFrictionBelow,
   isSolidAt,
   moverAt,
   moverDistanceAt,
   moversDistanceAt,
   rectHitsSolid,
+  EDGE_EPSILON,
   surfaceBelow,
   FIELD_BAND_SAMPLES,
 } from "@/features/arena/services/terrainGrid";
@@ -47,6 +49,7 @@ export {
   fieldDistanceAt,
   fieldNormalAt,
   settleCircle,
+  settleOn,
   type CircleSettle,
   type FieldCircle,
 } from "@/features/arena/services/terrainField";

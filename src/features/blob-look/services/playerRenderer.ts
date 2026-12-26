@@ -1,3 +1,4 @@
+import { bodyTurn } from "@/shared/utils/localDown";
 import { Container, Graphics } from "pixi.js";
 import { GAME_PALETTE, weaponLook } from "@/shared/config/gamePalette";
 import { DEFAULT_GAME_TUNABLES } from "@/shared/config/gameTunables";
@@ -17,8 +18,12 @@ import {
   type FeetTunables,
   createHelmetWobble,
   createGroundTilt,
+  createStandingTurn,
   groundTiltLean,
   stepGroundTilt,
+  stepStandingTurn,
+  uprightPlayer,
+  type StandingTurn,
   type GroundTilt,
   type GroundTiltTunables,
   kickHelmetForHit,
@@ -78,7 +83,7 @@ import {
   type CrouchSink,
   type CrouchTunables,
 } from "@/features/blob-look/services/crouchPose";
-import { weaponAim, type PlayerState } from "@/features/player/api/playerApi";
+import { bodyCenter, weaponAim, type PlayerState } from "@/features/player/api/playerApi";
 
 /**
  * Player render layer in line style E (DESIGN_LANGUAGE § 2–6, mockup variant E): one blob per
@@ -169,6 +174,8 @@ interface BlobSprite {
   wobble: HelmetWobble;
   feetMotion: FeetMotion;
   groundTilt: GroundTilt;
+  /** How the blob is drawn turned, easing toward its own down. */
+  standing: StandingTurn;
   /** Steadied ground / wall contact the feet, the lean and the shadow read. */
   contactHold: ContactHold;
   metrics: BlobMetrics;
@@ -466,6 +473,7 @@ function createBlobSprite(player: PlayerState, hasAntenna: boolean): BlobSprite 
     wobble: createHelmetWobble(),
     feetMotion: createFeetMotion(player),
     groundTilt: createGroundTilt(),
+    standing: createStandingTurn(player),
     contactHold: createContactHold(player),
     metrics: m,
     inkStep: null,
@@ -576,14 +584,16 @@ const bodyScale = ({ pose, overlay }: Pick<PoseFrame, "pose" | "overlay">) => ({
 
 /**
  * Places and scales the blob. The root turns around the body centre (overlay rotation, roll, and
- * the lean on sloped ground).
+ * the lean on sloped ground), on top of the way the blob stands (planet-gravity).
  */
 function placeBlob(sprite: BlobSprite, player: PlayerState, frame: PoseFrame): void {
   const { overlay } = frame;
   // With no overlay, roll or slope this is the plain feet-point placement.
-  const centerY = player.height / 2 + overlayLift(overlay);
+  const center = bodyCenter(player);
+  const lift = overlayLift(overlay);
+  const turn = sprite.standing.angle;
   sprite.root.pivot.set(0, -player.height / 2);
-  sprite.root.position.set(player.x, player.y - centerY);
+  sprite.root.position.set(center.x + Math.sin(turn) * lift, center.y - Math.cos(turn) * lift);
   const { contact } = sprite.contactHold;
   const slopeLean = stepGroundTilt(sprite.groundTilt, {
     groundAngle: contact.groundAngle,
@@ -592,7 +602,7 @@ function placeBlob(sprite: BlobSprite, player: PlayerState, frame: PoseFrame): v
     tunables: frame.groundTilt ?? DEFAULT_GAME_TUNABLES.feel.groundTilt,
   });
   // The roll's spin is sim state (`roll.ts`): it follows the ball physics and eases upright.
-  sprite.root.rotation = (overlay?.rotation ?? 0) + player.rollAngle + slopeLean;
+  sprite.root.rotation = turn + (overlay?.rotation ?? 0) + player.rollAngle + slopeLean;
   const { sx, sy } = bodyScale(frame);
   const lean = overlay ? 0 : Math.max(-0.15, Math.min(0.15, player.vx / 2400));
   eachSide(sprite.body, (c) => {
@@ -620,6 +630,7 @@ function placeFeet(sprite: BlobSprite, player: PlayerState, frame: PoseFrame): v
     r,
     bodySx: pose.bodySx,
     footCentre: centre,
+    turn: sprite.standing.angle,
     rootLean: groundTiltLean(sprite.groundTilt),
     contact: sprite.contactHold.contact,
     nowMs: frame.nowMs,
@@ -682,7 +693,8 @@ function placeFace(
 ): void {
   const pivotY = helmetCentreY(sprite.metrics);
   const aim = weaponAim(player);
-  const angle = Math.atan2(aim.y, aim.x) - sprite.root.rotation;
+  // `player` is seen upright here: only the turn inside the blob comes out.
+  const angle = Math.atan2(aim.y, aim.x) - (sprite.root.rotation - sprite.standing.angle);
   eachSide(sprite.tube, (c) => {
     c.visible = armed;
     c.position.set(0, pivotY);
@@ -713,7 +725,9 @@ function applyPose(sprite: BlobSprite, player: PlayerState, frame: PoseFrame): v
   const { shadow } = pose;
   sprite.shadow.visible = shadow !== null;
   if (!shadow) return;
-  sprite.shadow.position.set(player.x, shadow.y);
+  const below = shadow.y - player.y;
+  sprite.shadow.position.set(player.x + player.down.x * below, player.y + player.down.y * below);
+  sprite.shadow.rotation = bodyTurn(player.down);
   sprite.shadow.scale.set(shadow.width / 2, shadow.height / 2);
   sprite.shadow.alpha = shadow.alpha;
 }
@@ -799,8 +813,9 @@ export function syncPlayersView(
   const { squash, crouch, holdSeconds } = bodyTunables(options);
   const { helmet } = options;
   const zoom = options.zoom ?? 1;
-  for (const player of players) {
-    const sprite = spriteFor(view, player, crouch);
+  for (const inWorld of players) {
+    const sprite = spriteFor(view, inWorld, crouch);
+    const player = uprightPlayer(inWorld, stepStandingTurn(sprite.standing, inWorld.down, nowMs));
     const moment = noteBlobEvents(sprite.anim, { player, squash, nowMs });
     noteCrouch(sprite.anim.crouch, { player, crouch, nowMs });
     // Steadied first: the shadow, the lean and the feet all read it this frame.

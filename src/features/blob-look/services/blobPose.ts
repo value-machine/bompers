@@ -1,3 +1,5 @@
+import type { Vec2 } from "@/shared/types/gameGeometry.types";
+import { bodyTurn, toBody } from "@/shared/utils/localDown";
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import { contactShadow } from "@/shared/utils/contactShadow";
 import {
@@ -455,6 +457,8 @@ interface FeetFrame {
   bodySx: number;
   /** Height of a foot's centre above its sole, world units. */
   footCentre: number;
+  /** How far the blob stands turned from upright (rad, clockwise); 0 on flat ground. */
+  turn?: number;
   /** Lean the blob's root already carries for the slope (rad, clockwise); the feet turn the rest. */
   rootLean: number;
   /** Steadied contact (`stepContactHold`); the player's own when left out. */
@@ -502,7 +506,8 @@ function airTiltTarget(step: FeetStep): number {
 /** Adds the distance moved along the surface since the last step (sideways in the air). */
 function noteTravel(motion: FeetMotion, step: FeetStep): void {
   const { player } = step;
-  const slope = step.slope ?? 0;
+  // Positions are the world's: the surface is turned with the blob.
+  const slope = (step.slope ?? 0) - (step.turn ?? 0);
   const dx = player.x - motion.lastX;
   const dy = player.y - motion.lastY;
   motion.lastX = player.x;
@@ -610,6 +615,44 @@ export function stepGroundTilt(
   tilt.lastMs = frame.nowMs;
   stepDampedSpring(tilt.spring, tunables, dt);
   return groundTiltLean(tilt);
+}
+
+/** Per-player memory of how the blob is turned: it eases when its down changes (planet-gravity D3). */
+export interface StandingTurn {
+  /** Radians clockwise from upright. */
+  angle: number;
+  lastMs: number | null;
+}
+
+export const createStandingTurn = (player: PlayerState): StandingTurn => ({
+  angle: bodyTurn(player.down),
+  lastMs: null,
+});
+
+/** Share of the turn still to go that is made per second, crossing from one planet to another. */
+const TURN_RATE = 11;
+
+/** Eases the drawn turn toward the body's, the short way round. Straight down stays exactly 0. */
+export function stepStandingTurn(turn: StandingTurn, down: Vec2, nowMs: number): number {
+  const dt = turn.lastMs === null ? Infinity : Math.max(0, (nowMs - turn.lastMs) / 1000);
+  turn.lastMs = nowMs;
+  const target = bodyTurn(down);
+  const gap = Math.atan2(Math.sin(target - turn.angle), Math.cos(target - turn.angle));
+  const share = Math.min(1, dt * TURN_RATE);
+  turn.angle = share === 1 || Math.abs(gap) < 1e-3 ? target : turn.angle + gap * share;
+  return turn.angle;
+}
+
+/**
+ * The player as drawn upright: its directions seen from the drawn turn. The renderer turns the
+ * whole blob by `turn`, so everything inside poses as on flat ground.
+ */
+export function uprightPlayer(player: PlayerState, turn: number): PlayerState {
+  if (turn === 0) return player;
+  const down = { x: -Math.sin(turn), y: Math.cos(turn) };
+  const v = toBody(down, { x: player.vx, y: player.vy });
+  const aim = toBody(down, { x: player.aimX, y: player.aimY });
+  return { ...player, vx: v.x, vy: v.y, aimX: aim.x, aimY: aim.y };
 }
 
 /** The lean after the last `stepGroundTilt` (rad, clockwise); the feet turn the rest of the slope. */

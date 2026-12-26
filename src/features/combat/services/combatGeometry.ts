@@ -1,4 +1,5 @@
 import type { Rect, Vec2 } from "@/shared/types/gameGeometry.types";
+import { fromBody } from "@/shared/utils/localDown";
 import { bodyCenter, hurtHeight, type PlayerState } from "@/features/player/api/playerApi";
 
 /** Geometry helpers shared by the combat systems. World units, y down. */
@@ -12,10 +13,12 @@ export const helmetPoint = (player: PlayerState): Vec2 => {
   const rise = player.height * 0.28;
   const sunk = player.height - hurtHeight(player);
   const center = bodyCenter(player);
-  return {
-    x: center.x + rise * Math.sin(player.rollAngle),
-    y: center.y - rise * Math.cos(player.rollAngle) + sunk,
-  };
+  const helmet = fromBody(player.down, {
+    x: rise * Math.sin(player.rollAngle),
+    y: -rise * Math.cos(player.rollAngle),
+  });
+  const sink = fromBody(player.down, { x: 0, y: sunk });
+  return { x: center.x + helmet.x + sink.x, y: center.y + helmet.y + sink.y };
 };
 
 export const rectContains = (rect: Rect, point: Vec2, margin = 0): boolean =>

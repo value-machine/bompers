@@ -57,7 +57,11 @@ function leadPoint(candidate: Candidate, tunables: GameTunables): Vec2 {
   const { target, distance } = candidate;
   const t = tunables.dive.windupSeconds + distance / tunables.dive.launchSpeed;
   const gravity = target.grounded ? 0 : target.down.strength * target.gravityScale;
-  return { x: target.x + target.vx * t, y: target.y + target.vy * t + 0.5 * gravity * t * t };
+  const fall = 0.5 * gravity * t * t;
+  return {
+    x: target.x + target.vx * t + target.down.x * fall,
+    y: target.y + target.vy * t + target.down.y * fall,
+  };
 }
 
 /** The dash direction: toward a magnet target's lead point, else the snapped aim. */

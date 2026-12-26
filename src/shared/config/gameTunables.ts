@@ -16,7 +16,14 @@ export const DEFAULT_GAME_TUNABLES: GameTunables = {
   sim: { stepHz: 120, maxStepsPerFrame: 8 },
   // Slower tempo, same heights (jumps-and-recoil D1): every gravity-coupled vertical speed below is
   // the 2200-gravity value × √(1400 / 2200) ≈ 0.8, so apexes stay and air time grows ~25 %.
-  world: { gravity: 1400, maxFallSpeed: 1120 },
+  // Planets (planet-gravity D2, the numbers the owner played): a pull fades with distance ^ 1.3,
+  // where pulls cancel 5 % is left, so nobody hangs between planets, and up to 80 units above
+  // its ground a planet's own pull wins, so blobs stand straight and walk out of craters.
+  world: {
+    gravity: 1400,
+    maxFallSpeed: 1120,
+    planets: { pullFalloff: 1.3, minPull: 0.05, holdHeight: 80 },
+  },
   match: {
     durationSeconds: 180,
     // "Auto": every weapon the game has; the lobby or a level narrows it.

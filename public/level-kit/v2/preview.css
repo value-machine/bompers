@@ -25,6 +25,7 @@
   --lk-ice: #a8cfe6;
   --lk-ice-rim: #ffffff;
   --lk-spawn: #2ed0a0;
+  --lk-gravity: #8fd6ff;
   --lk-drop: #ff8a1f;
   --lk-collectible: #ff8fc8;
   --lk-object: #5f8f3e;
@@ -120,11 +121,27 @@ svg[data-level-format] [data-role='collectible'] {
 svg[data-level-format] [data-role='collectible'][data-item='dive-reset'] {
   fill: var(--lk-dive-reset);
 }
+/* Gravity source: the planet it pulls toward (its own circle, drawn as a halo). */
+svg[data-level-format] [data-role='gravity'] {
+  fill: none;
+  stroke: var(--lk-gravity);
+  stroke-width: 10;
+}
 svg[data-level-format] [data-role='bounds'] {
   fill: none;
   stroke: var(--lk-bounds);
   stroke-width: 3;
   stroke-dasharray: 14 8;
+}
+
+.lk-download {
+  display: inline-block;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--lk-spawn);
+  color: #2b1d3a;
+  font-weight: 700;
+  text-decoration: none;
 }
 
 /* Overlays added by preview.js */

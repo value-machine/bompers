@@ -3,7 +3,7 @@ import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { TerrainGrid } from "@/features/arena/api/arenaApi";
 import type { PlayerState } from "@/features/player/types/player.types";
 import { bodyCenter } from "@/features/player/services/playerBody";
-import { moveAxis, type ContactArgs } from "@/features/player/services/playerController";
+import { moveBody } from "@/features/player/services/playerController";
 
 /**
  * Blob-vs-blob contact (sim step 2b, right after `stepPlayers`). Bodies are circles of equal
@@ -60,16 +60,22 @@ const isBlocked = ({ grounded, down }: PlayerState, push: Vec2): boolean =>
   grounded && push.x * down.x + push.y * down.y > 0.5;
 
 /** Moves both blobs apart by the overlap (half each, all of it for one if the other is blocked). */
-function separate(contact: BodyContact, overlap: number, terrain: ContactArgs): void {
+function separate(
+  contact: BodyContact,
+  overlap: number,
+  terrain: Parameters<typeof moveBody>[2]
+): void {
   const { a, b, normal } = contact;
   const aBlocked = isBlocked(a, { x: -normal.x, y: -normal.y });
   const bBlocked = isBlocked(b, normal);
   const aShare = aBlocked ? 0 : bBlocked ? 1 : 0.5;
   const bShare = bBlocked ? 0 : aBlocked ? 1 : 0.5;
-  moveAxis(a, { axis: "x", delta: -normal.x * overlap * aShare }, terrain);
-  moveAxis(a, { axis: "y", delta: -normal.y * overlap * aShare }, terrain);
-  moveAxis(b, { axis: "x", delta: normal.x * overlap * bShare }, terrain);
-  moveAxis(b, { axis: "y", delta: normal.y * overlap * bShare }, terrain);
+  const push = (share: number): Vec2 => ({
+    x: normal.x * overlap * share,
+    y: normal.y * overlap * share,
+  });
+  moveBody(a, push(-aShare), terrain);
+  moveBody(b, push(bShare), terrain);
 }
 
 /**

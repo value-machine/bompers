@@ -289,7 +289,11 @@ export function moverAt(grid: TerrainGrid, p: Vec2): { mover: MoverBody; distanc
 export const moversDistanceAt = (grid: TerrainGrid, p: Vec2): number =>
   moverAt(grid, p)?.distance ?? -Infinity;
 
-/** True when a moving part covers any point of the rect, edges excluded (samples ≤ half a cell apart). */
+/**
+ * True when a moving part covers any point of the rect, edges excluded (samples ≤ half a cell
+ * apart). The hottest loop of a level with moving parts: `rectHits` in `turned-terrain` is a second
+ * copy on purpose, a shared one with a callback cost 5 % of the step.
+ */
 function rectHitsMovers(grid: TerrainGrid, rect: Rect): boolean {
   if (grid.movers.length === 0 || rect.w <= 0 || rect.h <= 0) return false;
   const step = grid.cellSize / 2;
@@ -616,6 +620,14 @@ function partFrictionBelow(
     count += 1;
   }
   return count > 0 ? sum / count : null;
+}
+
+/** Grip of the ground at a world point: the static sample there, else a moving part's; null in air. */
+export function groundFrictionAt(grid: TerrainGrid, p: Vec2): number | null {
+  const cx = Math.floor(p.x / grid.cellSize);
+  const cy = Math.floor(p.y / grid.cellSize);
+  const info = getCellInfo(grid, cx, cy);
+  return info ? sampleFriction(grid, cy * grid.widthCells + cx, info) : partFrictionAt(grid, p);
 }
 
 /** Grip of the first moving part that is solid at world point `p`; null when none is. */

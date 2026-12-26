@@ -1,6 +1,8 @@
 import type { GameTunables } from "@/shared/types/gameTunables.types";
 import type { BlobPoseOverlay } from "@/features/blob-look/api/blobLookApi";
 import type { DiveMotion } from "@/features/dive/types/dive.types";
+import type { Vec2 } from "@/shared/types/gameGeometry.types";
+import { toBody } from "@/shared/utils/localDown";
 import { easeOutBack, easeOutQuad } from "@/shared/utils/easing";
 
 /**
@@ -74,9 +76,12 @@ export function deniedShake(sinceDenied: number): number {
 /** The overlay for one player this frame, or null for the plain movement pose. */
 export function diveBlobPose(
   motion: DiveMotion,
-  tunables: Pick<GameTunables["dive"], "staggerSeconds">
+  tunables: Pick<GameTunables["dive"], "staggerSeconds">,
+  down: Vec2 = { x: 0, y: 1 }
 ): BlobPoseOverlay | null {
-  const pose = phasePose(motion, tunables);
+  // The pose turns the blob from how it stands, so the direction is read in its own frame.
+  const dir = toBody(down, { x: motion.dirX, y: motion.dirY });
+  const pose = phasePose({ ...motion, dirX: dir.x, dirY: dir.y }, tunables);
   const shake = deniedShake(motion.sinceDenied);
   if (shake === 0) return pose;
   const base = pose ?? { rotation: 0, ...UPRIGHT };
