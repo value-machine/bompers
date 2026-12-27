@@ -633,5 +633,10 @@
     "title": "Second planet level: decorated planets and transport",
     "description": "Owner, 2026-12-26: another planet level with decorated planets and transport between them, full creative freedom for the agent. Landed in #202 to #205: patterns, faces and sweets for any level (roles dressing and sweet objects), rivers that carry players, crates and balls (role stream), the lobby level Milky Way, and computers that ride the river. Getting in uses the landing sound; a splash of its own needs the owner's go for a paid generation.",
     "status": "done"
+  },
+  {
+    "title": "Planet steering: move the way you push the stick",
+    "description": "Owner, 2026-12-26: on a planet a blob goes to the side the stick is pushed, however it is turned, also in the air; toward the planet is crouch. Landed in #207 as the new default (Where you push) for controllers; Along the ground stays in the menu. Accepted by the owner, 2026-12-27.",
+    "status": "done"
   }
 ]
