@@ -2,7 +2,7 @@
 
 | ID | What | Status | Pick | By | Why |
 |---|---|---|---|---|---|
-| D1 | keyboards on planets | **open, owner** | the proposal: the keys together follow the stick's rule, a fresh press of the key away from the planet jumps, Space always jumps | owner | the owner decides after playing the preview |
+| D1 | keyboards on planets | closed | the proposal: the keys together follow the stick's rule, a fresh press of the key away from the planet jumps, Space always jumps | owner, 2027-01-02 | passed after playing the preview (#209) |
 | D2 | which key jumps | closed | a fresh press within 50° of away | agent | a little over 45°, so there is a jump key everywhere, also half way |
 | D3 | half way between two keys | closed | the held key runs on, a fresh press of either jumps | agent | a held key never jumps by itself |
 | D4 | how long a jump is held | closed | until its key is let go, whichever way it points by then | agent | jump height is the finger's, not the planet's |

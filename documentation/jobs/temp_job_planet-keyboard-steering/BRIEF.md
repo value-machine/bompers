@@ -6,4 +6,4 @@
 
 **Scope:** the keys in `planet-steering`, the menu note, and the key names in the move hints on planets. **Not:** new sounds, other key bindings. **Size:** S.
 
-**Status:** a preview. It is merged only after the owner has played it and passed it (planet-stick-steering D8).
+**Status:** passed by the owner after playing the preview, and merged (#209).
