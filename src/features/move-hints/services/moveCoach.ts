@@ -29,6 +29,8 @@ export interface CoachFrame {
   /** Players in play: a blob waiting to respawn gets no bubble. */
   players: readonly PlayerState[];
   inputs: PlayerInputs;
+  /** The direction keys of a keyboard go by each blob's own down (planet controls). */
+  keysFollowDown?: boolean;
 }
 
 /** What the player on one input device has learned, and how long each limited bubble was up. */
@@ -174,7 +176,7 @@ export function createMoveCoach(sources: SlotSources, memory: CoachMemory = page
   const hintFor = (
     world: CoachWorld,
     player: PlayerState,
-    inputs: PlayerInputs
+    { inputs, keysFollowDown }: CoachFrame
   ): MoveHint | null => {
     const source = sources[player.slot];
     if (!source) return null;
@@ -195,12 +197,13 @@ export function createMoveCoach(sources: SlotSources, memory: CoachMemory = page
       slot: player.slot,
       move,
       words,
-      keys: keys(controlLabels(source)),
+      keys: keys(controlLabels(source, keysFollowDown ? player.down : undefined)),
     };
   };
 
   return {
-    observe: (world, { players, inputs }) => {
+    observe: (world, frame) => {
+      const { players } = frame;
       if (world.round.phase === "ended") return [];
       // A knocked-out blob comes back fresh: no old hit or wall to talk about.
       for (const slot of watches.keys())
@@ -208,7 +211,7 @@ export function createMoveCoach(sources: SlotSources, memory: CoachMemory = page
       // In an ice block or on a kart seat the same buttons do something else.
       const seated = driverIds(world.karts);
       const free = players.filter((p) => !seated.has(p.id) && !isFrozen(world.ice, p));
-      const hints = free.flatMap((player) => hintFor(world, player, inputs) ?? []);
+      const hints = free.flatMap((player) => hintFor(world, player, frame) ?? []);
       lookedAt = world.timeSeconds;
       return hints;
     },

@@ -3,6 +3,7 @@ import type {
   InputSource,
   KeyboardLayoutId,
   MenuInput,
+  MoveKeys,
   PlayerInput,
   PlayerInputs,
   SlotSources,
@@ -138,6 +139,19 @@ const anyHeld = (held: ReadonlySet<string>, codes: readonly string[]): boolean =
 const axisFrom = (negative: boolean, positive: boolean): number =>
   (positive ? 1 : 0) - (negative ? 1 : 0);
 
+function mapMoveKeys(held: ReadonlySet<string>, layout: KeyboardLayout): MoveKeys {
+  return {
+    up: anyHeld(held, layout.up),
+    down: anyHeld(held, layout.down),
+    left: anyHeld(held, layout.left),
+    right: anyHeld(held, layout.right),
+    jump: anyHeld(
+      held,
+      layout.jump.filter((code) => !layout.up.includes(code))
+    ),
+  };
+}
+
 /** Maps the held keys to one keyboard half's input. */
 export function mapKeyboardInput(
   held: ReadonlySet<string>,
@@ -150,6 +164,7 @@ export function mapKeyboardInput(
   return {
     connected: true,
     moveX,
+    keys: mapMoveKeys(held, layout),
     aimX: moveX,
     aimY,
     jump: anyHeld(held, layout.jump),
@@ -235,9 +250,17 @@ export function mapPlayerInputs(
   });
 }
 
+const eitherHeld = (a: MoveKeys, b: MoveKeys): MoveKeys => ({
+  up: a.up || b.up,
+  down: a.down || b.down,
+  left: a.left || b.left,
+  right: a.right || b.right,
+  jump: a.jump || b.jump,
+});
+
 /**
  * Keeps button presses of a frame that ran no sim step (a display faster than the 120 Hz sim):
- * `later` with jump, fire and crouch also held where `earlier` held them, so a press seen only on
+ * `later` with jump, fire, crouch and a keyboard's `keys` also held where `earlier` held them, so a press seen only on
  * that frame still reaches the sim on the next one (dash-feel lap). Sticks come from `later`.
  */
 export function mergeButtonPresses(earlier: PlayerInputs, later: PlayerInputs): PlayerInput[] {
@@ -249,6 +272,7 @@ export function mergeButtonPresses(earlier: PlayerInputs, later: PlayerInputs): 
       jump: input.jump || before.jump,
       fire: input.fire || before.fire,
       crouch: input.crouch || before.crouch,
+      ...(input.keys && before.keys && { keys: eitherHeld(input.keys, before.keys) }),
     };
   });
 }

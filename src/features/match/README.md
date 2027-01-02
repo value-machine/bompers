@@ -110,4 +110,4 @@ Adding a concept: add its slice to `GameState`, its system call at its number in
 - The sweep that compares a headbutt with a rocket runs over the flat shipped levels only: it lines blobs up along the page. The spawn check of every shipped level asks with the level's own `world`, planets included (planet-gravity D32).
 - What lies on the ground (`ground-dressing`) is drawn right above the terrain, under stains, frost and fire (planet-decor D1).
 - `applyLevelSettings` puts the level's streams into `tunables.world.streams`; the `streams` layer lies behind crates and blobs (planet-decor D8).
-- The people's sticks are translated by `planet-steering` before every sim step (planet-stick-steering D2).
+- The people's sticks and keys are translated by `planet-steering` before every sim step (planet-stick-steering D2). A frame without a step translates nothing, so a key press always reaches the sim; after a pause the keys still down count as held (`resume`).

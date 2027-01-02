@@ -1,3 +1,4 @@
+import type { Vec2 } from "@/shared/types/gameGeometry.types";
 import type { InputSource } from "@/shared/types/gameInput.types";
 import { GAMEPAD_LAYOUT, KEYBOARD_LAYOUTS } from "@/shared/utils/gameInputMapping";
 
@@ -52,8 +53,15 @@ export const labelsOnAllDevices = (control: "pause" | "respawn"): string[] => [
   ]),
 ];
 
-/** The labels of one device's controls. */
-export function controlLabels(source: InputSource): ControlLabels {
+/** The direction keys clockwise, from up. */
+const CLOCKWISE = ["up", "right", "down", "left"] as const;
+
+/**
+ * The labels of one device's controls. `down`: the blob's own down, where a keyboard's direction
+ * keys go by it (planet-keyboard-steering): the key away from the planet jumps, the one toward it
+ * crouches. Left out, they are as on flat ground.
+ */
+export function controlLabels(source: InputSource, down: Vec2 = { x: 0, y: 1 }): ControlLabels {
   if (source.kind === "gamepad") {
     return {
       run: ["stick"],
@@ -65,11 +73,15 @@ export function controlLabels(source: InputSource): ControlLabels {
     };
   }
   const layout = KEYBOARD_LAYOUTS[source.layout];
+  const quarters = Math.round(Math.atan2(-down.x, down.y) / (Math.PI / 2));
+  /** The key `turn` quarters clockwise from the way the blob's head points. */
+  const key = (turn: number): string[] =>
+    firstKey(layout[CLOCKWISE[(quarters + turn + 4) % 4] ?? "up"]);
   return {
-    run: [...firstKey(layout.left), ...firstKey(layout.right)],
-    jump: firstKey(layout.jump),
+    run: [...key(3), ...key(1)],
+    jump: quarters === 0 ? firstKey(layout.jump) : key(0),
     fire: firstKey(layout.fire),
-    crouch: firstKey(layout.down),
-    aimDown: firstKey(layout.down),
+    crouch: key(2),
+    aimDown: key(2),
   };
 }

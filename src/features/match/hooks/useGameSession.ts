@@ -144,33 +144,35 @@ interface Round {
   renderer: GameRenderer;
   computers: ComputerPlayers;
   steering: StickSteering;
+  /** The people's inputs as the sim got them last; null before the round's first step. */
+  steered: PlayerInputs | null;
   /** Shows and steers the round's result once it is over. */
   driveResult: (steer: number) => void;
 }
 
 /**
- * Runs a frame's sim steps; the computers decide anew on every one, and the people's sticks are
- * read anew too, as a blob turns on its way round a planet. Returns the people's inputs as the sim
- * got them last.
+ * Runs a frame's sim steps; the computers decide anew on every one, and the people's sticks and
+ * keys are read anew too, as a blob turns on its way round a planet. A frame without a step reads
+ * nothing: a key press must reach the sim. Returns the people's inputs as the sim got them last.
  */
 function stepRound(
-  { state, computers, steering }: Round,
+  round: Round,
   sampled: PlayerInputs,
-  { steps, stepSeconds }: { steps: number; stepSeconds: number }
+  { steps, stepSeconds, resumed }: { steps: number; stepSeconds: number; resumed: boolean }
 ): PlayerInputs {
-  const isRound = planetsOf(state.tunables.world).length > 0;
-  const steer = (): PlayerInputs =>
-    steering.steer(getSteeringSetting().current(), sampled, {
-      bodies: playersInPlay(state),
-      isRound,
-    });
-  let people = steer();
+  const { state, computers, steering } = round;
+  if (resumed) steering.resume(sampled);
   for (let i = 0; i < steps; i += 1) {
-    if (i > 0) people = steer();
-    stepGame(state, computers.join(state, people), stepSeconds);
+    round.steered = steering.steer(getSteeringSetting().current(), sampled, {
+      bodies: playersInPlay(state),
+      isRound: isRoundLevel(state),
+    });
+    stepGame(state, computers.join(state, round.steered), stepSeconds);
   }
-  return people;
+  return round.steered ?? sampled;
 }
+
+const isRoundLevel = (state: GameState): boolean => planetsOf(state.tunables.world).length > 0;
 
 /** Paused before the round's first frame (tab hidden at the start): places its scene once. */
 function placeUndrawnRound(app: Application, { state, renderer }: Round): void {
@@ -235,6 +237,7 @@ function startSession(
       renderer,
       computers: createComputerPlayers(computers, roundSeed),
       steering: createStickSteering(),
+      steered: null,
       driveResult: createResultDriver(result, state, { inputSources, computers }),
     };
   };
@@ -291,7 +294,11 @@ function startSession(
     const restarted = restartIfPressed(inputs, frame.steer);
     previousInputs = inputs;
     if (restarted) return;
-    const steered = stepRound(round, inputs, { steps: advance.steps, stepSeconds });
+    const steered = stepRound(round, inputs, {
+      steps: advance.steps,
+      stepSeconds,
+      resumed: frame.resumed,
+    });
     renderGame(round.renderer, {
       state: round.state,
       app,
@@ -299,6 +306,7 @@ function startSession(
       moveHints: coach.observe(round.state, {
         players: playersInPlay(round.state),
         inputs: steered,
+        keysFollowDown: isRoundLevel(round.state) && getSteeringSetting().current() === "stick",
       }),
     });
     // After the render: the knockouts step there, so a splat is heard on the frame it shows.
