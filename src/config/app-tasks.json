@@ -33,10 +33,5 @@
     "title": "Physics objects (whole-object state)",
     "description": "Owner rule (#125, level-objects README): terrain objects (trees) are partially destructible but never move; physics objects move and fall but burn/freeze/damage apply to the whole object, never per sample. Build the first physics objects (e.g. crate, ball, log) as rigid bodies with whole-object state. Feasibility numbers from the tree-physics check are in the README. Size M. Later. Owner: start with a ball, a car later. Every object must be placeable from a level file and taught in the level prompt (vision § Levels). In progress (thread: physics-objects).",
     "status": "in-progress"
-  },
-  {
-    "title": "Planet steering on the keyboard (owner decides)",
-    "description": "Waiting for the owner, who did not know yet on 2026-12-26. Keyboards go along the ground on planets, whatever the Planet controls setting says, because the up key is also the jump key. Proposal: the same rule as the stick, where the key away from the planet jumps on a fresh press, the key toward it crouches and the other two run; Space always jumps. Open row D8 in documentation/jobs/temp_job_planet-stick-steering/DECISIONS.md.",
-    "status": "to-do"
   }
 ]
