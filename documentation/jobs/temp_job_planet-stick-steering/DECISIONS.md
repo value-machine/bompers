@@ -9,4 +9,4 @@
 | D5 | landing with the stick held toward the planet | closed | it runs on to where the stick points, the way it was going when both ways are as long | agent | standing still would feel stuck; crouching needs a new push |
 | D6 | strength in the air | closed | full steering from 0.6 of the stick to the side; toward the planet 35 % more gravity | agent | measured: held-stick flights take 1.6 s on average, 3.5 s at most on Planet Hop, against 2.1 and 5.7 along the ground |
 | D7 | names in the menu | closed | "Where you push" and "Along the ground" | agent | say what they do |
-| D8 | keyboards | **open, owner** | proposal built as a preview to play before deciding: `../temp_job_planet-keyboard-steering/` | owner | the owner chose the task on 2027-01-02 and decides after playing it |
+| D8 | keyboards | closed | the same rule for the keys, the key away from the planet jumps: `../temp_job_planet-keyboard-steering/` | owner, 2027-01-02 | passed after playing the preview (#209) |
