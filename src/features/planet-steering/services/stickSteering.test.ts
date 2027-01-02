@@ -119,7 +119,7 @@ describe("createStickSteering", () => {
     expect(air(0).moveY).toBeCloseTo(-1);
   });
 
-  it("should leave keyboards, levels without planets and the other setting as they are", () => {
+  it("should leave computers, levels without planets and the other setting as they are", () => {
     const { steer } = createStickSteering();
     const keys = [{ ...EMPTY_PLAYER_INPUT, moveX: 1, crouch: true }];
     const pad = [{ ...keys[0]!, stick: stickTo(0) }];

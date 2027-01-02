@@ -10,8 +10,8 @@ export const PLANET_STEERING_LABEL: Record<PlanetSteering, string> = {
   ground: "Along the ground",
 };
 
-/** Shown next to the value: other levels have no use for it, and keyboards do not follow it yet. */
-export const PLANET_STEERING_NOTE = "Only on round planets. Keyboards always go along the ground.";
+/** Shown next to the value: other levels have no use for it. */
+export const PLANET_STEERING_NOTE = "Only on round planets.";
 
 /** The one setting everybody shares: in effect at once and kept across reloads. */
 export interface SteeringSetting {

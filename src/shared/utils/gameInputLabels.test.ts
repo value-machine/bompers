@@ -26,6 +26,15 @@ describe("controlLabels", () => {
     });
   });
 
+  it("should name the keys by the blob's own down when it stands on a planet", () => {
+    const right = (down: { x: number; y: number }) =>
+      controlLabels({ kind: "keyboard", layout: "right" }, down);
+    // On its right side, feet to the left: the right arrow points away.
+    expect(right({ x: -1, y: 0 })).toMatchObject({ jump: ["→"], crouch: ["←"], run: ["↑", "↓"] });
+    expect(right({ x: 0, y: -1 })).toMatchObject({ jump: ["↓"], crouch: ["↑"], run: ["→", "←"] });
+    expect(right({ x: 1, y: 0 })).toMatchObject({ jump: ["←"], crouch: ["→"], run: ["↓", "↑"] });
+  });
+
   it("should follow the binding when a layout's first key changes", () => {
     const { left } = KEYBOARD_LAYOUTS;
     const jump = left.jump;

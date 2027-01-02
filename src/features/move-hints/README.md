@@ -32,3 +32,4 @@ Teaches the moves while people play: a key bubble over a player's own blob asks 
 - The bubble sits above the over-head hearts, and under the blob when the HUD cards leave no room (D8). Bubbles never overlap each other; one that covers someone else's blob turns see-through (D9).
 - Fixed on-screen size like the HUD, whatever the camera zoom (D10). Silent until the owner picks a sound on a listening page (D11).
 - Roll and right-stick aim have no bubble of their own (not in the owner's pick).
+- On a level with planets, with the planet controls on "Where you push", a keyboard player's bubble names the key that jumps or crouches where the blob stands (`keysFollowDown`; planet-keyboard-steering D10).

@@ -3,7 +3,12 @@ import { act } from "@testing-library/react";
 import { Container, Ticker, type Application } from "pixi.js";
 import { renderHookWithProviders, resetPageHidden, setPageHidden } from "tests/test-utils";
 import { useGameSession, type MatchSetup } from "@/features/match/hooks/useGameSession";
-import { createGameState, stepGame } from "@/features/match/services/gameSim";
+import {
+  createGameState,
+  playersInPlay,
+  stepGame,
+  type GameState,
+} from "@/features/match/services/gameSim";
 import {
   destroyGameRenderer,
   rebakeGameRenderer,
@@ -11,6 +16,7 @@ import {
 } from "@/features/match/services/gameRenderer";
 import { REPEATED_ERROR_LIMIT } from "@/shared/services/frameGuard";
 import type { PauseLink } from "@/features/pause/api/pauseApi";
+import type { PlayerState } from "@/features/player/api/playerApi";
 import { useRoundResult } from "@/features/round-result/api/roundResultApi";
 
 // The session's loop is under test: the sim and the drawing are stand-ins (jsdom has no WebGL).
@@ -90,7 +96,7 @@ async function startMatch(setup: MatchSetup = SETUP) {
   });
   await act(() => Promise.resolve());
   let time = 0;
-  const frame = (): void => act(() => ticker.update((time += 1000 / 60)));
+  const frame = (ms = 1000 / 60): void => act(() => ticker.update((time += ms)));
   const view = () => result.current.view;
   return { app, frame, pause, canvas, render, unmount, view, onLevelPlayed };
 }
@@ -111,7 +117,7 @@ describe("useGameSession frame errors", () => {
     vi.mocked(renderGame).mockImplementationOnce(() => {
       throw new Error("bad frame");
     });
-    expect(frame).not.toThrow();
+    expect(() => frame()).not.toThrow();
     frame();
     expect(renderGame).toHaveBeenCalledTimes(2);
     expect(console.error).toHaveBeenCalledTimes(1);
@@ -132,7 +138,7 @@ describe("useGameSession frame errors", () => {
     render.mockImplementation(() => {
       throw new Error("bad draw");
     });
-    for (let i = 0; i < REPEATED_ERROR_LIMIT; i += 1) expect(frame).not.toThrow();
+    for (let i = 0; i < REPEATED_ERROR_LIMIT; i += 1) expect(() => frame()).not.toThrow();
     expect(pause.open).toHaveBeenCalledTimes(1);
   });
 
@@ -143,6 +149,27 @@ describe("useGameSession frame errors", () => {
     unmount();
     frame();
     expect(render).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("useGameSession on a level with planets (planet-keyboard-steering)", () => {
+  it("should jump when the key away from the planet is tapped on a frame that runs no step", async () => {
+    const { frame } = await startMatch();
+    const state = vi.mocked(createGameState).mock.results.slice(-1)[0]?.value as GameState;
+    state.tunables.world.sources = [{ x: 0, y: 0, radius: 100, pull: 1 }];
+    const onRightSide = { slot: 0, down: { x: -1, y: 0, strength: 1 }, grounded: true };
+    vi.mocked(playersInPlay).mockReturnValue([onRightSide as PlayerState]);
+    const key = (type: string, code: string) =>
+      window.dispatchEvent(new KeyboardEvent(type, { code }));
+    frame(9);
+    const steps = vi.mocked(stepGame).mock.calls.length;
+    key("keydown", "KeyD");
+    key("keyup", "KeyD");
+    frame(2);
+    expect(stepGame).toHaveBeenCalledTimes(steps);
+    frame(9);
+    expect(vi.mocked(stepGame).mock.calls[steps]?.[1]?.[0]).toMatchObject({ jump: true });
+    vi.mocked(playersInPlay).mockReturnValue([]);
   });
 });
 

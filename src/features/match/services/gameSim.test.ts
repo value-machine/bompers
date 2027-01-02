@@ -2465,6 +2465,219 @@ describe("a level with planets (planet-gravity)", () => {
     expect(crossed).toBeGreaterThan(0);
   });
 
+  const HALVES = {
+    left: { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD", jump: "Space" },
+    right: { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" },
+  } as const;
+  type Half = keyof typeof HALVES;
+  type KeyName = keyof (typeof HALVES)["left"];
+  const BOTH: Half[] = ["left", "right"];
+  /** The direction keys by where they point, degrees on the screen. */
+  const KEYS_TO: Record<number, KeyName[]> = {
+    0: ["right"],
+    45: ["right", "down"],
+    90: ["down"],
+    135: ["down", "left"],
+    180: ["left"],
+    225: ["left", "up"],
+    270: ["up"],
+    315: ["up", "right"],
+  };
+  const keysTo = (degrees: number): KeyName[] => KEYS_TO[((degrees % 360) + 360) % 360]!;
+
+  /** Steps a game with player 0 on a keyboard half, those keys held all the while. */
+  const withKeys = ({ game }: Pick<ReturnType<typeof standOn>, "game">, half: Half) => {
+    const { steer } = createStickSteering();
+    return (steps: number, ...held: KeyName[]): PlayerInput => {
+      const codes = held.map((key) => ({ jump: "Space", ...HALVES[half] })[key]);
+      const raw = { heldKeys: new Set<string>(codes), gamepads: [] };
+      const inputs = mapPlayerInputs(raw, [{ kind: "keyboard", layout: half }]);
+      let last: PlayerInput = nobody;
+      for (let i = 0; i < steps; i += 1) {
+        const steered = steer("stick", inputs, { bodies: playersInPlay(game), isRound: true });
+        last = steered[0]!;
+        stepGame(game, steered, dt);
+      }
+      return last;
+    };
+  };
+  const degreesOf = (at: ReturnType<typeof standOn>): number => (at.angleNow() * 180) / Math.PI;
+  const pressesOf = ({ blob }: ReturnType<typeof standOn>): number =>
+    blob.jumpCount + blob.airJumpPressCount + blob.wallJumpCount;
+
+  it("should run to where the keys point and stand there, on every side and the diagonals", () => {
+    for (const half of BOTH) {
+      for (const to of SIDES) {
+        for (const away of [90, -90]) {
+          const at = standOn(0, to + away);
+          const press = withKeys(at, half);
+          press(20);
+          press(120 * 2, ...keysTo(to));
+          expect(degreesOff(degreesOf(at), to)).toBeLessThan(9);
+          // A second key along the ground: on to half way between the two.
+          press(120, ...keysTo(to), ...keysTo(to + away));
+          expect(degreesOff(degreesOf(at), to + away / 2)).toBeLessThan(9);
+          const settled = at.angleNow();
+          press(60, ...keysTo(to), ...keysTo(to + away));
+          expect(at.angleNow()).toBeCloseTo(settled, 6);
+          expect(at.blob.grounded).toBe(true);
+          expect(pressesOf(at)).toBe(0);
+          expect(at.blob.crouchCount).toBe(0);
+        }
+      }
+    }
+  });
+
+  it("should never jump while running all the way round with changing keys", () => {
+    for (const half of BOTH) {
+      for (const way of [1, -1]) {
+        const at = standOn(0, -90);
+        const press = withKeys(at, half);
+        press(20);
+        // Each next key goes down before the last one is let go.
+        for (let turn = 1; turn <= 8; turn += 1) {
+          const [last, next] = [keysTo(-90 + way * 90 * (turn - 1)), keysTo(-90 + way * 90 * turn)];
+          press(4, ...(turn === 1 ? [] : last), ...next);
+          press(150, ...next);
+          expect(degreesOff(degreesOf(at), -90 + way * 90 * turn)).toBeLessThan(9);
+        }
+        expect(pressesOf(at)).toBe(0);
+        expect(at.blob.crouchCount).toBe(0);
+      }
+    }
+  });
+
+  it("should jump from every side with the key away from the planet, and Space on the left half", () => {
+    for (const half of BOTH) {
+      for (const deg of EIGHT) {
+        for (const key of half === "left" ? [...keysTo(deg), "jump" as const] : keysTo(deg)) {
+          const at = standOn(0, deg);
+          const press = withKeys(at, half);
+          press(20);
+          press(3, key);
+          expect(at.blob.jumpCount).toBe(1);
+          const up = toBody(at.blob.down, { x: at.blob.vx, y: at.blob.vy });
+          expect(up.y).toBeLessThan(-400);
+        }
+      }
+    }
+  });
+
+  it("should crouch on every side with the keys toward the planet, and roll to the side", () => {
+    for (const half of BOTH) {
+      for (const deg of EIGHT) {
+        const at = standOn(0, deg);
+        const press = withKeys(at, half);
+        press(20);
+        press(60, ...keysTo(deg + 180));
+        expect(at.blob.crouching).toBe(true);
+        expect(degreesOff(degreesOf(at), deg)).toBeLessThan(1);
+      }
+      for (const deg of SIDES) {
+        const at = standOn(0, deg);
+        const press = withKeys(at, half);
+        press(20);
+        press(120, ...keysTo(deg + 180), ...keysTo(deg + 90));
+        expect(at.blob.rollSource).toBe("crouch");
+      }
+    }
+  });
+
+  it("should jump higher the longer the key is held, also when the blob turns on the way", () => {
+    for (const half of BOTH) {
+      for (const deg of SIDES) {
+        const peak = (holdSteps: number): number => {
+          const at = standOn(0, deg);
+          const press = withKeys(at, half);
+          const along = keysTo(deg + 90);
+          press(20);
+          press(30, ...along);
+          press(holdSteps, ...along, ...keysTo(deg));
+          let highest = 0;
+          for (let i = 0; i < 60; i += 1) {
+            press(1, ...along);
+            const { x, y } = bodyCenter(at.blob);
+            highest = Math.max(highest, Math.hypot(x - at.planet.x, y - at.planet.y));
+          }
+          expect(at.blob.jumpCount).toBe(1);
+          return highest;
+        };
+        expect(peak(36)).toBeGreaterThan(peak(5) + 20);
+      }
+    }
+  });
+
+  it("should headbutt on a second press of the key away from the planet, from each side", () => {
+    for (const half of BOTH) {
+      for (const deg of SIDES) {
+        const at = standOn(0, deg);
+        const press = withKeys(at, half);
+        press(20);
+        press(12, ...keysTo(deg));
+        press(20);
+        expect(at.game.dive.motions[at.blob.id]!.phase).toBe("idle");
+        press(3, ...keysTo(deg));
+        const motion = at.game.dive.motions[at.blob.id]!;
+        expect(motion).toMatchObject({ phase: "windup", trigger: "jump" });
+        expect(motion.dirX).toBeCloseTo(Math.cos((deg * Math.PI) / 180), 1);
+        expect(motion.dirY).toBeCloseTo(Math.sin((deg * Math.PI) / 180), 1);
+      }
+    }
+  });
+
+  it("should run on after a landing with the keys held, without a crouch or a jump", () => {
+    for (const half of BOTH) {
+      for (const deg of SIDES) {
+        for (const turn of [90, -90]) {
+          const at = standOn(0, deg);
+          const press = withKeys(at, half);
+          const along = keysTo(deg + turn);
+          press(20);
+          press(20, ...along);
+          press(12, ...along, ...keysTo(deg));
+          for (let i = 0; i < 120 * 6 && !at.blob.grounded; i += 1) press(1, ...along);
+          expect(at.blob.grounded).toBe(true);
+          press(60, ...along);
+          expect(pressesOf(at)).toBe(1);
+          expect(at.blob.crouchCount).toBe(0);
+        }
+      }
+    }
+  });
+
+  it("should play on top of a planet as on a flat level: run, jump, hop, second press", () => {
+    const counts = (codes: KeyName[][], flat: boolean) => {
+      // Alone: a neighbour's pull would lean a high blob.
+      const at = standOn(0, -90, { level: { ...planets, gravitySources: [sources[0]!] } });
+      const game = flat ? newGame() : at.game;
+      if (flat) stepFor(game, 1, [nobody]);
+      const blob = game.players[0]!;
+      const press = withKeys({ game }, "left");
+      const isFlatPress = (held: KeyName[]): void => {
+        const inputs = keys(...held.map((key) => HALVES.left[key])).slice(0, 1);
+        for (let i = 0; i < 10; i += 1) stepGame(game, inputs, dt);
+      };
+      press(20);
+      codes.forEach((held) => (flat ? isFlatPress(held) : press(10, ...held)));
+      const { jumpCount, airJumpPressCount, crouchCount, grounded } = blob;
+      const along = toBody(blob.down, { x: blob.vx, y: blob.vy }).x;
+      const moving = Math.abs(along) < 10 ? 0 : Math.sign(along);
+      return { jumpCount, airJumpPressCount, crouchCount, grounded, moving };
+    };
+    const plays: KeyName[][][] = [
+      [["right"], ["right"]],
+      [["right"], ["right", "up"], ["right", "up"]],
+      [["up"], [], ["up"]],
+      [["jump"], ["jump", "up"]],
+      [["up"], ["up", "left"], ["left"]],
+      [["down"], ["down"]],
+      [["down"], ["down", "jump"]],
+      [["down", "right"]],
+      [["right"], ["right", "down"]],
+    ];
+    for (const play of plays) expect(counts(play, false)).toEqual(counts(play, true));
+  });
+
   it("should come down sooner when pushed toward the planet and never later when pushed away", () => {
     const airSteps = (moveY: number): number => {
       const { blob, step } = standOn(0, 0);
@@ -3058,5 +3271,49 @@ describe("gameSim with a stream", () => {
     step(flow.crateSeconds + 2);
     expect(crate.grounded).toBe(true);
     expect(crate.y).toBeCloseTo(800, 0);
+  });
+
+  it("should swim on Milky Way with the keys, and leave by a fresh press away or toward", () => {
+    const file = parseLevelFile(readFileSync("public/levels/milky-way.html", "utf8"));
+    if (!file.ok) throw new Error("milky-way does not import");
+    const ride = (...then: string[]) => {
+      const game = createGameState({ level: file.level, tunables: DEFAULT_GAME_TUNABLES });
+      stepGame(game, [idle], dt);
+      const blob = game.players[0]!;
+      const at = file.level.streams![0]!.points[0]!;
+      placePlayer(blob, at, downAt(game.tunables.world, at));
+      const { steer } = createStickSteering();
+      const press = (steps: number, ...codes: string[]): void => {
+        const raw = { heldKeys: new Set(codes), gamepads: [] };
+        const inputs = mapPlayerInputs(raw, [{ kind: "keyboard", layout: "right" }]);
+        for (let i = 0; i < steps; i += 1) {
+          const moment = { bodies: playersInPlay(game), isRound: true };
+          stepGame(game, steer("stick", inputs, moment), dt);
+        }
+      };
+      press(20);
+      expect(blob.stream!.grip).toBeGreaterThan(0);
+      const { down } = blob;
+      const nearest = (way: { x: number; y: number }): string =>
+        Math.abs(way.x) > Math.abs(way.y)
+          ? way.x > 0
+            ? "ArrowRight"
+            : "ArrowLeft"
+          : way.y > 0
+            ? "ArrowDown"
+            : "ArrowUp";
+      const codes = {
+        away: nearest({ x: -down.x, y: -down.y }),
+        toward: nearest(down),
+        side: nearest({ x: down.y, y: -down.x }),
+      };
+      then.forEach((key) => press(6, codes[key as keyof typeof codes]));
+      return blob;
+    };
+    const swims = ride("side");
+    expect(swims.stream!.grip).toBeGreaterThan(0);
+    expect(swims.jumpCount).toBe(0);
+    expect(ride("away")).toMatchObject({ jumpCount: 1, stream: { grip: 0 } });
+    expect(ride("toward")).toMatchObject({ jumpCount: 0, stream: { grip: 0 } });
   });
 });

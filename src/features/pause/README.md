@@ -18,7 +18,7 @@ The in-match pause menu (FEEDBACK_ROUND_2 § 2.2): any player in the match press
 ## Dependencies
 
 - `sound` through `api/soundApi.ts` (settings helpers, engine, `useSoundSettings`).
-- `planet-steering` through its api (the Planet controls row switches the shared setting and says it is only for round planets and that keyboards always go along the ground).
+- `planet-steering` through its api (the Planet controls row switches the shared setting and says it is only for round planets).
 - Shared: `gameInputLabels`, `gameInput.types` (`MenuInput`, `PlayerInput`), `components/common/Button`, `cn`.
 - Mounted by `match` (`GameView` renders the overlay; `useGameSession` reads its frames through `createPausableInput`).
 

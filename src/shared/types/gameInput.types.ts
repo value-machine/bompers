@@ -14,6 +14,8 @@ export interface PlayerInput {
    * keyboard. Only the planet controls read it; the sim goes by `moveX`, `moveY` and `crouch`.
    */
   stick?: Vec2;
+  /** A keyboard half's keys as held, in place of `stick`. Only the planet controls read them. */
+  keys?: MoveKeys;
   /**
    * How far the stick is pushed toward the blob's feet, -1 (away from them) … 1, on a planet
    * level. Falls a little faster in the air, swims that way in a stream. Left out = 0.
@@ -42,6 +44,11 @@ export interface PlayerInput {
    */
   respawn: boolean;
 }
+
+export type DirectionKey = "up" | "down" | "left" | "right";
+
+/** The direction keys of a keyboard half, and `jump`: a jump key that is not one of them (Space). */
+export type MoveKeys = Readonly<Record<DirectionKey | "jump", boolean>>;
 
 /** Inputs for all player slots, index = slot (0–3). */
 export type PlayerInputs = readonly PlayerInput[];

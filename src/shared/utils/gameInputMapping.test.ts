@@ -20,6 +20,12 @@ describe("mergeButtonPresses", () => {
     expect(merged?.aimX).toBe(-1);
   });
 
+  it("should keep a tapped direction key from a frame that ran no step", () => {
+    const tapped = mapKeyboardInput(new Set(["KeyD"]), "left");
+    const [merged] = mergeButtonPresses([tapped], [mapKeyboardInput(new Set(["KeyW"]), "left")]);
+    expect(merged?.keys).toMatchObject({ up: true, right: true, down: false });
+  });
+
   it("should leave the later input alone when the earlier frame has no such slot", () => {
     const later = [{ ...EMPTY_PLAYER_INPUT, jump: true }];
     expect(mergeButtonPresses([], later)).toEqual(later);
@@ -37,6 +43,7 @@ describe("gameInputMapping", () => {
     expect(input).toEqual({
       connected: true,
       moveX: 1,
+      keys: { up: true, down: false, left: false, right: true, jump: false },
       aimX: 1,
       aimY: -1,
       jump: true,
@@ -45,6 +52,13 @@ describe("gameInputMapping", () => {
       crouch: false,
       respawn: false,
     });
+  });
+
+  it("should tell the jump button apart from the direction keys on each keyboard half", () => {
+    const left = mapKeyboardInput(new Set(["Space"]), "left");
+    expect(left).toMatchObject({ jump: true, keys: { up: false, jump: true } });
+    const right = mapKeyboardInput(new Set(["ArrowUp"]), "right");
+    expect(right).toMatchObject({ jump: true, keys: { up: true, jump: false } });
   });
 
   it("should crouch and aim down when a keyboard half holds down", () => {
